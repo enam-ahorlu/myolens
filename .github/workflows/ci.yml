@@ -189,8 +189,11 @@ jobs:
     # Hosting because it is the same GCP/Firebase project already backing Auth/Firestore/Storage,
     # not a new account to provision. Gated the same way as the backend deploy: every check
     # above it must pass first.
+    #
+    # It also waits for the backend. The two used to deploy side by side, so a failed backend
+    # deploy left a new front end talking to an old API.
     name: Deploy Frontend to Firebase Hosting
-    needs: [debt-register, palette, firestore-rules, backend, frontend]
+    needs: [debt-register, palette, firestore-rules, backend, frontend, deploy]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
