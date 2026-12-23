@@ -183,6 +183,58 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  browser:
+    # The whole journey in Chrome against the real API and models (TD-09). Only Google's servers are
+    # replaced: sign-in and Firestore by the emulators, the bucket by a stand-in on its own origin.
+    name: Browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            firestore/package-lock.json
+            frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install
+        # Chrome is already on the runner, so Playwright's own browsers are not downloaded.
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: |
+          npm --prefix firestore ci
+          npm --prefix frontend ci
+          pip install -r backend/requirements-dev.txt
+
+      - name: Browser tests
+        run: >-
+          npx --prefix firestore firebase emulators:exec
+          --project demo-myolens --only auth,firestore
+          "npm --prefix frontend run test:e2e"
+
+      - name: Keep the trace of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-traces
+          path: frontend/test-results
+          retention-days: 7
+
   deploy-frontend:
     # The frontend's own deploy: nothing prior to this job served the built app at a URL --
     # front-end CI only linted/tested/built it into an artefact nobody could reach. Firebase
@@ -193,7 +245,7 @@ jobs:
     # It also waits for the backend. The two used to deploy side by side, so a failed backend
     # deploy left a new front end talking to an old API.
     name: Deploy Frontend to Firebase Hosting
-    needs: [debt-register, palette, firestore-rules, backend, frontend, deploy]
+    needs: [debt-register, palette, firestore-rules, backend, frontend, browser, deploy]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -246,7 +298,7 @@ jobs:
     # Deployment is gated on every check above it. A pipeline that can ship a revision whose
     # tests have not passed is not a pipeline, it is an upload button.
     name: Deploy to Cloud Run
-    needs: [debt-register, palette, firestore-rules, backend, frontend]
+    needs: [debt-register, palette, firestore-rules, backend, frontend, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

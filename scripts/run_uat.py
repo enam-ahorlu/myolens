@@ -37,11 +37,11 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-# TODO(TD-09): every case here is driven from an HTTP client, so anything that only fails inside
+# Every case here is driven from an HTTP client, so anything that only fails inside
 # a browser is invisible to this suite. Python has no same-origin policy, which is why this suite
 # passed cleanly through an outage in which no browser could upload at all, and it never opens a
-# native file dialog, which is why the pickers' accept filter went unchecked. A Playwright suite
-# covering the same journey is scheduled for v1.1.
+# native file dialog, which is why the pickers' accept filter went unchecked. The browser
+# tests in frontend/e2e/ cover that side.
 DEMO_DIR = Path(__file__).resolve().parent.parent / "backend" / "artifacts" / "demo"
 IDENTITY_TOOLKIT = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
 
