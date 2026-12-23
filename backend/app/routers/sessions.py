@@ -21,7 +21,12 @@ import numpy as np
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from app.adapters.firestore_repo import COLLECTIONS, DocumentStore, get_document_store
+from app.adapters.firestore_repo import (
+    COLLECTIONS,
+    DocumentStore,
+    Write,
+    get_document_store,
+)
 from app.adapters.storage import ObjectStore, get_object_store
 from app.auth import CurrentUser, get_current_user
 from app.config import get_settings
@@ -37,6 +42,7 @@ from app.domain.bouts import (
 )
 from app.domain.calibration import restrict_to_calibrated
 from app.domain.calibration_record import CalibrationRecord, load_active
+from app.domain.envelope_trace import build_trace
 from app.domain.features import extract_freq72
 from app.domain.metrics import CoContractionResult, TaskMetrics, compute_task_metrics, percent_cal
 from app.domain.montage import MONTAGE
@@ -124,6 +130,10 @@ class SessionOut(BaseModel):
 class BoutOut(BaseModel):
     id: str
     task: str
+    #: Half-open window range. The client needs it to offer only real split points and only
+    #: neighbours that can actually be merged.
+    start_window: int
+    end_window: int
     start_ms: float
     end_ms: float
     window_count: int
@@ -140,6 +150,8 @@ class BoutOut(BaseModel):
         return BoutOut(
             id=bout.id,
             task=bout.task,
+            start_window=bout.start_window,
+            end_window=bout.end_window,
             start_ms=bout.start_ms,
             end_ms=bout.end_ms,
             window_count=bout.window_count,
@@ -157,6 +169,16 @@ class SegmentationOut(BaseModel):
     session: SessionOut
     bouts: list[BoutOut]
     flagged_count: int
+    #: The tasks a bout may be relabelled to, so the client never offers one E3 would refuse.
+    calibrated_tasks: list[str]
+
+
+class EnvelopeOut(BaseModel):
+    """Muscle activity over the session, as a percentage of each channel's calibration peak."""
+
+    session_id: str
+    bin_ms: float
+    channels: dict[str, list[float] | None]
 
 
 class BoutCorrection(BaseModel):
@@ -244,6 +266,15 @@ RateLimiterDep = Annotated[InProcessRateLimiter, Depends(get_rate_limiter)]
 
 def _write_audit(store: DocumentStore, entry: audit.AuditEntry) -> None:
     store.set(COLLECTIONS.AUDIT, entry.id, entry.to_document())
+
+
+def _commit(store: DocumentStore, entry: audit.AuditEntry, writes: list[Write]) -> None:
+    """Apply a change and its audit entry together, so neither can exist without the other."""
+    store.commit([*writes, Write(COLLECTIONS.AUDIT, entry.id, entry.to_document())])
+
+
+def _bout_write(bout: Bout) -> Write:
+    return Write(COLLECTIONS.BOUTS, bout.id, bout.to_document())
 
 
 def _load_session(store: DocumentStore, user: CurrentUser, session_id: str) -> Session:
@@ -384,6 +415,7 @@ def get_session(session_id: str, user: UserDep, store: StoreDep) -> Segmentation
         session=SessionOut.from_domain(session),
         bouts=[BoutOut.from_domain(b) for b in bouts],
         flagged_count=sum(1 for b in bouts if b.flagged),
+        calibrated_tasks=list(_calibrated_tasks(load_active(store, session.participant_id))),
     )
 
 
@@ -407,6 +439,10 @@ def segment_session(
         raise RateLimited(limiter.limit_for(BUCKET_SEGMENT))
 
     session = _load_session(store, user, session_id)
+    # E7: approval is final. Without this check a second run reopened an approved session, added
+    # a second set of bouts beside the reviewed ones, and left the old metrics cached.
+    if session.status == SessionStatus.APPROVED:
+        raise SegmentationLocked(session.id)
 
     calibration = load_active(store, session.participant_id)
     calibrated = _calibrated_tasks(calibration)
@@ -455,9 +491,6 @@ def segment_session(
         low_confidence_threshold=settings.low_confidence_threshold,
     )
 
-    for bout in bouts:
-        store.set(COLLECTIONS.BOUTS, bout.id, bout.to_document())
-
     updated = mark_segmented(
         session,
         model_version=prediction.model_version,
@@ -465,24 +498,63 @@ def segment_session(
         calibration_version=calibration.version,
         window_count=int(restricted.shape[0]),
     )
-    store.update(COLLECTIONS.SESSIONS, session.id, updated.to_document())
-    _write_audit(
+    trace = build_trace(envelope, np.array(calibration.envelope_peak, dtype=np.float64))
+
+    # A repeat run replaces the earlier proposal. Its bouts, corrections included, stay in the
+    # audit entry's ``before``.
+    previous = store.query(COLLECTIONS.BOUTS, sessionId=session.id)
+    _commit(
         store,
         audit.record(
             actor=user.uid,
             action="session.segment",
             target_type="session",
             target_id=session.id,
-            before={"status": SessionStatus.UPLOADED.value},
+            before={"status": session.status.value, "bouts": previous},
             after=updated.to_document(),
         ),
+        [
+            *(Write(COLLECTIONS.BOUTS, doc["id"], None) for doc in previous),
+            *(_bout_write(bout) for bout in bouts),
+            Write(COLLECTIONS.SESSIONS, session.id, updated.to_document()),
+            Write(COLLECTIONS.ENVELOPES, session.id, trace),
+        ],
     )
 
     return SegmentationOut(
         session=SessionOut.from_domain(updated),
         bouts=[BoutOut.from_domain(b) for b in bouts],
         flagged_count=sum(1 for b in bouts if b.flagged),
+        calibrated_tasks=list(calibrated),
     )
+
+
+@router.get(
+    "/v1/sessions/{session_id}/envelope",
+    response_model=EnvelopeOut,
+    summary="Down-sampled muscle activity for the review screen",
+)
+def get_session_envelope(
+    session_id: str, user: UserDep, store: StoreDep, objects: ObjectStoreDep
+) -> EnvelopeOut:
+    """Written when the session is segmented. A session segmented before this existed is computed
+    once, on first view, and then kept."""
+    session = _load_session(store, user, session_id)
+    if session.status == SessionStatus.UPLOADED:
+        raise SegmentationNotReady(session.id)
+
+    trace = store.get(COLLECTIONS.ENVELOPES, session.id)
+    if trace is None:
+        calibration = _load_calibration_version(
+            store, session.participant_id, session.calibration_version
+        )
+        signal = parse_session_csv(objects.read_bytes(session.source_object))
+        trace = build_trace(
+            linear_envelope(bandpass_filter(signal)),
+            np.array(calibration.envelope_peak, dtype=np.float64),
+        )
+        store.set(COLLECTIONS.ENVELOPES, session.id, trace)
+    return EnvelopeOut(session_id=session.id, **trace)
 
 
 @router.patch(
@@ -511,8 +583,7 @@ def correct_bout(
                 details=[{"task": body.task, "calibrated_tasks": list(calibrated)}],
             )
         updated = relabel_bout(bout, body.task)
-        store.update(COLLECTIONS.BOUTS, updated.id, updated.to_document())
-        _write_audit(
+        _commit(
             store,
             audit.record(
                 actor=user.uid,
@@ -522,6 +593,7 @@ def correct_bout(
                 before=bout.to_document(),
                 after=updated.to_document(),
             ),
+            [_bout_write(updated)],
         )
         return BoutCorrectionOut(bouts=[BoutOut.from_domain(updated)], removed_bout_ids=[])
 
@@ -529,8 +601,7 @@ def correct_bout(
         if body.reason is None:
             raise InvalidCorrection("exclude requires 'reason'")
         updated = exclude_bout(bout, ExclusionReason(body.reason))
-        store.update(COLLECTIONS.BOUTS, updated.id, updated.to_document())
-        _write_audit(
+        _commit(
             store,
             audit.record(
                 actor=user.uid,
@@ -540,6 +611,7 @@ def correct_bout(
                 before=bout.to_document(),
                 after=updated.to_document(),
             ),
+            [_bout_write(updated)],
         )
         return BoutCorrectionOut(bouts=[BoutOut.from_domain(updated)], removed_bout_ids=[])
 
@@ -550,9 +622,7 @@ def correct_bout(
             first, second = split_bout(bout, body.at_window)
         except ValueError as exc:
             raise InvalidCorrection(str(exc)) from exc
-        store.update(COLLECTIONS.BOUTS, first.id, first.to_document())
-        store.set(COLLECTIONS.BOUTS, second.id, second.to_document())
-        _write_audit(
+        _commit(
             store,
             audit.record(
                 actor=user.uid,
@@ -562,6 +632,7 @@ def correct_bout(
                 before=bout.to_document(),
                 after={"first": first.to_document(), "second": second.to_document()},
             ),
+            [_bout_write(first), _bout_write(second)],
         )
         return BoutCorrectionOut(
             bouts=[BoutOut.from_domain(first), BoutOut.from_domain(second)], removed_bout_ids=[]
@@ -579,10 +650,8 @@ def correct_bout(
     except ValueError as exc:
         raise InvalidCorrection(str(exc)) from exc
 
-    store.update(COLLECTIONS.BOUTS, merged.id, merged.to_document())
     removed_id = later.id if merged.id == earlier.id else earlier.id
-    store.delete(COLLECTIONS.BOUTS, removed_id)
-    _write_audit(
+    _commit(
         store,
         audit.record(
             actor=user.uid,
@@ -592,6 +661,7 @@ def correct_bout(
             before={"earlier": earlier.to_document(), "later": later.to_document()},
             after=merged.to_document(),
         ),
+        [_bout_write(merged), Write(COLLECTIONS.BOUTS, removed_id, None)],
     )
     return BoutCorrectionOut(bouts=[BoutOut.from_domain(merged)], removed_bout_ids=[removed_id])
 
@@ -609,8 +679,7 @@ def approve_session(session_id: str, user: UserDep, store: StoreDep) -> SessionO
         raise SegmentationLocked(session.id)
 
     updated = mark_approved(session)
-    store.update(COLLECTIONS.SESSIONS, session.id, updated.to_document())
-    _write_audit(
+    _commit(
         store,
         audit.record(
             actor=user.uid,
@@ -620,6 +689,7 @@ def approve_session(session_id: str, user: UserDep, store: StoreDep) -> SessionO
             before={"status": SessionStatus.SEGMENTED.value},
             after=updated.to_document(),
         ),
+        [Write(COLLECTIONS.SESSIONS, session.id, updated.to_document())],
     )
     return SessionOut.from_domain(updated)
 

@@ -31,6 +31,7 @@ class ErrorCode(StrEnum):
     NOT_CALIBRATED = "not_calibrated"  # 412
     SEGMENTATION_NOT_APPROVED = "segmentation_not_approved"  # 412
     PAYLOAD_TOO_LARGE = "payload_too_large"  # 413
+    RECORDING_REJECTED = "recording_rejected"  # 422
     VALIDATION_FAILED = "validation_failed"  # 422
     OUT_OF_DISTRIBUTION = "out_of_distribution"  # 422
     LOCKED = "locked"  # 423
@@ -82,6 +83,23 @@ class MontageRejected(MyoLensError):
                 "MyoLens will not guess a mapping."
             ),
             details=violations,
+        )
+
+
+class RecordingRejected(MyoLensError):
+    """The channels are right but the samples cannot be trusted: wrong sampling rate, a broken
+    clock, or missing values.
+
+    Separate from :class:`MontageRejected` because the fix is different. Nothing is wrong with the
+    channel names, and saying so would send the operator looking in the wrong place.
+    """
+
+    def __init__(self, message: str, details: list[dict[str, Any]]) -> None:
+        super().__init__(
+            status_code=422,
+            code=ErrorCode.RECORDING_REJECTED,
+            message=message,
+            details=details,
         )
 
 

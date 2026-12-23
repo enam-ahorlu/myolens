@@ -132,9 +132,14 @@ describe("the audit log (H3: client-immutable)", () => {
     );
   });
 
-  it("allows a signed-in clinician to read the audit trail", async () => {
+  it("allows a clinician to read their own audit entries", async () => {
     const db = testEnv.authenticatedContext("clinician-a").firestore();
     await assertSucceeds(getDoc(doc(db, "audit", "a1")));
+  });
+
+  it("denies a clinician another clinician's entries, which carry participant records", async () => {
+    const db = testEnv.authenticatedContext("clinician-b").firestore();
+    await assertFails(getDoc(doc(db, "audit", "a1")));
   });
 
   it("denies an unauthenticated read of the audit trail", async () => {

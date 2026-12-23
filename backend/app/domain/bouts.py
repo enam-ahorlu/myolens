@@ -138,7 +138,10 @@ def build_bouts(
         reasons: list[str] = []
         if mean_confidence < low_confidence_threshold:
             reasons.append("low_confidence")
-        if margin < dns_wak_margin:
+        # Only where the bout is one of the two. On any other task both probabilities are small, so
+        # their difference is small too, and a confident sit-to-stand was flagged for a confusion
+        # it had no part in.
+        if task in ("DNS", "WAK") and margin < dns_wak_margin:
             reasons.append("dns_wak_margin")
 
         start_ms, _ = window_time_ms(start)

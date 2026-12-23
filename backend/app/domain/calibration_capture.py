@@ -25,8 +25,9 @@ import numpy as np
 from app.config import get_settings
 from app.domain.csv_upload import read_upload_frame
 from app.domain.features import extract_freq72
-from app.domain.montage import MONTAGE, validate_montage
+from app.domain.montage import validate_montage
 from app.domain.normalisation import zscore_features
+from app.domain.recording_checks import TIME_COLUMN, check_sampling_clock, extract_signal
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.windowing import WINDOW_SAMPLES, sliding_windows
 from app.errors import MontageRejected
@@ -67,7 +68,7 @@ def parse_calibration_csv(csv_bytes: bytes) -> list[TaskBlock]:
     # module docstring); the montage contract itself only governs the nine channel columns
     # between them, so those two are excluded before handing the rest to validate_montage --
     # otherwise every legitimate calibration upload would fail on "11 channels, expected 9".
-    channel_columns = [c for c in frame.columns if c != LABEL_COLUMN and c != "Time"]
+    channel_columns = [c for c in frame.columns if c != LABEL_COLUMN and c != TIME_COLUMN]
     violations: list[object] = list(validate_montage(channel_columns))
     if LABEL_COLUMN not in frame.columns:
         violations.append({"reason": "missing_label_column", "expected": LABEL_COLUMN})
@@ -75,7 +76,8 @@ def parse_calibration_csv(csv_bytes: bytes) -> list[TaskBlock]:
         raise MontageRejected([v.as_dict() if hasattr(v, "as_dict") else v for v in violations])
 
     labels = frame[LABEL_COLUMN].astype(str).to_numpy()
-    signal = frame[list(MONTAGE)].to_numpy(dtype=np.float64)
+    check_sampling_clock(frame, continuous=False)
+    signal = extract_signal(frame)
 
     # A new block starts wherever the label differs from the previous row.
     change_points = np.flatnonzero(labels[1:] != labels[:-1]) + 1
