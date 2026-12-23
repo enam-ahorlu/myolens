@@ -344,7 +344,7 @@ marginal cost is near zero.
 | D2 | Accept CSV and gzipped CSV; hard cap 10 minutes | Must | Longer → a clear rejection, not a crash. Byte ceilings are checked *before* the object is downloaded and again before it is decompressed, so "not a crash" holds for an oversized or highly-compressed object as well as a long one. A `Time` column that shows a rate other than 1920 Hz (±1%) or a break in the recording, and any missing or non-numeric sample, → 422, `RECORDING_REJECTED`, saying which |
 | D3 | **Montage validation** server-side once the object lands | Must | Mismatch → 409, every violation named |
 | D4 | Pipeline: window → Freq-72 → whole-session z-score → ONNX ensemble | Must | The same input twice → byte-identical output |
-| D5 | Output space restricted to calibrated tasks | Must | An uncalibrated task is never predicted |
+| D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted. Every movement counts as performed unless the operator unticks it |
 | D6 | Temporal smoothing: 5-window majority vote, then minimum dwell | Must | Frozen dwell: WAK 1000 ms, UPS 1200 ms, DNS 1200 ms, STDUP 800 ms |
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |
 | D8 | Review flags: DNS↔WAK margin < 0.15 on a bout labelled as either of them, or bout confidence < 0.60 | Must | Flagged bouts surface first |

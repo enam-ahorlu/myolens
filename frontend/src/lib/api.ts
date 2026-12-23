@@ -191,6 +191,8 @@ export interface SessionOut {
   model_version: string | null;
   calibration_version: number | null;
   window_count: number | null;
+  /** Movements the labels were limited to. `null` before segmentation and on older sessions. */
+  performed_tasks: string[] | null;
 }
 
 export interface BoutOut {
@@ -410,8 +412,11 @@ export const api = {
       body: JSON.stringify({ participant_id: participantId, object_name: objectName }),
     }),
 
-  segmentSession: (sessionId: string) =>
-    request<SegmentationOut>(`/v1/sessions/${sessionId}/segment`, { method: "POST" }),
+  segmentSession: (sessionId: string, performedTasks: string[]) =>
+    request<SegmentationOut>(`/v1/sessions/${sessionId}/segment`, {
+      method: "POST",
+      body: JSON.stringify({ performed_tasks: performedTasks }),
+    }),
 
   // Retrieval. `getSession` returns the same shape `segmentSession` does, so reopening a session
   // and having just segmented one are the same state as far as this client is concerned.

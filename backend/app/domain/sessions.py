@@ -38,6 +38,9 @@ class Session:
     model_hash: str | None = None
     calibration_version: int | None = None
     window_count: int | None = None
+    #: The movements the output was limited to, and the statistics used to standardise.
+    performed_tasks: tuple[str, ...] | None = None
+    normalisation: str | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -53,6 +56,8 @@ class Session:
             "modelHash": self.model_hash,
             "calibrationVersion": self.calibration_version,
             "windowCount": self.window_count,
+            "performedTasks": None if self.performed_tasks is None else list(self.performed_tasks),
+            "normalisation": self.normalisation,
         }
 
     @staticmethod
@@ -70,6 +75,8 @@ class Session:
             model_hash=doc.get("modelHash"),
             calibration_version=doc.get("calibrationVersion"),
             window_count=doc.get("windowCount"),
+            performed_tasks=tuple(doc["performedTasks"]) if doc.get("performedTasks") else None,
+            normalisation=doc.get("normalisation"),
         )
 
 
@@ -100,6 +107,8 @@ def mark_segmented(
     model_hash: str,
     calibration_version: int,
     window_count: int,
+    performed_tasks: tuple[str, ...],
+    normalisation: str,
 ) -> Session:
     return replace(
         session,
@@ -108,6 +117,8 @@ def mark_segmented(
         model_hash=model_hash,
         calibration_version=calibration_version,
         window_count=window_count,
+        performed_tasks=performed_tasks,
+        normalisation=normalisation,
     )
 
 

@@ -27,7 +27,8 @@ vi.mock("../lib/api", async () => {
       putToSignedUrl: (url: string, contentType: string, file: unknown) =>
         putToSignedUrl(url, contentType, file),
       createSession: (id: string, objectName: string) => createSession(id, objectName),
-      segmentSession: (sessionId: string) => segmentSession(sessionId),
+      segmentSession: (sessionId: string, performed: string[]) =>
+        segmentSession(sessionId, performed),
       correctBout: (sessionId: string, boutId: string, body: unknown) =>
         correctBout(sessionId, boutId, body),
       approveSession: (sessionId: string) => approveSession(sessionId),
@@ -262,9 +263,30 @@ describe("SessionPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
 
-    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1"));
+    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "STDUP", "UPS", "WAK"]),
+    );
     expect(await screen.findByText(/2 bouts/i)).toBeInTheDocument();
     expect(screen.getByText(/1 flagged for review/i)).toBeInTheDocument();
+  });
+
+  it("sends only the movements left ticked, and needs at least one", async () => {
+    signUpload.mockResolvedValue({ object_name: "o", upload_url: "https://storage.example/s" });
+    putToSignedUrl.mockResolvedValue(undefined);
+    createSession.mockResolvedValue({ ...TWO_BOUTS.session, status: "uploaded", window_count: null });
+    segmentSession.mockResolvedValue(TWO_BOUTS);
+    renderPage();
+    upload(new File(["Time\n"], "recording.csv", { type: "text/csv" }));
+
+    fireEvent.click(await screen.findByLabelText("Sit to stand"));
+    fireEvent.click(screen.getByLabelText("Stair ascent"));
+    fireEvent.click(screen.getByLabelText("Stair descent"));
+    fireEvent.click(screen.getByLabelText("Level walking"));
+    expect(screen.getByRole("button", { name: /run segmentation/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByLabelText("Level walking"));
+    fireEvent.click(screen.getByLabelText("Stair descent"));
+    fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
+    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "WAK"]));
   });
 
   it("surfaces a not-calibrated refusal from segmentation", async () => {

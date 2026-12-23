@@ -30,6 +30,13 @@ class PredictorMode(StrEnum):
     SVM_ONLY = "svm_only"  # SVM alone. Measured 0.777. The fallback, not the default.
 
 
+class Normalisation(StrEnum):
+    """Which statistics standardise a session before inference."""
+
+    SESSION = "session"  # The session's own (ADR-003). What 0.858 was measured with.
+    BLEND = "blend"  # Equal blend with the participant's calibration (ADR-006).
+
+
 class Settings(BaseSettings):
     """Configuration, read from the environment with safe local defaults."""
 
@@ -42,6 +49,9 @@ class Settings(BaseSettings):
 
     predictor: PredictorMode = PredictorMode.ENSEMBLE
     artefact_dir: str = "artifacts"
+
+    #: ``blend`` stays off until the ensemble confirmation in ADR-006 has been run.
+    normalisation: Normalisation = Normalisation.SESSION
 
     #: Bouts whose top-two margin between DNS and WAK falls below this are flagged for review.
     #: DNS is the ensemble's weakest class (F1 0.81) and DNS->WAK its commonest confusion, still
