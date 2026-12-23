@@ -25,11 +25,7 @@
 
 import type { BoutOut } from "../lib/api";
 import { flagText } from "../lib/review";
-import { TASK_COLOUR_VAR, TASK_LABEL, confidenceOpacity, type Task } from "../lib/tasks";
-
-function isTask(value: string): value is Task {
-  return value in TASK_COLOUR_VAR;
-}
+import { TASK_COLOUR_VAR, TASK_LABEL, confidenceOpacity, isTask } from "../lib/tasks";
 
 function fmtSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;

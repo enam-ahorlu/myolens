@@ -1,6 +1,7 @@
 /** Pure helpers for the bout review table. */
 
 import type { BoutOut } from "./api";
+import { byReviewPriority } from "./tasks";
 
 /** Windows start every 125 ms (240 samples at 1920 Hz). Mirrors `windowing.py`. */
 export const STEP_MS = 125;
@@ -35,4 +36,17 @@ export function splitWindow(bout: BoutOut, seconds: number): number {
 /** The middle of the bout, in seconds: the split point offered first. */
 export function midpointSeconds(bout: BoutOut): number {
   return (Math.floor((bout.start_window + bout.end_window) / 2) * STEP_MS) / 1000;
+}
+
+/**
+ * Least-certain first (E2), by the one definition of review priority in `tasks.ts`. Excluded bouts
+ * have nothing left to review, so they go last, in time order.
+ */
+export function applyReviewOrder(bouts: BoutOut[]): BoutOut[] {
+  const excluded = bouts.filter((b) => b.excluded).sort((a, b) => a.start_ms - b.start_ms);
+  const active = bouts.filter((b) => !b.excluded);
+  const prioritized = byReviewPriority(
+    active.map((bout) => ({ bout, meanConfidence: bout.mean_confidence, flags: bout.flag_reasons })),
+  ).map((entry) => entry.bout);
+  return [...prioritized, ...excluded];
 }

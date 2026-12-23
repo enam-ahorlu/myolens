@@ -87,3 +87,7 @@ export function byReviewPriority<T extends { meanConfidence: number; flags?: str
     return a.meanConfidence - b.meanConfidence;
   });
 }
+
+export function isTask(value: string): value is Task {
+  return (TASKS as readonly string[]).includes(value);
+}
