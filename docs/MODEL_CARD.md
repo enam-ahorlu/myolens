@@ -125,6 +125,8 @@ Subjects 10, 13, 22 · n = 1,983 windows · computed on CPU, the serving device.
 - **Subject difficulty is a property of the data, not the model**, the same subjects are hard for every model tried (cross-model correlation r = 0.74–0.83). MyoLens surfaces a predicted-difficulty band from the OOD distance for this reason.
 - **Per-window classification alone produces physiologically impossible transitions.** MyoLens applies a 5-window majority vote and per-class minimum dwell before constructing bouts. This layer is not part of the model.
 - **Sit-to-stand is 55.7% of training windows.** Its high score is not imbalance inflation, precision and recall are both high and closely matched, and downsampling it by 74% moved its F1 by under 1.2 pp.
+- **There is no rest class.** Rest is labelled only within the sit-to-stand recordings, where it is 12,704 of 14,686 windows (86.5%). The models therefore learned rest as sit-to-stand, and sitting or standing still is usually labelled that way.
+- **Accuracy falls when a session lacks a movement.** Normalisation uses the session's own statistics, and with one movement missing the SVM loses 8.1 points of macro-F1 over 40 subjects (ADR-006). Unticking movements that were not performed raised that score from 0.713 to 0.785.
 
 ---
 
