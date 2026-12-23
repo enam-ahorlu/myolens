@@ -7,7 +7,7 @@
  */
 
 import { initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
@@ -47,6 +47,9 @@ export function getFirebaseAuth(): Auth {
   }
   if (!auth) {
     auth = getAuth(app);
+    // Set only by the browser tests (e2e/), which sign in against a local emulator.
+    const emulator = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL;
+    if (emulator) connectAuthEmulator(auth, emulator, { disableWarnings: true });
   }
   return auth;
 }
