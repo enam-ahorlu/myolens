@@ -11,7 +11,7 @@
     "test": "vitest"
   },
   "dependencies": {
-    "firebase": "^12.17.1",
+    "firebase": "^13.5.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.18.2"
@@ -31,6 +31,6 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.0",
     "vite": "^7.1.9",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }
