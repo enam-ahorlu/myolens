@@ -19,6 +19,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.adapters.firestore_repo import COLLECTIONS, DocumentStore
+from app.domain.normalisation import ReferenceStatistics
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,9 @@ class CalibrationRecord:
     difficulty_band: str
     ood_flag: bool
     active: bool
+    #: Normalisation statistics of the capture (ADR-006). ``None`` on records made before them;
+    #: those are recomputed from ``source_object`` when needed.
+    statistics: ReferenceStatistics | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -71,6 +75,7 @@ class CalibrationRecord:
             "difficultyBand": self.difficulty_band,
             "oodFlag": self.ood_flag,
             "active": self.active,
+            "statistics": None if self.statistics is None else self.statistics.to_document(),
         }
 
     @staticmethod
@@ -90,6 +95,9 @@ class CalibrationRecord:
             difficulty_band=doc["difficultyBand"],
             ood_flag=doc["oodFlag"],
             active=doc["active"],
+            statistics=ReferenceStatistics.from_document(doc["statistics"])
+            if doc.get("statistics")
+            else None,
         )
 
 
@@ -104,6 +112,7 @@ def new_calibration_record(
     mahalanobis: float,
     difficulty_band: str,
     ood_flag: bool,
+    statistics: ReferenceStatistics | None = None,
 ) -> CalibrationRecord:
     return CalibrationRecord(
         id=str(uuid4()),
@@ -118,6 +127,7 @@ def new_calibration_record(
         difficulty_band=difficulty_band,
         ood_flag=ood_flag,
         active=True,
+        statistics=statistics,
     )
 
 

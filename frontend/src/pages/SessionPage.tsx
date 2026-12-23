@@ -365,6 +365,7 @@ export function SessionPage() {
   const [bouts, setBouts] = useState<BoutOut[]>([]);
   const [flaggedCount, setFlaggedCount] = useState(0);
   const [calibratedTasks, setCalibratedTasks] = useState<string[]>([]);
+  const [performed, setPerformed] = useState<Task[]>([...TASKS]);
   const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -447,7 +448,7 @@ export function SessionPage() {
     setNotice(null);
     try {
       setPhase("segmenting");
-      const result = await api.segmentSession(session.id);
+      const result = await api.segmentSession(session.id, performed);
       applySegmentation(result);
     } catch (err) {
       setError(
@@ -551,11 +552,40 @@ export function SessionPage() {
             {session.duration_seconds.toFixed(1)}s · {session.sample_count} samples · status:{" "}
             {session.status}
             {session.window_count != null && ` · ${session.window_count} windows`}
+            {session.performed_tasks &&
+              ` · limited to: ${session.performed_tasks.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
           </p>
           {session.status === "uploaded" && (
-            <button type="button" onClick={() => void handleSegment()} disabled={busy}>
-              {phase === "segmenting" ? "Segmenting…" : "Run segmentation"}
-            </button>
+            <>
+              <fieldset disabled={busy}>
+                <legend>Movements performed in this recording</legend>
+                {TASKS.map((task) => (
+                  <label key={task} className="row">
+                    <input
+                      type="checkbox"
+                      checked={performed.includes(task)}
+                      onChange={(event) =>
+                        setPerformed((prev) =>
+                          TASKS.filter((t) => (t === task ? event.target.checked : prev.includes(t))),
+                        )
+                      }
+                    />
+                    {TASK_LABEL[task]}
+                  </label>
+                ))}
+                <p className="muted">
+                  Untick any movement that did not happen, so nothing is labelled as it. Leave a
+                  movement ticked if you are not sure.
+                </p>
+              </fieldset>
+              <button
+                type="button"
+                onClick={() => void handleSegment()}
+                disabled={busy || performed.length === 0}
+              >
+                {phase === "segmenting" ? "Segmenting…" : "Run segmentation"}
+              </button>
+            </>
           )}
         </section>
       )}

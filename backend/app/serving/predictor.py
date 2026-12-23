@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -90,7 +91,15 @@ class Predictor(ABC):
 
 
 def hash_artefacts(paths: list[Path]) -> str:
-    """Stable SHA-256 over a set of artefact files, order-independent."""
+    """Stable SHA-256 over a set of artefact files, order-independent.
+
+    Remembered per file version: a session is predicted in slices, and each one asks for it."""
+    return _hash_artefacts(tuple((path, path.stat().st_mtime_ns) for path in paths))
+
+
+@lru_cache(maxsize=16)
+def _hash_artefacts(versions: tuple[tuple[Path, int], ...]) -> str:
+    paths = [path for path, _ in versions]
     digest = hashlib.sha256()
     for path in sorted(paths, key=lambda p: p.name):
         digest.update(path.name.encode("utf-8"))

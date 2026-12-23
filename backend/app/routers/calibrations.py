@@ -9,6 +9,7 @@ review, not something to discard.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
@@ -39,7 +40,9 @@ from app.domain.calibration_record import (
 )
 from app.domain.ood_guard import get_ood_stats
 from app.domain.ownership import load_owned_participant, verify_upload_object
+from app.domain.windowing import WINDOW_SAMPLES
 from app.errors import NotCalibrated, OutOfDistribution
+from app.serving.pipeline import reference_statistics
 
 router = APIRouter(tags=["calibrations"])
 
@@ -175,24 +178,16 @@ def create_calibration(
         mahalanobis=distance,
         difficulty_band=band,
         ood_flag=ood_flag,
+        statistics=reference_statistics(
+            [b.signal for b in blocks if len(b.signal) >= WINDOW_SAMPLES]
+        )
+        if capture.features.shape[0]
+        else None,
     )
 
     # C5: supersede, never overwrite. The previous active record is flipped, not deleted.
     if previous is not None:
-        superseded = CalibrationRecord(
-            id=previous.id,
-            participant_id=previous.participant_id,
-            version=previous.version,
-            created_at=previous.created_at,
-            created_by=previous.created_by,
-            source_object=previous.source_object,
-            per_task=previous.per_task,
-            envelope_peak=previous.envelope_peak,
-            mahalanobis=previous.mahalanobis,
-            difficulty_band=previous.difficulty_band,
-            ood_flag=previous.ood_flag,
-            active=False,
-        )
+        superseded = replace(previous, active=False)
         store.update(COLLECTIONS.CALIBRATIONS, superseded.id, superseded.to_document())
 
     # The record is persisted before the OOD refusal is (possibly) raised: per

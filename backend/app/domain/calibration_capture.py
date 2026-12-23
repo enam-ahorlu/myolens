@@ -112,7 +112,7 @@ def analyse_capture(blocks: list[TaskBlock]) -> CalibrationCapture:
         counts[block.task] = [window_count + n_windows, block_count + 1]
 
         feature_chunks.append(extract_freq72(np.ascontiguousarray(raw_windows)))
-        peak_chunks.append(np.ascontiguousarray(env_windows).max(axis=1))  # (n_windows, 9)
+        peak_chunks.append(env_windows.max(axis=1))  # (n_windows, 9)
 
     if feature_chunks:
         features = np.concatenate(feature_chunks, axis=0)

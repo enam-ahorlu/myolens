@@ -29,7 +29,7 @@ from app.adapters.firestore_repo import (
 )
 from app.adapters.storage import ObjectStore, get_object_store
 from app.auth import CurrentUser, get_current_user
-from app.config import get_settings
+from app.config import Normalisation, get_settings
 from app.domain import audit
 from app.domain.bouts import (
     Bout,
@@ -41,18 +41,18 @@ from app.domain.bouts import (
     split_bout,
 )
 from app.domain.calibration import restrict_to_calibrated
+from app.domain.calibration_capture import parse_calibration_csv
 from app.domain.calibration_record import CalibrationRecord, load_active
 from app.domain.envelope_trace import build_trace
-from app.domain.features import extract_freq72
 from app.domain.metrics import CoContractionResult, TaskMetrics, compute_task_metrics, percent_cal
 from app.domain.montage import MONTAGE
-from app.domain.normalisation import zscore_envelopes, zscore_features
+from app.domain.normalisation import ReferenceStatistics
 from app.domain.ownership import load_owned_participant, verify_upload_object
 from app.domain.session_capture import parse_session_csv
 from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segmented, new_session
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.smoothing import enforce_minimum_dwell, majority_vote_smooth
-from app.domain.windowing import SAMPLING_RATE_HZ, sliding_windows
+from app.domain.windowing import SAMPLING_RATE_HZ, WINDOW_SAMPLES, sliding_windows
 from app.errors import (
     ErrorCode,
     MyoLensError,
@@ -71,6 +71,7 @@ from app.middleware.rate_limit import (
 )
 from app.routers.session_report import render_session_report_pdf
 from app.serving.onnx_predictor import get_ensemble
+from app.serving.pipeline import predict_session, reference_statistics
 
 router = APIRouter(tags=["sessions"])
 
@@ -98,6 +99,14 @@ class SessionCreate(BaseModel):
     object_name: str = Field(min_length=1, max_length=512)
 
 
+class SegmentRequest(BaseModel):
+    """What the operator knows about the recording. The body is optional."""
+
+    #: Movements the participant performed. Omitted means any calibrated movement may appear.
+    #: Naming them stops the model from labelling a movement that never happened.
+    performed_tasks: list[Literal["DNS", "STDUP", "UPS", "WAK"]] | None = None
+
+
 class SessionOut(BaseModel):
     id: str
     participant_id: str
@@ -111,6 +120,7 @@ class SessionOut(BaseModel):
     model_version: str | None
     calibration_version: int | None
     window_count: int | None
+    performed_tasks: list[str] | None
 
     @staticmethod
     def from_domain(session: Session) -> SessionOut:
@@ -124,6 +134,9 @@ class SessionOut(BaseModel):
             model_version=session.model_version,
             calibration_version=session.calibration_version,
             window_count=session.window_count,
+            performed_tasks=None
+            if session.performed_tasks is None
+            else list(session.performed_tasks),
         )
 
 
@@ -304,6 +317,16 @@ def _calibrated_tasks(calibration: CalibrationRecord | None) -> tuple[str, ...]:
     )
 
 
+def _reference_statistics(
+    calibration: CalibrationRecord, objects: ObjectStore
+) -> ReferenceStatistics:
+    """The calibration's statistics, recomputed from its recording if it predates storing them."""
+    if calibration.statistics is not None:
+        return calibration.statistics
+    blocks = parse_calibration_csv(objects.read_bytes(calibration.source_object))
+    return reference_statistics([b.signal for b in blocks if len(b.signal) >= WINDOW_SAMPLES])
+
+
 def _load_calibration_version(
     store: DocumentStore, participant_id: str, version: int | None
 ) -> CalibrationRecord:
@@ -344,8 +367,9 @@ def create_session(
 
     # C3/C1: shape, minting clinician, participant and byte size, all before the download.
     verify_upload_object(objects, user, body.object_name, body.participant_id, "session")
-    raw_bytes = objects.read_bytes(body.object_name)
-    signal = parse_session_csv(raw_bytes)  # raises MontageRejected / SessionTooLong
+    signal = parse_session_csv(
+        objects.read_bytes(body.object_name)
+    )  # raises MontageRejected / SessionTooLong
 
     session = new_session(
         participant_id=participant.id,
@@ -430,6 +454,7 @@ def segment_session(
     store: StoreDep,
     objects: ObjectStoreDep,
     limiter: RateLimiterDep,
+    body: SegmentRequest | None = None,
 ) -> SegmentationOut:
     # I3: segmentation is the only genuinely expensive route -- checked first, before the
     # session even loads, so a caller over the ceiling is refused as cheaply as possible.
@@ -448,33 +473,30 @@ def segment_session(
     calibrated = _calibrated_tasks(calibration)
     if not calibrated:
         raise NotCalibrated(session.participant_id)
+    requested = body.performed_tasks if body is not None else None
+    performed = tuple(t for t in calibrated if requested is None or t in requested)
+    if not performed:
+        raise InvalidCorrection(
+            "None of the movements selected for this session is calibrated for this participant.",
+            details=[{"calibrated_tasks": list(calibrated)}],
+        )
 
-    raw_bytes = objects.read_bytes(session.source_object)
-    signal = parse_session_csv(raw_bytes)
+    # Never held in a variable: a ten-minute upload is about 100 MB that nothing needs once parsed.
+    signal = parse_session_csv(objects.read_bytes(session.source_object))
 
-    # D4: the whole continuous recording is filtered once -- never per-window, never per-block
-    # (there are no task blocks in a session upload the way there are in a calibration capture).
-    filtered = bandpass_filter(signal)
-    envelope = linear_envelope(filtered)
-
-    raw_windows = sliding_windows(filtered)  # (n_windows, 480, 9), time-major
-    env_windows = sliding_windows(envelope)  # (n_windows, 480, 9), time-major
-
-    features = extract_freq72(np.ascontiguousarray(raw_windows))
-    features_z = zscore_features(features)
-
-    # The ONNX ResNet graph and zscore_envelopes both expect channel-major windows
-    # (n_windows, 9, 480); sliding_windows produces time-major ones, matching the shape
-    # calibration_capture.py's envelope-peak pooling needs. Transpose here, once, at the seam.
-    envelope_channel_major = np.ascontiguousarray(env_windows.transpose(0, 2, 1))
-    envelope_z = zscore_envelopes(envelope_channel_major)
-
+    reference = (
+        _reference_statistics(calibration, objects)
+        if settings.normalisation is Normalisation.BLEND
+        else None
+    )
     ensemble = get_ensemble(str(Path(settings.artefact_dir).resolve()))
-    prediction = ensemble.predict(features_z, envelope_z)
+    result = predict_session(signal, ensemble, reference)
+    prediction, envelope = result.prediction, result.envelope
 
-    # D5: the output space is restricted to what this participant is calibrated for, before
+    # D5: the output space is restricted to the calibrated movements the operator says were
+    # performed, before
     # anything downstream (labels, confidence, smoothing, bouts) ever sees the probabilities.
-    restricted = restrict_to_calibrated(prediction.probabilities, calibrated)
+    restricted = restrict_to_calibrated(prediction.probabilities, performed)
     label_indices = restricted.argmax(axis=1)
 
     # D6: five-window majority vote, then per-class minimum dwell.
@@ -497,6 +519,8 @@ def segment_session(
         model_hash=prediction.model_hash,
         calibration_version=calibration.version,
         window_count=int(restricted.shape[0]),
+        performed_tasks=performed,
+        normalisation=settings.normalisation.value,
     )
     trace = build_trace(envelope, np.array(calibration.envelope_peak, dtype=np.float64))
 
@@ -728,14 +752,13 @@ def _load_or_compute_metrics(
     # guarantees the pipeline is byte-identical for identical input, so the per-window envelope
     # this reproduces is exactly the one segmentation used, without a second array to keep in
     # sync with the bouts derived from it.
-    raw_bytes = objects.read_bytes(session.source_object)
-    signal = parse_session_csv(raw_bytes)
+    signal = parse_session_csv(objects.read_bytes(session.source_object))
     filtered = bandpass_filter(signal)
     envelope = linear_envelope(filtered)
     env_windows = sliding_windows(envelope)  # (n_windows, 480, 9)
     # Per-window amplitude is the window's peak envelope, matching how the calibration capture's
     # own %CAL reference was pooled (app.domain.calibration_capture.analyse_capture).
-    amplitude = np.ascontiguousarray(env_windows).max(axis=1)  # (n_windows, 9)
+    amplitude = env_windows.max(axis=1)  # (n_windows, 9)
     amplitude_pct_cal = percent_cal(amplitude, calibration_peak)
 
     if amplitude_pct_cal.shape[0] != session.window_count:

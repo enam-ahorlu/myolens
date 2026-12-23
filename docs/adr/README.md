@@ -13,3 +13,4 @@ A decision that had no plausible alternative is not an ADR, it is a fact. Those 
 | [ADR-003](ADR-003-transductive-normalisation.md) | Normalise per session, transductively, over the whole recording | Accepted |
 | [ADR-004](ADR-004-app-level-auth.md) | Authenticate at the application, not at the Cloud Run boundary | Accepted |
 | [ADR-005](ADR-005-deploy-from-ci.md) | Deploy from GitHub Actions, gated on the full test suite | Accepted |
+| [ADR-006](ADR-006-blended-normalisation.md) | Blend calibration statistics into session normalisation | Proposed, off |

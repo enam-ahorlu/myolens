@@ -20,13 +20,11 @@ import pytest
 
 from app.domain.bouts import build_bouts
 from app.domain.calibration import restrict_to_calibrated
-from app.domain.features import extract_freq72
 from app.domain.montage import MONTAGE
-from app.domain.normalisation import zscore_envelopes, zscore_features
-from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.smoothing import enforce_minimum_dwell, majority_vote_smooth
-from app.domain.windowing import SAMPLING_RATE_HZ, sliding_windows
+from app.domain.windowing import SAMPLING_RATE_HZ
 from app.serving.onnx_predictor import CLASSES, load_ensemble
+from app.serving.pipeline import predict_session
 
 ARTEFACT_DIR = Path(__file__).resolve().parent.parent / "artifacts"
 
@@ -54,20 +52,7 @@ def test_a_ten_minute_session_processes_within_the_thirty_second_budget_nfr01():
 
     started = time.perf_counter()
 
-    # D4: filtered once, whole-recording, never per-window.
-    filtered = bandpass_filter(signal)
-    envelope = linear_envelope(filtered)
-
-    raw_windows = sliding_windows(filtered)
-    env_windows = sliding_windows(envelope)
-
-    features = extract_freq72(np.ascontiguousarray(raw_windows))
-    features_z = zscore_features(features)
-
-    envelope_channel_major = np.ascontiguousarray(env_windows.transpose(0, 2, 1))
-    envelope_z = zscore_envelopes(envelope_channel_major)
-
-    prediction = ensemble.predict(features_z, envelope_z)
+    prediction = predict_session(signal, ensemble).prediction
 
     restricted = restrict_to_calibrated(prediction.probabilities, calibrated)
     label_indices = restricted.argmax(axis=1)
@@ -85,7 +70,7 @@ def test_a_ten_minute_session_processes_within_the_thirty_second_budget_nfr01():
 
     elapsed = time.perf_counter() - started
 
-    assert raw_windows.shape[0] > 0
+    assert restricted.shape[0] > 0
     assert elapsed <= BUDGET_SECONDS, (
         f"a {SESSION_SECONDS}s session took {elapsed:.1f}s to process; NFR-01 budgets {BUDGET_SECONDS}s"
     )

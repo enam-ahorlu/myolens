@@ -37,7 +37,9 @@ def extract_signal(frame: pd.DataFrame) -> np.ndarray:
 
     The caller must have validated the montage already.
     """
-    channels = frame[list(MONTAGE)].apply(pd.to_numeric, errors="coerce")
+    channels = frame[list(MONTAGE)]
+    if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in channels.dtypes):
+        channels = channels.apply(pd.to_numeric, errors="coerce")
     signal = channels.to_numpy(dtype=np.float64)
 
     invalid = ~np.isfinite(signal)
