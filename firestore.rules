@@ -50,8 +50,11 @@ service cloud.firestore {
 
     // H3, the literal requirement: no client -- not even the record's own actor -- may create,
     // update or delete an audit entry. Every audit write in this system is server-side (E8, H2).
+    //
+    // Reads are limited to the caller's own entries. An entry holds the full before and after of a
+    // participant, session or bout, so letting any signed-in user read all of them bypassed A3.
     match /audit/{entryId} {
-      allow read: if signedIn();
+      allow read: if owns('actor');
       allow write: if false;
     }
 

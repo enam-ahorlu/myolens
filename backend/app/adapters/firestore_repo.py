@@ -7,11 +7,21 @@ what would make a store migration a rewrite of one file rather than of the appli
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Protocol
 
 from app.config import get_settings
+
+
+@dataclass(frozen=True)
+class Write:
+    """One write inside a :meth:`DocumentStore.commit`. ``data`` is ``None`` for a delete."""
+
+    collection: str
+    doc_id: str
+    data: dict[str, Any] | None
 
 
 class DocumentStore(Protocol):
@@ -23,6 +33,10 @@ class DocumentStore(Protocol):
     supersede-never-overwrite for calibrations); this is the one genuine case where a document
     must actually stop existing, so the protocol grew to cover it rather than working around
     its absence with a tombstone field.
+
+    ``commit`` applies several writes together or not at all. Splitting a bout touches two bouts
+    and the audit log; a failure between separate writes would lose windows or leave a change
+    with no audit entry.
     """
 
     def get(self, collection: str, doc_id: str) -> dict[str, Any] | None: ...
@@ -30,6 +44,7 @@ class DocumentStore(Protocol):
     def update(self, collection: str, doc_id: str, data: dict[str, Any]) -> None: ...
     def delete(self, collection: str, doc_id: str) -> None: ...
     def query(self, collection: str, **filters: Any) -> list[dict[str, Any]]: ...
+    def commit(self, writes: Sequence[Write]) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -52,6 +67,8 @@ class Collections:
     CALIBRATIONS: str = "calibrations"
     BOUTS: str = "bouts"
     METRICS: str = "metrics"
+    #: Down-sampled muscle activity per session, for the review screen. Derived, safe to drop.
+    ENVELOPES: str = "envelopes"
 
 
 COLLECTIONS = Collections()
@@ -85,10 +102,22 @@ class FirestoreDocumentStore:
         self._client.collection(collection).document(doc_id).delete()
 
     def query(self, collection: str, **filters: Any) -> list[dict[str, Any]]:
+        from google.cloud.firestore_v1.base_query import FieldFilter  # deferred, as above
+
         ref: Any = self._client.collection(collection)
         for field, value in filters.items():
-            ref = ref.where(field, "==", value)
+            ref = ref.where(filter=FieldFilter(field, "==", value))
         return [doc.to_dict() for doc in ref.stream()]
+
+    def commit(self, writes: Sequence[Write]) -> None:
+        batch = self._client.batch()
+        for write in writes:
+            ref = self._client.collection(write.collection).document(write.doc_id)
+            if write.data is None:
+                batch.delete(ref)
+            else:
+                batch.set(ref, write.data)
+        batch.commit()
 
 
 @lru_cache(maxsize=1)

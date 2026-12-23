@@ -196,6 +196,9 @@ export interface SessionOut {
 export interface BoutOut {
   id: string;
   task: string;
+  /** Half-open window range: `end_window` is the first window of the next bout. */
+  start_window: number;
+  end_window: number;
   start_ms: number;
   end_ms: number;
   window_count: number;
@@ -212,6 +215,15 @@ export interface SegmentationOut {
   session: SessionOut;
   bouts: BoutOut[];
   flagged_count: number;
+  calibrated_tasks: string[];
+}
+
+/** Peak muscle activity per time bin, as a percentage of calibration. A channel is `null` when its
+ * calibration recorded no usable signal. */
+export interface EnvelopeOut {
+  session_id: string;
+  bin_ms: number;
+  channels: Record<string, number[] | null>;
 }
 
 // ---- Segmentation review (E3-E8) -----------------------------------------------------------
@@ -407,6 +419,9 @@ export const api = {
     request<SessionOut[]>(`/v1/participants/${participantId}/sessions`),
 
   getSession: (sessionId: string) => request<SegmentationOut>(`/v1/sessions/${sessionId}`),
+
+  getSessionEnvelope: (sessionId: string) =>
+    request<EnvelopeOut>(`/v1/sessions/${sessionId}/envelope`),
 
   // ---- Segmentation review, approval (E3-E8) ------------------------------------------------
 

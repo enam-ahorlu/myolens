@@ -351,6 +351,38 @@ ul[aria-label] li {
   vertical-align: middle;
 }
 
+/* ---- muscle signals under the timeline. The label sits above its plot rather than beside it, so
+   the plot spans the same width as the timeline and the two share one time axis. ------------- */
+.traces {
+  margin: var(--space-4) 0;
+}
+
+.traces__row {
+  margin-top: var(--space-2);
+}
+
+.traces__label {
+  display: block;
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+}
+
+.traces__plot {
+  display: block;
+  width: 100%;
+  height: var(--space-7);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.traces__area {
+  fill: var(--brand-primary);
+}
+
+.traces__active {
+  fill: var(--bg-inset);
+}
+
 /* ---- footer (H1: model card reachable from every page footer) ------------------------------- */
 .footer {
   padding: var(--space-4) var(--space-6);

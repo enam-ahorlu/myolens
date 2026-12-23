@@ -7,7 +7,10 @@ exercises the contract the routers were written against rather than a router-spe
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
+
+from app.adapters.firestore_repo import Write
 
 
 class FakeDocumentStore:
@@ -28,6 +31,13 @@ class FakeDocumentStore:
         # Idempotent, like Firestore's own delete: removing an already-absent document is not
         # an error.
         self._data.get(collection, {}).pop(doc_id, None)
+
+    def commit(self, writes: Sequence[Write]) -> None:
+        for write in writes:
+            if write.data is None:
+                self.delete(write.collection, write.doc_id)
+            else:
+                self.set(write.collection, write.doc_id, write.data)
 
     def query(self, collection: str, **filters: Any) -> list[dict[str, Any]]:
         docs = self._data.get(collection, {}).values()

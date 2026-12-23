@@ -7,6 +7,8 @@ function bout(overrides: Partial<BoutOut>): BoutOut {
   return {
     id: "b1",
     task: "WAK",
+    start_window: 0,
+    end_window: 4,
     start_ms: 0,
     end_ms: 1000,
     window_count: 4,

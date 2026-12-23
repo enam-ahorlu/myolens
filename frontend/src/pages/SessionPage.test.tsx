@@ -13,6 +13,7 @@ const approveSession = vi.fn();
 const getSessionMetrics = vi.fn();
 const exportSession = vi.fn();
 const getSession = vi.fn();
+const getSessionEnvelope = vi.fn();
 
 vi.mock("../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../lib/api")>("../lib/api");
@@ -33,6 +34,7 @@ vi.mock("../lib/api", async () => {
       getSessionMetrics: (sessionId: string) => getSessionMetrics(sessionId),
       exportSession: (sessionId: string) => exportSession(sessionId),
       getSession: (sessionId: string) => getSession(sessionId),
+      getSessionEnvelope: (sessionId: string) => getSessionEnvelope(sessionId),
     },
   };
 });
@@ -69,6 +71,8 @@ const TWO_BOUTS = {
     {
       id: "b1",
       task: "WAK",
+      start_window: 0,
+      end_window: 8,
       start_ms: 0,
       end_ms: 2000,
       window_count: 8,
@@ -83,6 +87,8 @@ const TWO_BOUTS = {
     {
       id: "b2",
       task: "DNS",
+      start_window: 8,
+      end_window: 13,
       start_ms: 2000,
       end_ms: 3200,
       window_count: 5,
@@ -96,6 +102,7 @@ const TWO_BOUTS = {
     },
   ],
   flagged_count: 1,
+  calibrated_tasks: ["DNS", "STDUP", "UPS", "WAK"],
 };
 
 async function getToReview() {
@@ -124,6 +131,15 @@ async function getToReview() {
   fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
   await screen.findByText(/2 bouts/i);
 }
+
+beforeEach(() => {
+  getSessionEnvelope.mockReset();
+  getSessionEnvelope.mockResolvedValue({
+    session_id: "s1",
+    bin_ms: 100,
+    channels: { "sEMG: soleus": [0, 50, 100, 20], "sEMG: rectus femoris": null },
+  });
+});
 
 describe("SessionPage", () => {
   beforeEach(() => {
@@ -206,6 +222,8 @@ describe("SessionPage", () => {
         {
           id: "b1",
           task: "WAK",
+          start_window: 0,
+          end_window: 8,
           start_ms: 0,
           end_ms: 2000,
           window_count: 8,
@@ -220,6 +238,8 @@ describe("SessionPage", () => {
         {
           id: "b2",
           task: "DNS",
+          start_window: 8,
+          end_window: 13,
           start_ms: 2000,
           end_ms: 3200,
           window_count: 5,
@@ -233,6 +253,7 @@ describe("SessionPage", () => {
         },
       ],
       flagged_count: 1,
+      calibrated_tasks: ["DNS", "STDUP", "UPS", "WAK"],
     });
 
     renderPage();
@@ -317,9 +338,52 @@ describe("SessionPage", () => {
     fireEvent.click(within(row).getByRole("button", { name: /apply/i }));
 
     await waitFor(() =>
-      expect(correctBout).toHaveBeenCalledWith("s1", "b2", { op: "relabel", task: "DNS" }),
+      expect(correctBout).toHaveBeenCalledWith("s1", "b2", { op: "relabel", task: "STDUP" }),
     );
     expect(await screen.findByText(/\(corrected\)/i)).toBeInTheDocument();
+  });
+
+  it("offers only the corrections the backend would accept", async () => {
+    await getToReview();
+    const row = screen.getByLabelText("Bout b2");
+    const relabel = within(row).getByLabelText(/relabel task/i);
+    expect(within(relabel).queryByText("Stair descent")).not.toBeInTheDocument();
+
+    const action = within(row).getByLabelText(/action for bout/i);
+    fireEvent.change(action, { target: { value: "merge" } });
+    // The other bout touches this one but is a different task.
+    expect(within(row).getByLabelText(/merge with neighbour/i)).toBeDisabled();
+    expect(within(row).getByRole("button", { name: /apply/i })).toBeDisabled();
+  });
+
+  it("splits at a time in seconds, sent as a window index", async () => {
+    await getToReview();
+    correctBout.mockResolvedValue({ bouts: [], removed_bout_ids: [] });
+    const row = screen.getByLabelText("Bout b1");
+    fireEvent.change(within(row).getByLabelText(/action for bout/i), {
+      target: { value: "split" },
+    });
+    fireEvent.change(within(row).getByLabelText(/split time/i), { target: { value: "0.5" } });
+    fireEvent.click(within(row).getByRole("button", { name: /apply/i }));
+    await waitFor(() =>
+      expect(correctBout).toHaveBeenCalledWith("s1", "b1", { op: "split", at_window: 4 }),
+    );
+  });
+
+  it("does not call an unreviewed bout verified, and puts flags into words", async () => {
+    await getToReview();
+    expect(screen.queryByText(/verified/i)).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText("Bout b1")).getByText("No flag")).toBeInTheDocument();
+    expect(screen.getByText("Low confidence")).toBeInTheDocument();
+  });
+
+  it("shows the muscle signals and highlights the bout being looked at", async () => {
+    await getToReview();
+    expect(await screen.findByRole("img", { name: /soleus: highest activity 100%/i })).toBeInTheDocument();
+    expect(screen.getByText(/no usable calibration signal/i)).toBeInTheDocument();
+    expect(document.querySelector(".traces__active")).toBeNull();
+    fireEvent.mouseEnter(screen.getByLabelText("Bout b2"));
+    expect(document.querySelector(".traces__active")).not.toBeNull();
   });
 
   it("excludes a bout and removes its review controls", async () => {
@@ -467,6 +531,8 @@ describe("SessionPage review ordering on the page", () => {
       {
         id: "b1",
         task: "WAK",
+        start_window: 0,
+        end_window: 8,
         start_ms: 0,
         end_ms: 1000,
         window_count: 8,
@@ -480,6 +546,7 @@ describe("SessionPage review ordering on the page", () => {
       },
     ],
     flagged_count: 0,
+    calibrated_tasks: ["DNS", "STDUP", "UPS", "WAK"],
   };
 
   async function reachSegmented() {
@@ -528,6 +595,8 @@ describe("SessionPage reopened by id", () => {
       {
         id: "b1",
         task: "WAK",
+        start_window: 0,
+        end_window: 16,
         start_ms: 0,
         end_ms: 2000,
         window_count: 16,
@@ -541,6 +610,7 @@ describe("SessionPage reopened by id", () => {
       },
     ],
     flagged_count: 1,
+    calibrated_tasks: ["DNS", "STDUP", "UPS", "WAK"],
   };
 
   function renderReopened() {
@@ -574,6 +644,18 @@ describe("SessionPage reopened by id", () => {
     expect(await screen.findByText(/1 bout · 1 flagged for review/i)).toBeInTheDocument();
     expect(screen.getByText(/\(corrected\)/i)).toBeInTheDocument();
     expect(getSession).toHaveBeenCalledWith("s1");
+  });
+
+  it("sorts least-certain first and leaves out the upload form", async () => {
+    getSession.mockResolvedValue({
+      ...REOPENED,
+      bouts: [{ ...REOPENED.bouts[0], id: "sure", mean_confidence: 0.95, flag_reasons: [] }, ...REOPENED.bouts],
+    });
+    renderReopened();
+    await screen.findByText(/2 bouts/i);
+    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-label"));
+    expect(rows[0]).toHaveAttribute("aria-label", "Bout b1");
+    expect(screen.queryByRole("button", { name: /^upload$/i })).not.toBeInTheDocument();
   });
 
   it("surfaces a refusal rather than rendering an empty screen", async () => {
