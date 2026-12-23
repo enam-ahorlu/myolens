@@ -1,0 +1,38 @@
+/** Pure helpers for the bout review table. */
+
+import type { BoutOut } from "./api";
+
+/** Windows start every 125 ms (240 samples at 1920 Hz). Mirrors `windowing.py`. */
+export const STEP_MS = 125;
+
+const FLAG_LABEL: Record<string, string> = {
+  low_confidence: "Low confidence",
+  dns_wak_margin: "Stair descent or walking?",
+};
+
+/** Words for the backend's flag codes. An unknown code is shown as it is, never hidden. */
+export function flagText(reasons: string[]): string {
+  return reasons.map((reason) => FLAG_LABEL[reason] ?? reason).join(", ") || "Flagged";
+}
+
+/** The bouts this one can merge with: touching it, same task, not excluded. */
+export function mergeCandidates(bout: BoutOut, bouts: BoutOut[]): BoutOut[] {
+  return bouts.filter(
+    (other) =>
+      other.id !== bout.id &&
+      !other.excluded &&
+      other.task === bout.task &&
+      (other.end_window === bout.start_window || other.start_window === bout.end_window),
+  );
+}
+
+/** Convert a time in seconds to the nearest window that leaves both halves non-empty. */
+export function splitWindow(bout: BoutOut, seconds: number): number {
+  const nearest = Math.round((seconds * 1000) / STEP_MS);
+  return Math.min(Math.max(nearest, bout.start_window + 1), bout.end_window - 1);
+}
+
+/** The middle of the bout, in seconds: the split point offered first. */
+export function midpointSeconds(bout: BoutOut): number {
+  return (Math.floor((bout.start_window + bout.end_window) / 2) * STEP_MS) / 1000;
+}

@@ -16,7 +16,7 @@
  * into the full bout list locally rather than re-fetching the lot for a one-bout change.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ApiError,
@@ -32,6 +32,8 @@ import {
 import { SessionTimeline } from "../components/SessionTimeline";
 import { TaskBadge } from "../components/TaskBadge";
 import { StatusChip } from "../components/StatusChip";
+import { STEP_MS, flagText, mergeCandidates, midpointSeconds, splitWindow } from "../lib/review";
+import { SignalTraces } from "../components/SignalTraces";
 import { TASKS, TASK_LABEL, byReviewPriority as sortByReviewPriority, type Task } from "../lib/tasks";
 
 type Phase = "idle" | "signing" | "uploading" | "registering" | "segmenting" | "approving";
@@ -46,29 +48,43 @@ type ReviewOp = "relabel" | "split" | "merge" | "exclude";
 
 function BoutRow({
   bout,
-  otherBouts,
-  disabled,
+  allBouts,
+  calibratedTasks,
+  locked,
   onCorrect,
+  onActivate,
 }: {
   bout: BoutOut;
-  otherBouts: BoutOut[];
-  disabled: boolean;
+  allBouts: BoutOut[];
+  calibratedTasks: string[];
+  locked: boolean;
   onCorrect: (boutId: string, op: ReviewOp, value: string) => void;
+  onActivate: (boutId: string) => void;
 }) {
   const [op, setOp] = useState<ReviewOp>("relabel");
   const [value, setValue] = useState("");
 
-  const neighbours = otherBouts.filter((b) => !b.excluded);
+  // Only what the backend would accept. Offering the rest turned a menu into a guessing game.
+  const neighbours = mergeCandidates(bout, allBouts);
+  const relabelTasks = TASKS.filter((t) => t !== bout.task && calibratedTasks.includes(t));
+  const splittable = bout.window_count > 1;
 
   function currentDefault(nextOp: ReviewOp): string {
-    if (nextOp === "relabel") return TASKS[0];
+    if (nextOp === "relabel") return relabelTasks[0] ?? "";
+    if (nextOp === "split") return splittable ? String(midpointSeconds(bout)) : "";
     if (nextOp === "exclude") return EXCLUSION_REASONS[0];
     if (nextOp === "merge") return neighbours[0]?.id ?? "";
     return "";
   }
 
+  const chosen = value || currentDefault(op);
+
   return (
-    <tr aria-label={`Bout ${bout.id}`}>
+    <tr
+      aria-label={`Bout ${bout.id}`}
+      onMouseEnter={() => onActivate(bout.id)}
+      onFocus={() => onActivate(bout.id)}
+    >
       <td>{isTask(bout.task) ? <TaskBadge task={bout.task} abbreviated /> : bout.task}</td>
       <td>{(bout.start_ms / 1000).toFixed(2)}s</td>
       <td>{(bout.end_ms / 1000).toFixed(2)}s</td>
@@ -78,14 +94,17 @@ function BoutRow({
         {bout.excluded ? (
           <StatusChip tone="excluded" label={bout.exclusion_reason ?? "Excluded"} />
         ) : bout.flagged ? (
-          <StatusChip tone="advisory" label={bout.flag_reasons.join(", ") || "Flagged"} />
+          <StatusChip tone="advisory" label={flagText(bout.flag_reasons)} />
+        ) : locked ? (
+          <StatusChip tone="verified" label="Approved" />
         ) : (
-          <StatusChip tone="verified" />
+          // Not "Verified": nobody has checked this bout yet, the model just raised no flag.
+          <span className="muted">No flag</span>
         )}
         {bout.corrected && <span className="muted"> (corrected)</span>}
       </td>
       <td>
-        {!disabled && !bout.excluded && (
+        {!locked && !bout.excluded && (
           <div className="row">
             <label htmlFor={`op-${bout.id}`} className="visually-hidden">
               Action for bout {bout.id}
@@ -108,12 +127,14 @@ function BoutRow({
             {op === "relabel" && (
               <select
                 aria-label={`Relabel task for bout ${bout.id}`}
-                value={value || TASKS[0]}
+                value={chosen}
                 onChange={(event) => setValue(event.target.value)}
+                disabled={relabelTasks.length === 0}
               >
-                {TASKS.map((task) => (
+                {relabelTasks.length === 0 && <option value="">no other calibrated task</option>}
+                {relabelTasks.map((task) => (
                   <option key={task} value={task}>
-                    {task}
+                    {TASK_LABEL[task]}
                   </option>
                 ))}
               </select>
@@ -121,26 +142,29 @@ function BoutRow({
 
             {op === "split" && (
               <input
-                aria-label={`Split at window for bout ${bout.id}`}
+                aria-label={`Split time in seconds for bout ${bout.id}`}
                 type="number"
-                min={bout.window_count > 1 ? 1 : undefined}
+                min={((bout.start_window + 1) * STEP_MS) / 1000}
+                max={((bout.end_window - 1) * STEP_MS) / 1000}
+                step={STEP_MS / 1000}
                 value={value}
+                disabled={!splittable}
                 onChange={(event) => setValue(event.target.value)}
-                placeholder="window #"
+                placeholder="seconds"
               />
             )}
 
             {op === "merge" && (
               <select
                 aria-label={`Merge with neighbour bout ${bout.id}`}
-                value={value || neighbours[0]?.id || ""}
+                value={chosen}
                 onChange={(event) => setValue(event.target.value)}
                 disabled={neighbours.length === 0}
               >
-                {neighbours.length === 0 && <option value="">no adjacent bout</option>}
+                {neighbours.length === 0 && <option value="">no touching bout of this task</option>}
                 {neighbours.map((n) => (
                   <option key={n.id} value={n.id}>
-                    {n.task} @ {(n.start_ms / 1000).toFixed(2)}s
+                    {isTask(n.task) ? TASK_LABEL[n.task] : n.task} at {(n.start_ms / 1000).toFixed(2)}s
                   </option>
                 ))}
               </select>
@@ -149,7 +173,7 @@ function BoutRow({
             {op === "exclude" && (
               <select
                 aria-label={`Exclusion reason for bout ${bout.id}`}
-                value={value || EXCLUSION_REASONS[0]}
+                value={chosen}
                 onChange={(event) => setValue(event.target.value)}
               >
                 {EXCLUSION_REASONS.map((reason) => (
@@ -163,7 +187,11 @@ function BoutRow({
             <button
               type="button"
               className="link-button"
-              onClick={() => onCorrect(bout.id, op, value || currentDefault(op))}
+              disabled={chosen === ""}
+              onClick={() => {
+                onCorrect(bout.id, op, op === "split" ? String(splitWindow(bout, Number(chosen))) : chosen);
+                setValue("");
+              }}
             >
               Apply
             </button>
@@ -312,6 +340,20 @@ function ResultsSection({ sessionId }: { sessionId: string }) {
   );
 }
 
+/** E2: least-certain first, using the single tested definition of "review priority" in
+ * `lib/tasks.ts` (also the one E1's timeline legend and F-07's flagging both refer back to)
+ * rather than a second, parallel ordering living only in this file. Excluded bouts (nothing
+ * left to review) are held out and appended at the end, sorted by start time, since
+ * `byReviewPriority` itself has no notion of "excluded." */
+function applyReviewOrder(bouts: BoutOut[]): BoutOut[] {
+  const excluded = bouts.filter((b) => b.excluded).sort((a, b) => a.start_ms - b.start_ms);
+  const active = bouts.filter((b) => !b.excluded);
+  const prioritized = sortByReviewPriority(
+    active.map((bout) => ({ bout, meanConfidence: bout.mean_confidence, flags: bout.flag_reasons })),
+  ).map((entry) => entry.bout);
+  return [...prioritized, ...excluded];
+}
+
 export function SessionPage() {
   const { participantId, sessionId } = useParams<{
     participantId: string;
@@ -322,8 +364,17 @@ export function SessionPage() {
   const [session, setSession] = useState<SessionOut | null>(null);
   const [bouts, setBouts] = useState<BoutOut[]>([]);
   const [flaggedCount, setFlaggedCount] = useState(0);
+  const [calibratedTasks, setCalibratedTasks] = useState<string[]>([]);
+  const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const applySegmentation = useCallback((result: SegmentationOut) => {
+    setSession(result.session);
+    setBouts(applyReviewOrder(result.bouts));
+    setFlaggedCount(result.flagged_count);
+    setCalibratedTasks(result.calibrated_tasks);
+  }, []);
 
   // Reopening a recording. `sessionId` is present only on /participants/:id/session/:sessionId,
   // which the participant page's recordings list links to; the bare /session route is still the
@@ -337,9 +388,7 @@ export function SessionPage() {
       .getSession(sessionId)
       .then((result) => {
         if (cancelled) return;
-        setSession(result.session);
-        setBouts(result.bouts);
-        setFlaggedCount(result.flagged_count);
+        applySegmentation(result);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -348,7 +397,7 @@ export function SessionPage() {
     return () => {
       cancelled = true;
     };
-  }, [sessionId]);
+  }, [sessionId, applySegmentation]);
 
   const busy = phase !== "idle";
 
@@ -376,26 +425,6 @@ export function SessionPage() {
     } finally {
       setPhase("idle");
     }
-  }
-
-  /** E2: least-certain first, using the single tested definition of "review priority" in
-   * `lib/tasks.ts` (also the one E1's timeline legend and F-07's flagging both refer back to)
-   * rather than a second, parallel ordering living only in this file. Excluded bouts (nothing
-   * left to review) are held out and appended at the end, sorted by start time, since
-   * `byReviewPriority` itself has no notion of "excluded." */
-  function applyReviewOrder(bouts: BoutOut[]): BoutOut[] {
-    const excluded = bouts.filter((b) => b.excluded).sort((a, b) => a.start_ms - b.start_ms);
-    const active = bouts.filter((b) => !b.excluded);
-    const prioritized = sortByReviewPriority(
-      active.map((bout) => ({ bout, meanConfidence: bout.mean_confidence, flags: bout.flag_reasons })),
-    ).map((entry) => entry.bout);
-    return [...prioritized, ...excluded];
-  }
-
-  function applySegmentation(result: SegmentationOut) {
-    setSession(result.session);
-    setBouts(applyReviewOrder(result.bouts));
-    setFlaggedCount(result.flagged_count);
   }
 
   function applyCorrection(result: BoutCorrectionOut) {
@@ -468,6 +497,7 @@ export function SessionPage() {
   }
 
   const locked = session?.status === "approved";
+  const timelineEndMs = Math.max(0, ...bouts.map((b) => b.end_ms));
 
   return (
     <div className="page">
@@ -483,33 +513,36 @@ export function SessionPage() {
       )}
       {notice && <p role="status">{notice}</p>}
 
-      <section className="card">
-        <h3 className="card__title">Upload a recording</h3>
-        <p className="muted">
-          A raw sEMG recording CSV, up to ten minutes, matching the nine-channel montage. Once
-          registered you can run automatic segmentation on it.
-        </p>
-        <form onSubmit={(event) => void handleUpload(event)}>
-          <label htmlFor="session-file">Session recording CSV</label>
-          <input
-            id="session-file"
-            type="file"
-            // Gzip belongs here because the rest of this component already knows about it:
-            // contentTypeFor() returns application/gzip for a .gz name, the signed URL is minted
-            // for that type, and the backend reads either. Omitting it here made the file picker
-            // grey out the only recordings the product ships.
-            accept={UPLOAD_ACCEPT}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            disabled={busy}
-          />
-          <button type="submit" disabled={!file || busy}>
-            {phase === "signing" && "Requesting upload URL…"}
-            {phase === "uploading" && "Uploading…"}
-            {phase === "registering" && "Registering…"}
-            {(phase === "idle" || phase === "segmenting" || phase === "approving") && "Upload"}
-          </button>
-        </form>
-      </section>
+      {/* Reopening a recording is for reviewing it. Uploading another belongs on its own route. */}
+      {!sessionId && (
+        <section className="card">
+          <h3 className="card__title">Upload a recording</h3>
+          <p className="muted">
+            A raw sEMG recording CSV, up to ten minutes, matching the nine-channel montage. Once
+            registered you can run automatic segmentation on it.
+          </p>
+          <form onSubmit={(event) => void handleUpload(event)}>
+            <label htmlFor="session-file">Session recording CSV</label>
+            <input
+              id="session-file"
+              type="file"
+              // Gzip belongs here because the rest of this component already knows about it:
+              // contentTypeFor() returns application/gzip for a .gz name, the signed URL is minted
+              // for that type, and the backend reads either. Omitting it here made the file picker
+              // grey out the only recordings the product ships.
+              accept={UPLOAD_ACCEPT}
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              disabled={busy}
+            />
+            <button type="submit" disabled={!file || busy}>
+              {phase === "signing" && "Requesting upload URL…"}
+              {phase === "uploading" && "Uploading…"}
+              {phase === "registering" && "Registering…"}
+              {(phase === "idle" || phase === "segmenting" || phase === "approving") && "Upload"}
+            </button>
+          </form>
+        </section>
+      )}
 
       {session && (
         <section className="card">
@@ -537,6 +570,13 @@ export function SessionPage() {
             {locked && " · locked, no further corrections"}
           </p>
           <SessionTimeline bouts={bouts} />
+          {session && (
+            <SignalTraces
+              sessionId={session.id}
+              durationMs={timelineEndMs}
+              activeBout={bouts.find((b) => b.id === activeBoutId) ?? null}
+            />
+          )}
           {!locked && bouts.length > 1 && (
             <p className="muted" role="note">
               Sorted least-certain first, so the bouts most worth a second look come before the
@@ -560,8 +600,10 @@ export function SessionPage() {
                 <BoutRow
                   key={bout.id}
                   bout={bout}
-                  otherBouts={bouts.filter((b) => b.id !== bout.id)}
-                  disabled={locked}
+                  allBouts={bouts}
+                  calibratedTasks={calibratedTasks}
+                  locked={locked}
+                  onActivate={setActiveBoutId}
                   onCorrect={(boutId, op, value) => void handleCorrect(boutId, op, value)}
                 />
               ))}
@@ -569,9 +611,9 @@ export function SessionPage() {
           </table>
           {!locked && (
             <p className="muted">
-              Relabel rejects a task this participant isn't calibrated for. Split takes an
-              absolute window index; merge only works with an adjacent, same-status bout.
-              Approving locks the segmentation -- no further corrections after that (E7).
+              Relabel offers the tasks this participant is calibrated for. Split takes a time in
+              seconds. Merge joins two touching bouts of the same task. Approving locks the
+              segmentation, with no further corrections after that.
             </p>
           )}
           {/* The approve control belongs *after* the bouts, not above them. It sat in the session

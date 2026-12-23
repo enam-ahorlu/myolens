@@ -24,6 +24,7 @@
  */
 
 import type { BoutOut } from "../lib/api";
+import { flagText } from "../lib/review";
 import { TASK_COLOUR_VAR, TASK_LABEL, confidenceOpacity, type Task } from "../lib/tasks";
 
 function isTask(value: string): value is Task {
@@ -51,7 +52,7 @@ export function SessionTimeline({ bouts }: { bouts: BoutOut[] }) {
           const title = bout.excluded
             ? `${label}, ${fmtSeconds(bout.start_ms)}-${fmtSeconds(bout.end_ms)}, excluded (${bout.exclusion_reason ?? "excluded"})`
             : `${label}, ${fmtSeconds(bout.start_ms)}-${fmtSeconds(bout.end_ms)}, ${confidencePct}% confidence` +
-              (bout.flagged ? ` -- flagged: ${bout.flag_reasons.join(", ")}` : "");
+              (bout.flagged ? `, flagged: ${flagText(bout.flag_reasons)}` : "");
 
           return (
             <li
