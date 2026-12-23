@@ -131,6 +131,11 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
         "The model was developed on 40 healthy adults (SIAT-LLMD) under a single montage and "
         "has not been validated on any clinical or impaired-gait population; reported accuracy "
         "does not describe performance outside that cohort.",
+        "There is no rest class. Rest appears in the training data only within the sit-to-stand "
+        "recordings, where it is 86.5% of windows, so sitting or standing still is usually "
+        "labelled sit to stand. Exclude those bouts, or read their duration with care.",
+        "Accuracy falls when a session lacks a movement: by 8.1 points of macro-F1 for the SVM "
+        "over 40 subjects. Untick movements that were not performed before segmenting.",
         "Inference is offline-batch only: normalisation statistics are computed over the whole "
         "recording, so there is no live/streaming prediction path (see TD-02).",
     ]
