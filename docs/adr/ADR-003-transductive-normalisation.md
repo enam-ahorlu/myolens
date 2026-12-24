@@ -15,6 +15,10 @@ The question is *which* data the statistics are computed from.
 
 ## Decision
 
+> **Amended by [ADR-006](ADR-006-blended-normalisation.md), 24 December 2026.** The session's
+> statistics are now blended equally with those of the participant's calibration, and the served figure
+> is 0.849. The text below is the original decision.
+
 Compute normalisation statistics **from the assessment session itself, over the whole recording**,
 before inference. This is the transductive regime, and it is exactly the condition under which
 the reported 0.858 macro-F1 was measured.

@@ -319,10 +319,16 @@ def _calibrated_tasks(calibration: CalibrationRecord | None) -> tuple[str, ...]:
 
 def _reference_statistics(
     calibration: CalibrationRecord, objects: ObjectStore
-) -> ReferenceStatistics:
-    """The calibration's statistics, recomputed from its recording if it predates storing them."""
+) -> ReferenceStatistics | None:
+    """The calibration's statistics, recomputed from its recording if it predates storing them.
+
+    ``None`` if that recording no longer exists. The session is then standardised by its own
+    statistics, and says so.
+    """
     if calibration.statistics is not None:
         return calibration.statistics
+    if objects.size_bytes(calibration.source_object) is None:
+        return None
     blocks = parse_calibration_csv(objects.read_bytes(calibration.source_object))
     return reference_statistics([b.signal for b in blocks if len(b.signal) >= WINDOW_SAMPLES])
 
@@ -520,7 +526,7 @@ def segment_session(
         calibration_version=calibration.version,
         window_count=int(restricted.shape[0]),
         performed_tasks=performed,
-        normalisation=settings.normalisation.value,
+        normalisation=(Normalisation.SESSION if reference is None else Normalisation.BLEND).value,
     )
     trace = build_trace(envelope, np.array(calibration.envelope_peak, dtype=np.float64))
 

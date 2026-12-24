@@ -82,8 +82,8 @@ export function ModelCardPage() {
             </table>
             <p className="muted">
               These are the figures to quote. FR-09 requires an accuracy figure to carry the
-              regime that produced it, because the two differ by 4.1 percentage points and only
-              one of them describes what this service runs.
+              regime that produced it, because they differ and only one of them describes what
+              this service runs.
             </p>
           </section>
 

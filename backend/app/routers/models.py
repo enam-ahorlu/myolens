@@ -14,7 +14,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.config import PredictorMode, get_settings
+from app.config import Normalisation, PredictorMode, get_settings
 from app.domain.model_card import get_manifest
 from app.domain.montage import MONTAGE, MONTAGE_CONTRACT_VERSION
 from app.serving.onnx_predictor import CLASSES, get_ensemble
@@ -23,10 +23,14 @@ router = APIRouter(tags=["operations"])
 
 #: Frozen thesis results, not derivable from the manifest, which records only held-out figures.
 #: 0.858 is the soft-vote ensemble under transductive per-subject normalisation, LOSO over 40
-#: subjects -- the configuration this service serves. 0.817 is the same models under causal
-#: normalisation and describes a system MyoLens is not.
+#: subjects -- what this service runs only with ``MYOLENS_NORMALISATION=session``. 0.817 is the
+#: same models under causal normalisation and describes a system MyoLens is not.
 LOSO_TRANSDUCTIVE_MACRO_F1 = 0.858
 LOSO_CAUSAL_MACRO_F1 = 0.817
+
+#: ADR-006, the same protocol and models, statistics blended with the calibration. The calibration
+#: windows are not scored; on the same windows, session statistics alone give 0.845.
+LOSO_BLEND_MACRO_F1 = 0.849
 
 #: The public statement, verbatim from SRS §2.2 -- "This statement ships in the product, on
 #: every screen and in every export." The model card is one more place it ships.
@@ -107,6 +111,20 @@ class ModelCardResponse(BaseModel):
     intended_use: str
 
 
+def _missing_movement(settings) -> str:
+    if settings.normalisation is Normalisation.BLEND:
+        return (
+            "Accuracy still falls when a session lacks a movement. Blending in the participant's "
+            "calibration recovers 69% of the loss on average over 40 subjects, but a session with "
+            "no sit to stand reaches only 0.71 macro-F1. Untick movements that were not performed "
+            "before segmenting."
+        )
+    return (
+        "Accuracy falls when a session lacks a movement: by 7.8 points of macro-F1 over 40 "
+        "subjects. Untick movements that were not performed before segmenting."
+    )
+
+
 def _failure_modes(manifest: dict, settings) -> list[str]:
     ood = manifest.get("ood_guard", {})
     p95 = ood.get("training_pool_self_distance", {}).get("p95")
@@ -134,8 +152,7 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
         "There is no rest class. Rest appears in the training data only within the sit-to-stand "
         "recordings, where it is 86.5% of windows, so sitting or standing still is usually "
         "labelled sit to stand. Exclude those bouts, or read their duration with care.",
-        "Accuracy falls when a session lacks a movement: by 8.1 points of macro-F1 for the SVM "
-        "over 40 subjects. Untick movements that were not performed before segmenting.",
+        _missing_movement(settings),
         "Inference is offline-batch only: normalisation statistics are computed over the whole "
         "recording, so there is no live/streaming prediction path (see TD-02).",
     ]
@@ -158,28 +175,41 @@ def current_model_card() -> ModelCardResponse:
     else:
         active_version, active_sha256 = ensemble.version, ensemble.artefact_hash()
 
+    blended = settings.normalisation is Normalisation.BLEND
     return ModelCardResponse(
         active_predictor=settings.predictor,
         active_version=active_version,
         active_sha256=active_sha256,
         loso_accuracy=[
             LosoRegime(
+                regime="calibration blend",
+                label=(
+                    "Leave-one-subject-out over 40 subjects, normalisation statistics blended "
+                    "equally from the whole recording and the participant's calibration "
+                    "(ADR-006). The calibration windows are not scored. On the same windows, "
+                    "statistics from the recording alone give 0.845."
+                ),
+                macro_f1=LOSO_BLEND_MACRO_F1,
+                n_subjects=40,
+                describes_this_system=blended,
+            ),
+            LosoRegime(
                 regime="transductive",
                 label=(
                     "Leave-one-subject-out over 40 subjects, normalisation statistics computed "
-                    "over the whole recording being analysed. This is the regime MyoLens runs "
-                    "in (FR-01), and this is the figure that describes it."
+                    "over the whole recording being analysed, every window scored. This is the "
+                    "thesis's headline figure."
                 ),
                 macro_f1=LOSO_TRANSDUCTIVE_MACRO_F1,
                 n_subjects=40,
-                describes_this_system=True,
+                describes_this_system=not blended,
             ),
             LosoRegime(
                 regime="causal",
                 label=(
                     "The same models with statistics estimated from past samples only, as a "
-                    "real-time system would have to. Reported so the transductive figure cannot "
-                    "be mistaken for a streaming one; MyoLens does not run in this regime "
+                    "real-time system would have to. Reported so the other figures cannot "
+                    "be mistaken for streaming ones; MyoLens does not run in this regime "
                     "(TD-02)."
                 ),
                 macro_f1=LOSO_CAUSAL_MACRO_F1,

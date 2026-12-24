@@ -75,14 +75,16 @@ def test_the_card_reports_the_loso_figures_with_their_regimes_named():
     body = response_body()
 
     regimes = {r["regime"]: r for r in body["loso_accuracy"]}
-    assert set(regimes) == {"transductive", "causal"}
+    assert set(regimes) == {"calibration blend", "transductive", "causal"}
+    assert regimes["calibration blend"]["macro_f1"] == 0.849
     assert regimes["transductive"]["macro_f1"] == 0.858
     assert regimes["causal"]["macro_f1"] == 0.817
     assert all(r["n_subjects"] == 40 for r in regimes.values())
 
-    # Exactly one of them describes what is deployed, and it is the transductive one (FR-01).
-    assert regimes["transductive"]["describes_this_system"] is True
-    assert regimes["causal"]["describes_this_system"] is False
+    # Exactly one of them describes what is deployed, and it is the blend (ADR-006).
+    assert [r["regime"] for r in body["loso_accuracy"] if r["describes_this_system"]] == [
+        "calibration blend"
+    ]
 
     # The held-out figures survive, but must now say what they are.
     for regime in body["accuracy_regimes"]:
