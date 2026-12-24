@@ -83,12 +83,12 @@ Zero-crossing and Willison-amplitude thresholds both 1e-6. Spectrum via `rfft`, 
 
 The thesis's per-subject z-score is *transductive*: every subject, including held-out ones, is standardised by that subject's own statistics. There is consequently nothing to fit and persist. A wearable device would have to accumulate the wearer's own windows and estimate statistics online, the causal problem that costs about 4 percentage points.
 
-MyoLens does not have that problem, because it analyses a complete uploaded recording. The service computes statistics **from the assessment session itself, over the whole recording**, which is exactly the condition under which the headline figures were measured.
+MyoLens does not have that problem, because it analyses a complete uploaded recording. The service computes statistics **from the assessment session itself, over the whole recording**, and blends them equally with those of the same participant's calibration (ADR-006). The blend protects sessions that lack a movement or contain little rest. `MYOLENS_NORMALISATION=session` uses the session alone, which is the condition of the thesis's headline figures.
 
 - **SVM path:** per feature column, over the session's windows. Population standard deviation (ddof = 0), `sd < 1e-8 → 1.0`.
 - **ResNet path:** per channel, pooled over the session's windows *and* time (axes 0 and 2). Same ddof and guard.
 
-Statistics are never shared between participants or between sessions.
+Statistics are never shared between participants. A session uses only its own statistics and those of the same participant's current calibration, never those of another session.
 
 ---
 
@@ -114,10 +114,12 @@ Subjects 10, 13, 22 · n = 1,983 windows · computed on CPU, the serving device.
 |---|---|
 | SVM Freq-72, per-subject norm | 0.777 |
 | ResNet-SE+CD | 0.840 |
-| **Soft-vote ensemble, transductive** | **0.858** |
+| **Soft-vote ensemble, blended with calibration (served)** | **0.849** |
+| Soft-vote ensemble, transductive, same windows as the row above | 0.845 |
+| Soft-vote ensemble, transductive, every window (thesis headline) | 0.858 |
 | Soft-vote ensemble, causal 100-window buffer | 0.817 |
 
-**0.858 is the figure MyoLens reports**, because whole-session transductive normalisation is the regime MyoLens actually runs in. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
+**0.849 is the figure MyoLens reports**, because it is the regime MyoLens runs in. It leaves the calibration windows out of the scoring, so compare it with 0.845 and not with 0.858. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
 
 ### Known failure modes
 
@@ -126,7 +128,7 @@ Subjects 10, 13, 22 · n = 1,983 windows · computed on CPU, the serving device.
 - **Per-window classification alone produces physiologically impossible transitions.** MyoLens applies a 5-window majority vote and per-class minimum dwell before constructing bouts. This layer is not part of the model.
 - **Sit-to-stand is 55.7% of training windows.** Its high score is not imbalance inflation, precision and recall are both high and closely matched, and downsampling it by 74% moved its F1 by under 1.2 pp.
 - **There is no rest class.** Rest is labelled only within the sit-to-stand recordings, where it is 12,704 of 14,686 windows (86.5%). The models therefore learned rest as sit-to-stand, and sitting or standing still is usually labelled that way.
-- **Accuracy falls when a session lacks a movement.** Normalisation uses the session's own statistics, and with one movement missing the SVM loses 8.1 points of macro-F1 over 40 subjects (ADR-006). Unticking movements that were not performed raised that score from 0.713 to 0.785.
+- **Accuracy falls when a session lacks a movement.** With one movement missing, the ensemble scores 0.843 over 40 subjects, where statistics from the session alone gave 0.790 and full-session statistics would give 0.867 (ADR-006). A session with no sit-to-stand is the weakest case, at 0.712. Unticking movements that were not performed raises the average to 0.872.
 
 ---
 

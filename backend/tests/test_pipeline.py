@@ -93,26 +93,26 @@ def test_declaring_only_uncalibrated_movements_is_refused(segmented):  # noqa: F
     assert response.status_code == 422
 
 
-def test_blending_is_off_by_default_and_uses_the_calibration_when_on(segmented, monkeypatch):  # noqa: F811
+def test_blending_is_the_default_and_can_be_switched_off(segmented, monkeypatch):  # noqa: F811
     client, store, _objects, sid, _first = segmented
-    assert get_settings().normalisation is Normalisation.SESSION
+    assert get_settings().normalisation is Normalisation.BLEND
+    # This calibration has no stored statistics and its recording is gone, so there is no blend.
     assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "session"
 
-    # A calibration made before statistics were stored: they come from its recording instead.
+    # With the recording there, the statistics come from it.
     used = []
     stats = reference_statistics([RNG.normal(size=(3000, 9))])
     monkeypatch.setattr(sessions_module, "parse_calibration_csv", lambda _raw: [])
     monkeypatch.setattr(
         sessions_module, "reference_statistics", lambda _blocks: used.append(1) or stats
     )
-    monkeypatch.setattr(_objects, "read_bytes", _with_calibration(_objects.read_bytes))
-    blended = get_settings().model_copy(update={"normalisation": Normalisation.BLEND})
-    monkeypatch.setattr(sessions_module, "get_settings", lambda: blended)
-
+    _objects.put("calibration/x.csv", b"")
     assert client.post(f"/v1/sessions/{sid}/segment").status_code == 200
     assert used == [1]
     assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "blend"
 
-
-def _with_calibration(read):
-    return lambda name: b"" if name.startswith("calibration/") else read(name)
+    alone = get_settings().model_copy(update={"normalisation": Normalisation.SESSION})
+    monkeypatch.setattr(sessions_module, "get_settings", lambda: alone)
+    assert client.post(f"/v1/sessions/{sid}/segment").status_code == 200
+    assert used == [1]
+    assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "session"
