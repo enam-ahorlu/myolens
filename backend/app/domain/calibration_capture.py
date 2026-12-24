@@ -53,6 +53,8 @@ class CalibrationCapture:
     features: np.ndarray  # (n_windows_total, 72)
     #: Pooled per-window envelope peak (max over the window), for the %CAL reference.
     envelope_peaks: np.ndarray  # (n_windows_total, 9)
+    #: The task of each window, in the same order.
+    labels: np.ndarray  # (n_windows_total,)
 
 
 def parse_calibration_csv(csv_bytes: bytes) -> list[TaskBlock]:
@@ -94,6 +96,7 @@ def analyse_capture(blocks: list[TaskBlock]) -> CalibrationCapture:
     counts: dict[str, list[int]] = {}
     feature_chunks: list[np.ndarray] = []
     peak_chunks: list[np.ndarray] = []
+    labels: list[str] = []
 
     for block in blocks:
         if block.signal.shape[0] < WINDOW_SAMPLES:
@@ -113,6 +116,7 @@ def analyse_capture(blocks: list[TaskBlock]) -> CalibrationCapture:
 
         feature_chunks.append(extract_freq72(np.ascontiguousarray(raw_windows)))
         peak_chunks.append(env_windows.max(axis=1))  # (n_windows, 9)
+        labels.extend([block.task] * n_windows)
 
     if feature_chunks:
         features = np.concatenate(feature_chunks, axis=0)
@@ -125,6 +129,7 @@ def analyse_capture(blocks: list[TaskBlock]) -> CalibrationCapture:
         counts={task: (wc, bc) for task, (wc, bc) in counts.items()},
         features=features,
         envelope_peaks=envelope_peaks,
+        labels=np.array(labels, dtype=str),
     )
 
 

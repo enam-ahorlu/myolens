@@ -20,6 +20,7 @@ from uuid import uuid4
 
 from app.adapters.firestore_repo import COLLECTIONS, DocumentStore
 from app.domain.normalisation import ReferenceStatistics
+from app.domain.personal_model import PersonalModel
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,9 @@ class CalibrationRecord:
     #: Normalisation statistics of the capture (ADR-006). ``None`` on records made before them;
     #: those are recomputed from ``source_object`` when needed.
     statistics: ReferenceStatistics | None = None
+    #: Fitted to the capture (ADR-007). ``None`` on older records, and with fewer than two
+    #: calibrated tasks.
+    personal_model: PersonalModel | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -76,6 +80,9 @@ class CalibrationRecord:
             "oodFlag": self.ood_flag,
             "active": self.active,
             "statistics": None if self.statistics is None else self.statistics.to_document(),
+            "personalModel": None
+            if self.personal_model is None
+            else self.personal_model.to_document(),
         }
 
     @staticmethod
@@ -98,6 +105,9 @@ class CalibrationRecord:
             statistics=ReferenceStatistics.from_document(doc["statistics"])
             if doc.get("statistics")
             else None,
+            personal_model=PersonalModel.from_document(doc["personalModel"])
+            if doc.get("personalModel")
+            else None,
         )
 
 
@@ -113,6 +123,7 @@ def new_calibration_record(
     difficulty_band: str,
     ood_flag: bool,
     statistics: ReferenceStatistics | None = None,
+    personal_model: PersonalModel | None = None,
 ) -> CalibrationRecord:
     return CalibrationRecord(
         id=str(uuid4()),
@@ -128,6 +139,7 @@ def new_calibration_record(
         ood_flag=ood_flag,
         active=True,
         statistics=statistics,
+        personal_model=personal_model,
     )
 
 

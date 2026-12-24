@@ -41,13 +41,14 @@ from app.domain.bouts import (
     split_bout,
 )
 from app.domain.calibration import restrict_to_calibrated
-from app.domain.calibration_capture import parse_calibration_csv
+from app.domain.calibration_capture import analyse_capture, parse_calibration_csv
 from app.domain.calibration_record import CalibrationRecord, load_active
 from app.domain.envelope_trace import build_trace
 from app.domain.metrics import CoContractionResult, TaskMetrics, compute_task_metrics, percent_cal
 from app.domain.montage import MONTAGE
 from app.domain.normalisation import ReferenceStatistics
 from app.domain.ownership import load_owned_participant, verify_upload_object
+from app.domain.personal_model import PersonalModel, fit_personal_model
 from app.domain.session_capture import parse_session_csv
 from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segmented, new_session
 from app.domain.signal import bandpass_filter, linear_envelope
@@ -327,6 +328,14 @@ def _reference_statistics(
     return reference_statistics([b.signal for b in blocks if len(b.signal) >= WINDOW_SAMPLES])
 
 
+def _personal_model(calibration: CalibrationRecord, objects: ObjectStore) -> PersonalModel | None:
+    """The participant's own model, fitted now if the calibration predates storing it."""
+    if calibration.personal_model is not None:
+        return calibration.personal_model
+    capture = analyse_capture(parse_calibration_csv(objects.read_bytes(calibration.source_object)))
+    return fit_personal_model(capture.features, capture.labels, _calibrated_tasks(calibration))
+
+
 def _load_calibration_version(
     store: DocumentStore, participant_id: str, version: int | None
 ) -> CalibrationRecord:
@@ -489,8 +498,9 @@ def segment_session(
         if settings.normalisation is Normalisation.BLEND
         else None
     )
+    personal = _personal_model(calibration, objects) if settings.personal_model else None
     ensemble = get_ensemble(str(Path(settings.artefact_dir).resolve()))
-    result = predict_session(signal, ensemble, reference)
+    result = predict_session(signal, ensemble, reference, personal)
     prediction, envelope = result.prediction, result.envelope
 
     # D5: the output space is restricted to the calibrated movements the operator says were
@@ -521,6 +531,7 @@ def segment_session(
         window_count=int(restricted.shape[0]),
         performed_tasks=performed,
         normalisation=settings.normalisation.value,
+        personalised=personal is not None,
     )
     trace = build_trace(envelope, np.array(calibration.envelope_peak, dtype=np.float64))
 

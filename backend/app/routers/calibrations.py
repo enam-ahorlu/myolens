@@ -40,6 +40,7 @@ from app.domain.calibration_record import (
 )
 from app.domain.ood_guard import get_ood_stats
 from app.domain.ownership import load_owned_participant, verify_upload_object
+from app.domain.personal_model import fit_personal_model
 from app.domain.windowing import WINDOW_SAMPLES
 from app.errors import NotCalibrated, OutOfDistribution
 from app.serving.pipeline import reference_statistics
@@ -183,6 +184,11 @@ def create_calibration(
         )
         if capture.features.shape[0]
         else None,
+        personal_model=fit_personal_model(
+            capture.features,
+            capture.labels,
+            tuple(task for task, cal in assessment.items() if cal.status == "calibrated"),
+        ),
     )
 
     # C5: supersede, never overwrite. The previous active record is flipped, not deleted.

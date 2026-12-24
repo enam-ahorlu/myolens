@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     #: ``blend`` stays off until the ensemble confirmation in ADR-006 has been run.
     normalisation: Normalisation = Normalisation.SESSION
 
+    #: Add the participant's own model to the vote. Off until the confirmation in ADR-007 is run.
+    personal_model: bool = False
+
     #: Bouts whose top-two margin between DNS and WAK falls below this are flagged for review.
     #: DNS is the ensemble's weakest class (F1 0.81) and DNS->WAK its commonest confusion, still
     #: 6.6% of descent windows after channel dropout and ensembling. The 12.5% figure sometimes

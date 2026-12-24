@@ -41,6 +41,8 @@ class Session:
     #: The movements the output was limited to, and the statistics used to standardise.
     performed_tasks: tuple[str, ...] | None = None
     normalisation: str | None = None
+    #: Whether the participant's own model voted (ADR-007).
+    personalised: bool = False
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -58,6 +60,7 @@ class Session:
             "windowCount": self.window_count,
             "performedTasks": None if self.performed_tasks is None else list(self.performed_tasks),
             "normalisation": self.normalisation,
+            "personalised": self.personalised,
         }
 
     @staticmethod
@@ -77,6 +80,7 @@ class Session:
             window_count=doc.get("windowCount"),
             performed_tasks=tuple(doc["performedTasks"]) if doc.get("performedTasks") else None,
             normalisation=doc.get("normalisation"),
+            personalised=doc.get("personalised", False),
         )
 
 
@@ -109,6 +113,7 @@ def mark_segmented(
     window_count: int,
     performed_tasks: tuple[str, ...],
     normalisation: str,
+    personalised: bool,
 ) -> Session:
     return replace(
         session,
@@ -119,6 +124,7 @@ def mark_segmented(
         window_count=window_count,
         performed_tasks=performed_tasks,
         normalisation=normalisation,
+        personalised=personalised,
     )
 
 

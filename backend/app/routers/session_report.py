@@ -119,6 +119,7 @@ def render_session_report_pdf(
         ["Model hash", session.model_hash or "—"],
         ["Calibration version", str(session.calibration_version)],
         ["Calibration difficulty band", calibration.difficulty_band],
+        ["Participant's own model voted", "Yes" if session.personalised else "No"],
         [
             "Segmentation summary",
             (

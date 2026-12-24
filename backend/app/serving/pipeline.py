@@ -18,10 +18,11 @@ from app.domain.normalisation import (
     envelope_moments,
     feature_moments,
 )
+from app.domain.personal_model import PersonalModel
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.windowing import sliding_windows
 from app.serving.onnx_predictor import EnsemblePredictor
-from app.serving.predictor import N_CLASSES, N_FEATURES, Prediction
+from app.serving.predictor import N_CLASSES, N_FEATURES, Prediction, soft_vote
 
 #: Windows held in memory at a time. About 9 MB per copy.
 SLICE_WINDOWS = 256
@@ -55,12 +56,16 @@ def reference_statistics(blocks: list[np.ndarray]) -> ReferenceStatistics:
 
 
 def predict_session(
-    signal: np.ndarray, ensemble: EnsemblePredictor, reference: ReferenceStatistics | None = None
+    signal: np.ndarray,
+    ensemble: EnsemblePredictor,
+    reference: ReferenceStatistics | None = None,
+    personal: PersonalModel | None = None,
 ) -> SessionPrediction:
     """Classify every window of a session.
 
     With no ``reference`` the session is standardised by its own statistics (ADR-003). With one,
-    by an equal blend of the two (ADR-006).
+    by an equal blend of the two (ADR-006). A ``personal`` model votes as an equal third member
+    beside the SVM and the network (ADR-007).
     """
     # D4: the whole continuous recording is filtered once, never per window.
     filtered = bandpass_filter(signal)
@@ -86,6 +91,10 @@ def predict_session(
             np.ascontiguousarray(scaled.transpose(0, 2, 1)),
         )
         probabilities[part] = last.probabilities
+
+    if personal is not None:
+        # The ensemble's probabilities are already the mean of its two members.
+        probabilities = soft_vote(probabilities, probabilities, personal.predict(features))
 
     return SessionPrediction(
         Prediction(probabilities, last.model_version, last.model_hash), envelope
