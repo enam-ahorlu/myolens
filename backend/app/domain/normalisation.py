@@ -4,8 +4,8 @@ Neither ONNX graph performs normalisation internally, and no fitted normaliser s
 them — the thesis's headline 0.858 macro-F1 comes from the *transductive* regime, where every
 recording (including held-out ones) is standardised by its own statistics. MyoLens reproduces
 that condition by computing statistics from the assessment session itself, over the whole
-uploaded recording (ADR-003). By default they are then blended equally with those of the same
-participant's calibration (ADR-006). They are never shared between participants.
+uploaded recording (ADR-003). ``MYOLENS_NORMALISATION=blend`` blends them equally with those
+of the same participant's calibration (ADR-006). They are never shared between participants.
 
 Ported verbatim from ``prepare_deployment_artifacts.py``'s ``per_subject_zscore_2d`` /
 ``per_subject_zscore_3d`` with the subject-grouping loop removed — at serving time there is

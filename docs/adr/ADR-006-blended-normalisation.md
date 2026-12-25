@@ -1,6 +1,21 @@
 # ADR-006: Blend calibration statistics into session normalisation
 
-**Status** Accepted · **Date** 24 December 2026 · **Amends** ADR-003
+**Status** Withdrawn, switched off · **Date** 25 December 2026 · Accepted for one night, 24 December 2026
+
+> **Why it was withdrawn.** The evidence below comes from sessions put together from separate
+> recordings. The blend was then tested on ENABL3S: 10 people, 433 continuous circuits of sitting,
+> standing, walking, ramps and stairs, seven muscles, SVM, leave-one-subject-out. The rule, fixed
+> beforehand, was to switch back if the blend lost more than 1.0 point of mean macro-F1 per person.
+>
+> | Statistics | Macro-F1 | Against session only |
+> |---|---|---|
+> | Session only (ADR-003) | 71.3 | |
+> | Equal blend | 67.6 | -3.7 (95% CI -7.6 to -1.1), better for 4 of 10 people |
+> | Calibration only | 59.5 | -11.8 |
+>
+> The cause is not known. Two candidates: those calibrations hold only the four movements while half of
+> each circuit is something else, and they were recorded earlier than the sessions. The setting stays, for testing.
+> The text below is the decision as it was accepted.
 
 ## Context
 
@@ -25,7 +40,7 @@ four movements but its rest is removed, the blend scores 0.717 against 0.619.
 ## Decision
 
 Standardise by an equal blend of the session's statistics and those of the participant's own
-calibration. This is the default. `MYOLENS_NORMALISATION=session` goes back to ADR-003.
+calibration. The setting is `MYOLENS_NORMALISATION=blend`.
 
 Separately, the operator can say which movements were performed, and labels are limited to those. This
 is on by default with every movement ticked. In the same test it raised the one-missing score from

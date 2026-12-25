@@ -34,7 +34,7 @@ class Normalisation(StrEnum):
     """Which statistics standardise a session before inference."""
 
     SESSION = "session"  # The session's own (ADR-003). What the thesis's 0.858 was measured with.
-    BLEND = "blend"  # Equal blend with the participant's calibration (ADR-006). 0.849.
+    BLEND = "blend"  # Equal blend with the participant's calibration (ADR-006).
 
 
 class Settings(BaseSettings):
@@ -50,8 +50,8 @@ class Settings(BaseSettings):
     predictor: PredictorMode = PredictorMode.ENSEMBLE
     artefact_dir: str = "artifacts"
 
-    #: ``session`` is the way back to the behaviour before ADR-006 was accepted.
-    normalisation: Normalisation = Normalisation.BLEND
+    #: ``blend`` lost 3.7 points on real continuous sessions, so it is off (ADR-006).
+    normalisation: Normalisation = Normalisation.SESSION
 
     #: Bouts whose top-two margin between DNS and WAK falls below this are flagged for review.
     #: DNS is the ensemble's weakest class (F1 0.81) and DNS->WAK its commonest confusion, still

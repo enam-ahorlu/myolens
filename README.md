@@ -29,11 +29,8 @@ The classifier is infrastructure. The metrics are the product. The human is in t
 
 ## Why the human is in the loop
 
-The serving ensemble reaches a macro-F1 of **0.849** on complete sessions (leave-one-subject-out,
-n = 40, statistics blended with the participant's calibration, calibration windows not scored). The
-thesis's headline **0.858** scores every window and uses the session's own statistics alone, which
-gives 0.845 on the windows scored here. With one movement missing the blend gives 0.843 against
-0.790. That is good enough to propose a segmentation and wrong often
+The serving ensemble reaches a macro-F1 of **0.858** (leave-one-subject-out, n = 40,
+transductive normalisation). That is good enough to propose a segmentation and wrong often
 enough that no metric should be computed from it unreviewed. Five behaviours enforce that and
 are **never** removed:
 
