@@ -44,7 +44,7 @@ practice, calling explicitly for "intelligent systems with warnings" and "fool-p
 
 Automatic classification can remove most of that manual labour. It cannot remove the clinician,
 and the reason is measurable rather than philosophical: the serving ensemble reaches a macro-F1 of
-**0.849**, which leaves roughly one window in seven carrying the wrong label before smoothing, and
+**0.858**, which leaves roughly one window in seven carrying the wrong label before smoothing, and
 its weakest class, stair descent, sits at **F1 0.81** with a residual **6.6%** of descent windows
 still read as level walking. Those figures describe *this* ensemble under *this* protocol. The
 single classical models are markedly worse on the same boundary (12.5% for the SVM) and do not
@@ -75,7 +75,7 @@ this application is §5.8.1 of that thesis, verbatim:
 
 MyoLens is that application, at that accuracy, and it exceeds the stated threshold instead of
 merely meeting it: §5.8.1 conditions its claim on "around 80%", and the serving ensemble measures
-0.849.
+0.858.
 
 It implements the first of the two named mechanisms literally, temporal smoothing (FR-06) as a
 5-window majority vote followed by per-class minimum dwell. **The second it substitutes rather
@@ -271,7 +271,7 @@ The centrepiece of this specification. Every row's justification is a measuremen
 
 | ID | Requirement | Type | Priority | Basis | Evidence |
 |---|---|---|---|---|---|
-| **FR-01** | Normalisation statistics shall be computed from the assessment session itself, over the whole recording, and blended equally with those of the same participant's calibration (ADR-006) | Functional | **Must** | Transductive per-subject z-scoring is the single dominant accuracy lever | SVM 70.8 → 77.7% macro-F1, +6.9 pp, p < 0.0001, d = 1.48; replicated on a second corpus at +10.3 pp |
+| **FR-01** | Normalisation statistics shall be computed from the assessment session itself, over the whole recording | Functional | **Must** | Transductive per-subject z-scoring is the single dominant accuracy lever | SVM 70.8 → 77.7% macro-F1, +6.9 pp, p < 0.0001, d = 1.48; replicated on a second corpus at +10.3 pp |
 | **FR-02** | Inference shall be refused for a participant without a completed calibration capture | Functional | **Must** | Calibration supplies both the %CAL reference and the OOD check | Thesis §5.12 limitation 1; §6.4 |
 | **FR-03** | Calibration shall require ≥20 labelled windows per calibrated task, distributed across ≥3 non-contiguous blocks | Functional | **Must** | Measured supervised-calibration budget | ResNet-SE+CD 81.8 → 85.4% at K = 20; crossover ~50 contiguous vs ~20 spread |
 | **FR-04** | Calibration shall be tracked **per task**; uncalibrated tasks are excluded from the output space rather than predicted and filtered | Functional | **Must** | Many rehabilitation participants cannot safely descend stairs | Clinical constraint; ~29 pp per-subject difficulty spread (§5.4) |
@@ -279,11 +279,11 @@ The centrepiece of this specification. Every row's justification is a measuremen
 | **FR-06** | Per-window predictions shall be temporally smoothed: 5-window majority vote, then per-class minimum dwell | Functional | **Must** | Named thesis future work, and one of the two mechanisms §5.8.1 conditions its claim on | §5.8.1, §5.13, §2.4.1 |
 | **FR-07** | Bouts whose DNS/WAK probabilities fall within a margin, or whose mean confidence is low, shall be surfaced first for review | Functional | **Must** | Measured confusion structure, meaning the model's specific weakness | DNS→WAK confusion 12.5% (single classical models) → **6.6%** (serving ensemble); DNS the ensemble's weakest class at **F1 0.81** |
 | **FR-08** | No metric shall be computed or displayed before the operator approves the segmentation | Functional | **Must** | The ethical spine. Without it the tool is an oracle again | Design decision, following from FR-07's premise |
-| **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.849 is the served blend; 0.858 is transductive on every window; 0.817 is causal and does not describe this system | §5.11, §6.5 |
+| **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.858 is transductive; 0.817 is causal and does not describe this system | §5.11, §6.5 |
 | **FR-10** | Model version, artefact hash and calibration version shall be recorded against every inference | Functional | **Must** | The deep model of record changed mid-thesis; results are only comparable when provenance is known | §5.2, §5.8 |
 | **NFR-01** | A 10-minute session shall process in ≤30 s | Performance | **Must** | Batch analysis, not a control cycle | n/a |
 | **NFR-02** | The serving ensemble shall exclude Random Forest | Performance | **Should** | RF dilutes the vote *and* dominates latency | SVM + ResNet-SE+CD 0.858 > four-model 0.847; RF 30.5 ms/window |
-| **NFR-03** | Normalisation statistics shall never be shared between participants. A session shall use only its own and those of the same participant's current calibration | Correctness | **Must** | Between-subject shift is a location shift, not noise | Subject-identity probe 0.777 → 0.024 after per-subject normalisation |
+| **NFR-03** | Normalisation statistics shall never be shared between participants or sessions | Correctness | **Must** | Between-subject shift is a location shift, not noise | Subject-identity probe 0.777 → 0.024 after per-subject normalisation |
 | **NFR-04** | No accuracy figure shall appear without its protocol | Integrity | **Should** | Better-aligned does not mean better-classifying | Class silhouette +0.023 vs −0.006 |
 
 > **On FR-01.** An earlier draft had statistics coming from a prior calibration recording. That is
@@ -292,11 +292,6 @@ The centrepiece of this specification. Every row's justification is a measuremen
 > them from the assessment session is exactly the 0.858 condition, is legitimate for retrospective
 > batch analysis, and removes the exposure. The requirement changed because the evidence did not
 > support the earlier version.
->
-> **Amended 24 December 2026 (ADR-006).** That regime has since been measured on 40 subjects.
-> Calibration statistics alone lose 2.8 points on complete sessions, so they are still not used on
-> their own. An equal blend with the session's statistics loses nothing on complete sessions and
-> recovers 69% of the loss when a movement is missing.
 
 ### 4.2 Functional requirements by area, with acceptance criteria
 
@@ -348,7 +343,7 @@ marginal cost is near zero.
 | D1 | Browser uploads direct to Cloud Storage via V4 signed URL; the API receives an object name | Must | A 100 MB session uploads successfully (CON-1) |
 | D2 | Accept CSV and gzipped CSV; hard cap 10 minutes | Must | Longer → a clear rejection, not a crash. Byte ceilings are checked *before* the object is downloaded and again before it is decompressed, so "not a crash" holds for an oversized or highly-compressed object as well as a long one. A `Time` column that shows a rate other than 1920 Hz (±1%) or a break in the recording, and any missing or non-numeric sample, → 422, `RECORDING_REJECTED`, saying which |
 | D3 | **Montage validation** server-side once the object lands | Must | Mismatch → 409, every violation named |
-| D4 | Pipeline: window → Freq-72 → z-score, session blended with calibration → ONNX ensemble | Must | The same input twice → byte-identical output |
+| D4 | Pipeline: window → Freq-72 → whole-session z-score → ONNX ensemble | Must | The same input twice → byte-identical output |
 | D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted. Every movement counts as performed unless the operator unticks it |
 | D6 | Temporal smoothing: 5-window majority vote, then minimum dwell | Must | Frozen dwell: WAK 1000 ms, UPS 1200 ms, DNS 1200 ms, STDUP 800 ms |
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |

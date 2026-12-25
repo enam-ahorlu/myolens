@@ -93,9 +93,14 @@ def test_declaring_only_uncalibrated_movements_is_refused(segmented):  # noqa: F
     assert response.status_code == 422
 
 
-def test_blending_is_the_default_and_can_be_switched_off(segmented, monkeypatch):  # noqa: F811
+def test_blending_is_off_by_default_and_uses_the_calibration_when_on(segmented, monkeypatch):  # noqa: F811
     client, store, _objects, sid, _first = segmented
-    assert get_settings().normalisation is Normalisation.BLEND
+    assert get_settings().normalisation is Normalisation.SESSION
+    assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "session"
+
+    blended = get_settings().model_copy(update={"normalisation": Normalisation.BLEND})
+    monkeypatch.setattr(sessions_module, "get_settings", lambda: blended)
+    assert client.post(f"/v1/sessions/{sid}/segment").status_code == 200
     # This calibration has no stored statistics and its recording is gone, so there is no blend.
     assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "session"
 
@@ -110,9 +115,3 @@ def test_blending_is_the_default_and_can_be_switched_off(segmented, monkeypatch)
     assert client.post(f"/v1/sessions/{sid}/segment").status_code == 200
     assert used == [1]
     assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "blend"
-
-    alone = get_settings().model_copy(update={"normalisation": Normalisation.SESSION})
-    monkeypatch.setattr(sessions_module, "get_settings", lambda: alone)
-    assert client.post(f"/v1/sessions/{sid}/segment").status_code == 200
-    assert used == [1]
-    assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "session"

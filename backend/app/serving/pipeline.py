@@ -60,7 +60,7 @@ def predict_session(
     """Classify every window of a session.
 
     With no ``reference`` the session is standardised by its own statistics (ADR-003). With one,
-    by an equal blend of the two (ADR-006), which is the default.
+    by an equal blend of the two (ADR-006), which is off by default.
     """
     # D4: the whole continuous recording is filtered once, never per window.
     filtered = bandpass_filter(signal)

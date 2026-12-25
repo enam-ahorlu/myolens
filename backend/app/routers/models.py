@@ -23,13 +23,13 @@ router = APIRouter(tags=["operations"])
 
 #: Frozen thesis results, not derivable from the manifest, which records only held-out figures.
 #: 0.858 is the soft-vote ensemble under transductive per-subject normalisation, LOSO over 40
-#: subjects -- what this service runs only with ``MYOLENS_NORMALISATION=session``. 0.817 is the
-#: same models under causal normalisation and describes a system MyoLens is not.
+#: subjects -- the configuration this service serves. 0.817 is the same models under causal
+#: normalisation and describes a system MyoLens is not.
 LOSO_TRANSDUCTIVE_MACRO_F1 = 0.858
 LOSO_CAUSAL_MACRO_F1 = 0.817
 
-#: ADR-006, the same protocol and models, statistics blended with the calibration. The calibration
-#: windows are not scored; on the same windows, session statistics alone give 0.845.
+#: ADR-006, off by default: the same protocol and models, statistics blended with the calibration.
+#: The calibration windows are not scored; there, session statistics alone give 0.845.
 LOSO_BLEND_MACRO_F1 = 0.849
 
 #: The public statement, verbatim from SRS §2.2 -- "This statement ships in the product, on
@@ -176,11 +176,8 @@ def current_model_card() -> ModelCardResponse:
         active_version, active_sha256 = ensemble.version, ensemble.artefact_hash()
 
     blended = settings.normalisation is Normalisation.BLEND
-    return ModelCardResponse(
-        active_predictor=settings.predictor,
-        active_version=active_version,
-        active_sha256=active_sha256,
-        loso_accuracy=[
+    blend_row = (
+        [
             LosoRegime(
                 regime="calibration blend",
                 label=(
@@ -191,8 +188,18 @@ def current_model_card() -> ModelCardResponse:
                 ),
                 macro_f1=LOSO_BLEND_MACRO_F1,
                 n_subjects=40,
-                describes_this_system=blended,
-            ),
+                describes_this_system=True,
+            )
+        ]
+        if blended
+        else []
+    )
+    return ModelCardResponse(
+        active_predictor=settings.predictor,
+        active_version=active_version,
+        active_sha256=active_sha256,
+        loso_accuracy=[
+            *blend_row,
             LosoRegime(
                 regime="transductive",
                 label=(
