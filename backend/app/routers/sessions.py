@@ -51,6 +51,7 @@ from app.domain.ownership import load_owned_participant, verify_upload_object
 from app.domain.session_capture import parse_session_csv
 from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segmented, new_session
 from app.domain.signal import bandpass_filter, linear_envelope
+from app.domain.signal_quality import check_signal
 from app.domain.smoothing import enforce_minimum_dwell, majority_vote_smooth
 from app.domain.windowing import SAMPLING_RATE_HZ, WINDOW_SAMPLES, sliding_windows
 from app.errors import (
@@ -70,6 +71,7 @@ from app.middleware.rate_limit import (
     get_rate_limiter,
 )
 from app.routers.session_report import render_session_report_pdf
+from app.routers.signal_warnings import SignalWarningOut
 from app.serving.onnx_predictor import get_ensemble
 from app.serving.pipeline import predict_session, reference_statistics
 
@@ -121,6 +123,7 @@ class SessionOut(BaseModel):
     calibration_version: int | None
     window_count: int | None
     performed_tasks: list[str] | None
+    signal_warnings: list[SignalWarningOut]
 
     @staticmethod
     def from_domain(session: Session) -> SessionOut:
@@ -137,6 +140,9 @@ class SessionOut(BaseModel):
             performed_tasks=None
             if session.performed_tasks is None
             else list(session.performed_tasks),
+            signal_warnings=[
+                SignalWarningOut.from_domain(w) for w in session.signal_warnings or ()
+            ],
         )
 
 
@@ -383,6 +389,7 @@ def create_session(
         source_object=body.object_name,
         sample_count=signal.shape[0],
         duration_seconds=signal.shape[0] / SAMPLING_RATE_HZ,
+        signal_warnings=tuple(check_signal(signal)),
     )
     store.set(COLLECTIONS.SESSIONS, session.id, session.to_document())
     _write_audit(

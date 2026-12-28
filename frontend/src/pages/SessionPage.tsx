@@ -31,6 +31,7 @@ import {
 import { BoutRow, type ReviewOp } from "../components/BoutRow";
 import { SessionResults } from "../components/SessionResults";
 import { SessionTimeline } from "../components/SessionTimeline";
+import { SignalWarnings } from "../components/SignalWarnings";
 import { SignalTraces } from "../components/SignalTraces";
 import { applyReviewOrder } from "../lib/review";
 import { TASKS, TASK_LABEL, isTask, type Task } from "../lib/tasks";
@@ -238,6 +239,7 @@ export function SessionPage() {
             {session.performed_tasks &&
               ` · limited to: ${session.performed_tasks.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
           </p>
+          <SignalWarnings warnings={session.signal_warnings} />
           {session.status === "uploaded" && (
             <>
               <fieldset disabled={busy}>

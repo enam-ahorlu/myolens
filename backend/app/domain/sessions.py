@@ -16,6 +16,8 @@ from enum import StrEnum
 from typing import Any
 from uuid import uuid4
 
+from app.domain.signal_quality import SignalWarning
+
 
 class SessionStatus(StrEnum):
     UPLOADED = "uploaded"
@@ -41,6 +43,8 @@ class Session:
     #: The movements the output was limited to, and the statistics used to standardise.
     performed_tasks: tuple[str, ...] | None = None
     normalisation: str | None = None
+    #: Faults found in the raw signal at upload. ``None`` on sessions made before the checks.
+    signal_warnings: tuple[SignalWarning, ...] | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -58,6 +62,9 @@ class Session:
             "windowCount": self.window_count,
             "performedTasks": None if self.performed_tasks is None else list(self.performed_tasks),
             "normalisation": self.normalisation,
+            "signalWarnings": None
+            if self.signal_warnings is None
+            else [w.to_document() for w in self.signal_warnings],
         }
 
     @staticmethod
@@ -77,6 +84,9 @@ class Session:
             window_count=doc.get("windowCount"),
             performed_tasks=tuple(doc["performedTasks"]) if doc.get("performedTasks") else None,
             normalisation=doc.get("normalisation"),
+            signal_warnings=None
+            if doc.get("signalWarnings") is None
+            else tuple(SignalWarning.from_document(w) for w in doc["signalWarnings"]),
         )
 
 
@@ -87,6 +97,7 @@ def new_session(
     source_object: str,
     sample_count: int,
     duration_seconds: float,
+    signal_warnings: tuple[SignalWarning, ...] | None = None,
 ) -> Session:
     return Session(
         id=str(uuid4()),
@@ -97,6 +108,7 @@ def new_session(
         sample_count=sample_count,
         duration_seconds=duration_seconds,
         status=SessionStatus.UPLOADED,
+        signal_warnings=signal_warnings,
     )
 
 

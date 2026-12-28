@@ -157,6 +157,12 @@ export interface SignUploadResponse {
   expires_in_seconds: number;
 }
 
+/** A fault found in an uploaded signal. `channel` is `null` when it concerns the whole recording. */
+export interface SignalWarningOut {
+  fault: string;
+  channel: string | null;
+}
+
 export interface TaskCalibrationOut {
   window_count: number;
   block_count: number;
@@ -175,6 +181,7 @@ export interface CalibrationOut {
   difficulty_band: string;
   ood_flag: boolean;
   active: boolean;
+  signal_warnings: SignalWarningOut[];
 }
 
 // ---- Sessions, segmentation (D1-D8) --------------------------------------------------------
@@ -193,6 +200,7 @@ export interface SessionOut {
   window_count: number | null;
   /** Movements the labels were limited to. `null` before segmentation and on older sessions. */
   performed_tasks: string[] | null;
+  signal_warnings: SignalWarningOut[];
 }
 
 export interface BoutOut {
