@@ -1,11 +1,16 @@
-"""Temporal smoothing (D6): averaging over neighbouring windows, then a five-window majority vote."""
+"""Temporal smoothing (D6): averaging, a five-window majority vote, then joining short bouts."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from app.domain.smoothing import average_neighbours, majority_vote_smooth, smooth_labels
+from app.domain.smoothing import (
+    absorb_short_bouts,
+    average_neighbours,
+    majority_vote_smooth,
+    smooth_labels,
+)
 from app.serving.predictor import CLASSES, N_CLASSES
 
 DNS = CLASSES.index("DNS")
@@ -74,6 +79,26 @@ def test_majority_vote_breaks_a_tie_in_favour_of_the_centre_label():
     # Position 1's own label (WAK) is among the tied modes at some window position -- the
     # function must not always fall back to the smallest class index (DNS's index is 0).
     assert not np.all(smoothed == DNS)
+
+
+def test_a_bout_under_three_quarters_of_a_second_joins_its_longer_neighbour():
+    labels = np.array([UPS] * 7 + [DNS] * 5 + [WAK] * 20)
+    assert absorb_short_bouts(labels).tolist() == [UPS] * 7 + [WAK] * 25
+
+
+def test_a_bout_of_exactly_the_minimum_is_kept():
+    labels = np.array([WAK] * 20 + [DNS] * 6 + [WAK] * 20)
+    assert absorb_short_bouts(labels).tolist() == labels.tolist()
+
+
+def test_the_shortest_bout_goes_first_so_a_split_movement_is_reunited():
+    # Neither half of the descent is long enough alone; together they are.
+    labels = np.array([WAK] * 20 + [DNS] * 5 + [UPS] * 1 + [DNS] * 5 + [WAK] * 20)
+    assert absorb_short_bouts(labels).tolist() == [WAK] * 20 + [DNS] * 11 + [WAK] * 20
+
+
+def test_a_recording_that_is_one_short_bout_is_left_alone():
+    assert absorb_short_bouts(np.array([WAK] * 3)).tolist() == [WAK] * 3
 
 
 def test_an_empty_recording_gives_no_labels():

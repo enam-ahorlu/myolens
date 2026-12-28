@@ -78,7 +78,7 @@ merely meeting it: §5.8.1 conditions its claim on "around 80%", and the serving
 0.858.
 
 It implements the first of the two named mechanisms literally, temporal smoothing (FR-06) as a
-nine-window average of the probabilities followed by a 5-window majority vote. **The second it substitutes rather
+nine-window average of the probabilities, a 5-window majority vote and a 0.75 s minimum bout. **The second it substitutes rather
 than implements, and the difference is stated here.** §5.8.1 contemplates
 confidence thresholds that *reject* low-certainty predictions automatically; MyoLens instead routes
 them to a person (FR-07, E2) and computes nothing at all until that person approves (FR-08).
@@ -276,7 +276,7 @@ The centrepiece of this specification. Every row's justification is a measuremen
 | **FR-03** | Calibration shall require ≥20 labelled windows per calibrated task, distributed across ≥3 non-contiguous blocks | Functional | **Must** | Measured supervised-calibration budget | ResNet-SE+CD 81.8 → 85.4% at K = 20; crossover ~50 contiguous vs ~20 spread |
 | **FR-04** | Calibration shall be tracked **per task**; uncalibrated tasks are excluded from the output space rather than predicted and filtered | Functional | **Must** | Many rehabilitation participants cannot safely descend stairs | Clinical constraint; ~29 pp per-subject difficulty spread (§5.4) |
 | **FR-05** | The system shall refuse segmentation for participants beyond the OOD threshold | Functional | **Must** | Healthy-only cohort; clinical generalisation stated as unknown and critical | §5.12, §5.12.1, §6.4 |
-| **FR-06** | Per-window predictions shall be temporally smoothed: probabilities averaged over nine neighbouring windows, then a 5-window majority vote | Functional | **Must** | Named thesis future work, and one of the two mechanisms §5.8.1 conditions its claim on | §5.8.1, §5.13, §2.4.1 |
+| **FR-06** | Per-window predictions shall be temporally smoothed: probabilities averaged over nine neighbouring windows, then a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Functional | **Must** | Named thesis future work, and one of the two mechanisms §5.8.1 conditions its claim on | §5.8.1, §5.13, §2.4.1 |
 | **FR-07** | Bouts whose DNS/WAK probabilities fall within a margin, or whose mean confidence is low, shall be surfaced first for review | Functional | **Must** | Measured confusion structure, meaning the model's specific weakness | DNS→WAK confusion 12.5% (single classical models) → **6.6%** (serving ensemble); DNS the ensemble's weakest class at **F1 0.81** |
 | **FR-08** | No metric shall be computed or displayed before the operator approves the segmentation | Functional | **Must** | The ethical spine. Without it the tool is an oracle again | Design decision, following from FR-07's premise |
 | **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.858 is transductive; 0.817 is causal and does not describe this system | §5.11, §6.5 |
@@ -345,7 +345,7 @@ marginal cost is near zero.
 | D3 | **Montage validation** server-side once the object lands | Must | Mismatch → 409, every violation named |
 | D4 | Pipeline: window → Freq-72 → whole-session z-score → ONNX ensemble | Must | The same input twice → byte-identical output |
 | D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted. Every movement counts as performed unless the operator unticks it |
-| D6 | Temporal smoothing: average over nine windows, then a 5-window majority vote | Must | A two-second flight of stairs between walking keeps its label; a burst of three wrong windows does not. Replaced the minimum dwell in ADR-007 |
+| D6 | Temporal smoothing: average over nine windows, a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Must | A two-second flight of stairs between walking keeps its label; a burst of three wrong windows does not. Replaced a dwell of 0.8 to 1.2 s in ADR-007 |
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |
 | D8 | Review flags: DNS↔WAK margin < 0.15 on a bout labelled as either of them, or bout confidence < 0.60 | Must | Flagged bouts surface first |
 
@@ -359,16 +359,15 @@ windows, 22 true bouts, reproducible with `pytest backend/tests/test_smoothing_e
 
 | | Unsmoothed | With D6 |
 |---|---|---|
-| Bouts produced (review workload) | 130 | **30**, 76.9% fewer |
-| Fragments per true bout | 6.11 | **1.97** |
-| True bouts cleanly recovered | 3 of 22 (14%) | **12 of 22 (55%)** |
-| Window accuracy | 0.780 | **0.932**, +15.2 pp |
+| Bouts produced (review workload) | 130 | **22**, 83.1% fewer |
+| Fragments per true bout | 6.11 | **1.60** |
+| True bouts cleanly recovered | 3 of 22 (14%) | **13 of 22 (59%)** |
+| Window accuracy | 0.780 | **0.945**, +16.5 pp |
 
-D6 therefore makes four times as many bouts acceptable without editing and removes three quarters
-of the review workload, and it raises window accuracy for all three subjects. The earlier rule, a
-vote and then a minimum dwell, gave fewer bouts (17, and 11 cleanly recovered) at a window accuracy
-of 0.778. The reviewer now sees more bouts than before, and more of what they see is right. ADR-007
-has the larger tests behind the change.
+D6 therefore makes four times as many bouts acceptable without editing, removes five sixths of
+the review workload, and raises window accuracy for all three subjects. The earlier rule, a vote and
+then a dwell of 0.8 to 1.2 s, gave 17 bouts, 11 of them cleanly recovered, at a window accuracy of
+0.778. ADR-007 has the larger tests behind the change.
 
 **Bout purity is deliberately not among these metrics.** With one bout per run of equal labels it
 reduces arithmetically to window accuracy, so it would restate the thesis's own measurement while
@@ -564,10 +563,10 @@ test log. Verification levels:
 
 | Level | Coverage |
 |---|---|
-| Unit | Feature extraction against thesis reference vectors; windowing; calibration sufficiency; CCI including the null case; averaging and the vote |
+| Unit | Feature extraction against thesis reference vectors; windowing; calibration sufficiency; CCI including the null case; averaging, the vote and the shortest bout |
 | Integration | Signed URL → object → features → normalise → infer → smooth → bouts → approve → metrics, through the **real Firestore adapter against a locally-started emulator**, not the in-memory fake the unit suite substitutes. Also pins `firestore.rules` to reality by reading back the collections the application actually writes |
 | Model equivalence | ONNX vs native below 1e-4, both models, in the serving runtime |
-| Smoothing effect | Bout coherence with and without D6, a number the thesis does not have. **Measured:** 130 → 30 bouts, 6.11 → 1.97 fragments per true bout, 14% → 55% cleanly recovered, window accuracy 0.780 → 0.932 (§4.2 D) |
+| Smoothing effect | Bout coherence with and without D6, a number the thesis does not have. **Measured:** 130 → 22 bouts, 6.11 → 1.60 fragments per true bout, 14% → 59% cleanly recovered, window accuracy 0.780 → 0.945 (§4.2 D) |
 | Rules | Cross-clinician denial; unauthenticated denial; audit update and delete denial |
 | System | The full journey against the live deployment |
 | Security | Authorisation bypass, oversized upload, malformed CSV, injection: log forging, identifiers in logs, document-path injection, report markup, and stored-payload fidelity |

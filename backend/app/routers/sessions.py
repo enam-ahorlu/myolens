@@ -511,7 +511,7 @@ def segment_session(
     # anything downstream (labels, confidence, smoothing, bouts) ever sees the probabilities.
     restricted = restrict_to_calibrated(prediction.probabilities, performed)
 
-    # D6: average neighbouring windows, then a five-window majority vote.
+    # D6: average neighbouring windows, vote, then join very short bouts to a neighbour.
     labels = smooth_labels(restricted)
 
     # D7 + D8: bout construction and review flagging, against the restricted probabilities the
