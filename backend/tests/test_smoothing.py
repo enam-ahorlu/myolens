@@ -1,31 +1,54 @@
-"""Temporal smoothing (D6): five-window majority vote, then per-class minimum dwell."""
+"""Temporal smoothing (D6): averaging over neighbouring windows, then a five-window majority vote."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from app.domain.smoothing import (
-    DWELL_MS,
-    enforce_minimum_dwell,
-    majority_vote_smooth,
-    min_dwell_windows,
-)
-from app.serving.predictor import CLASSES
+from app.domain.smoothing import average_neighbours, majority_vote_smooth, smooth_labels
+from app.serving.predictor import CLASSES, N_CLASSES
 
 DNS = CLASSES.index("DNS")
-STDUP = CLASSES.index("STDUP")
 UPS = CLASSES.index("UPS")
 WAK = CLASSES.index("WAK")
 
 
-def test_min_dwell_windows_matches_the_frozen_millisecond_figures():
-    # STEP_MS is 125.0 at the frozen 480/240 window/step geometry.
-    assert min_dwell_windows("WAK") == 8  # 1000 / 125
-    assert min_dwell_windows("STDUP") == 6  # 800 / 125 = 6.4 -> 6
-    assert min_dwell_windows("DNS") == 10  # 1200 / 125 = 9.6 -> 10
-    assert min_dwell_windows("UPS") == 10
-    assert set(DWELL_MS) == set(CLASSES)
+def _confident(labels: list[int], top: float = 0.7) -> np.ndarray:
+    """Probabilities that put ``top`` on each label and share the rest."""
+    out = np.full((len(labels), N_CLASSES), (1 - top) / (N_CLASSES - 1))
+    out[np.arange(len(labels)), labels] = top
+    return out
+
+
+def test_averaging_takes_nine_centred_windows_and_repeats_the_ends():
+    column = np.arange(12, dtype=float)
+    averaged = average_neighbours(np.stack([column, 100 - column], axis=1))
+    assert averaged[5].tolist() == pytest.approx([5, 95])  # mean of 1 to 9
+    assert averaged[0, 0] == pytest.approx((0 * 5 + 1 + 2 + 3 + 4) / 9)
+    assert averaged[-1, 0] == pytest.approx((11 * 5 + 10 + 9 + 8 + 7) / 9)
+
+
+def test_averaging_keeps_every_row_a_probability_even_in_a_short_recording():
+    averaged = average_neighbours(_confident([WAK, DNS, UPS]))
+    assert averaged.shape == (3, N_CLASSES)
+    assert averaged.sum(axis=1) == pytest.approx(np.ones(3))
+
+
+def test_a_two_second_flight_of_stairs_between_walking_survives():
+    # 15 windows at a 125 ms hop.
+    labels = smooth_labels(_confident([WAK] * 30 + [UPS] * 15 + [WAK] * 30))
+    assert labels.tolist() == [WAK] * 30 + [UPS] * 15 + [WAK] * 30
+
+
+def test_a_stair_bout_shorter_than_the_old_minimum_dwell_survives():
+    # Eight windows of descent were absorbed into walking when bouts needed ten (ADR-007).
+    labels = smooth_labels(_confident([WAK] * 20 + [DNS] * 8 + [WAK] * 20))
+    assert (labels == DNS).sum() == 8
+
+
+def test_an_isolated_burst_of_wrong_windows_is_removed():
+    labels = smooth_labels(_confident([DNS] * 15 + [WAK] * 3 + [DNS] * 15))
+    assert np.all(labels == DNS)
 
 
 def test_majority_vote_flips_a_single_spurious_window():
@@ -53,33 +76,15 @@ def test_majority_vote_breaks_a_tie_in_favour_of_the_centre_label():
     assert not np.all(smoothed == DNS)
 
 
-def test_enforce_minimum_dwell_absorbs_a_short_run_into_its_longer_neighbour():
-    # A 2-window WAK intrusion (min dwell 8) inside a long DNS run (min dwell 10) should be
-    # absorbed into DNS.
-    labels = np.array([DNS] * 12 + [WAK] * 2 + [DNS] * 12)
-    dwelled = enforce_minimum_dwell(labels)
-    assert np.all(dwelled == DNS)
+def test_an_empty_recording_gives_no_labels():
+    assert smooth_labels(np.empty((0, N_CLASSES))).shape == (0,)
 
 
-def test_enforce_minimum_dwell_leaves_a_run_that_already_meets_its_class_minimum():
-    labels = np.array([DNS] * 12 + [WAK] * 8 + [DNS] * 12)  # WAK's own minimum is 8
-    dwelled = enforce_minimum_dwell(labels)
-    assert dwelled[12] == WAK
-    assert dwelled[19] == WAK
-    assert dwelled[11] == DNS
-    assert dwelled[20] == DNS
-
-
-def test_enforce_minimum_dwell_merges_toward_the_longer_neighbour():
-    # A short UPS run (min dwell 10) between a 3-window DNS run and a 20-window STDUP run
-    # should merge toward STDUP, the longer neighbour.
-    labels = np.array([DNS] * 3 + [UPS] * 4 + [STDUP] * 20)
-    dwelled = enforce_minimum_dwell(labels)
-    assert dwelled[3] == STDUP
-
-
-def test_enforce_minimum_dwell_is_a_no_op_on_an_empty_array():
-    assert enforce_minimum_dwell(np.array([], dtype=np.int64)).shape == (0,)
+def test_averaging_rejects_an_even_window_and_a_flat_array():
+    with pytest.raises(ValueError, match="odd"):
+        average_neighbours(np.ones((5, N_CLASSES)), window=4)
+    with pytest.raises(ValueError, match="classes"):
+        average_neighbours(np.ones(5))
 
 
 def test_majority_vote_rejects_non_1d_input():
