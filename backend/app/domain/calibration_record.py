@@ -20,6 +20,7 @@ from uuid import uuid4
 
 from app.adapters.firestore_repo import COLLECTIONS, DocumentStore
 from app.domain.normalisation import ReferenceStatistics
+from app.domain.signal_quality import SignalWarning
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,8 @@ class CalibrationRecord:
     #: Normalisation statistics of the capture (ADR-006). ``None`` on records made before them;
     #: those are recomputed from ``source_object`` when needed.
     statistics: ReferenceStatistics | None = None
+    #: Faults found in the raw signal at upload. ``None`` on records made before the checks.
+    signal_warnings: tuple[SignalWarning, ...] | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -76,6 +79,9 @@ class CalibrationRecord:
             "oodFlag": self.ood_flag,
             "active": self.active,
             "statistics": None if self.statistics is None else self.statistics.to_document(),
+            "signalWarnings": None
+            if self.signal_warnings is None
+            else [w.to_document() for w in self.signal_warnings],
         }
 
     @staticmethod
@@ -98,6 +104,9 @@ class CalibrationRecord:
             statistics=ReferenceStatistics.from_document(doc["statistics"])
             if doc.get("statistics")
             else None,
+            signal_warnings=None
+            if doc.get("signalWarnings") is None
+            else tuple(SignalWarning.from_document(w) for w in doc["signalWarnings"]),
         )
 
 
@@ -113,6 +122,7 @@ def new_calibration_record(
     difficulty_band: str,
     ood_flag: bool,
     statistics: ReferenceStatistics | None = None,
+    signal_warnings: tuple[SignalWarning, ...] | None = None,
 ) -> CalibrationRecord:
     return CalibrationRecord(
         id=str(uuid4()),
@@ -128,6 +138,7 @@ def new_calibration_record(
         ood_flag=ood_flag,
         active=True,
         statistics=statistics,
+        signal_warnings=signal_warnings,
     )
 
 

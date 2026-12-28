@@ -182,6 +182,9 @@ def test_create_session_registers_a_valid_upload():
     stored = store.get(COLLECTIONS.SESSIONS, body["id"])
     assert stored is not None
     assert stored["participantId"] == participant_id
+    # The synthetic signal is fifty times stronger than any muscle signal in millivolts.
+    assert body["signal_warnings"] == [{"fault": "units", "channel": None}]
+    assert stored["signalWarnings"] == body["signal_warnings"]
     _reset()
 
 

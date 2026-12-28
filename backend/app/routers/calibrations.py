@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
+import numpy as np
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -40,8 +41,10 @@ from app.domain.calibration_record import (
 )
 from app.domain.ood_guard import get_ood_stats
 from app.domain.ownership import load_owned_participant, verify_upload_object
+from app.domain.signal_quality import check_signal
 from app.domain.windowing import WINDOW_SAMPLES
 from app.errors import NotCalibrated, OutOfDistribution
+from app.routers.signal_warnings import SignalWarningOut
 from app.serving.pipeline import reference_statistics
 
 router = APIRouter(tags=["calibrations"])
@@ -84,6 +87,7 @@ class CalibrationOut(BaseModel):
     difficulty_band: str
     ood_flag: bool
     active: bool
+    signal_warnings: list[SignalWarningOut]
 
     @staticmethod
     def from_domain(record: CalibrationRecord) -> CalibrationOut:
@@ -101,6 +105,7 @@ class CalibrationOut(BaseModel):
             difficulty_band=record.difficulty_band,
             ood_flag=record.ood_flag,
             active=record.active,
+            signal_warnings=[SignalWarningOut.from_domain(w) for w in record.signal_warnings or ()],
         )
 
 
@@ -183,6 +188,7 @@ def create_calibration(
         )
         if capture.features.shape[0]
         else None,
+        signal_warnings=tuple(check_signal(np.concatenate([b.signal for b in blocks]))),
     )
 
     # C5: supersede, never overwrite. The previous active record is flipped, not deleted.

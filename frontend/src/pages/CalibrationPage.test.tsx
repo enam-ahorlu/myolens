@@ -69,11 +69,17 @@ describe("CalibrationPage", () => {
       difficulty_band: "typical",
       ood_flag: false,
       active: true,
+      signal_warnings: [
+        { fault: "hum", channel: "sEMG: rectus femoris" },
+        { fault: "units", channel: null },
+      ],
     });
 
     renderPage();
 
     expect(await screen.findByText(/version 2/i)).toBeInTheDocument();
+    expect(screen.getByText("sEMG: rectus femoris").closest("li")).toHaveTextContent(/mains hum/);
+    expect(screen.getByText(/do not look like millivolts/)).toBeInTheDocument();
     expect(screen.getByText(/typical difficulty/)).toBeInTheDocument();
     expect(screen.getByText("Insufficient")).toBeInTheDocument();
     expect(screen.getAllByText("Calibrated")).toHaveLength(3);

@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, UPLOAD_ACCEPT, api, type CalibrationOut } from "../lib/api";
+import { SignalWarnings } from "../components/SignalWarnings";
 import { StatusChip, type StatusTone } from "../components/StatusChip";
 import { TASKS, TASK_LABEL } from "../lib/tasks";
 
@@ -127,6 +128,7 @@ export function CalibrationPage() {
               </>
             )}
           </p>
+          <SignalWarnings warnings={active.signal_warnings} />
           <table>
             <thead>
               <tr>
