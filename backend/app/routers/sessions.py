@@ -52,7 +52,7 @@ from app.domain.session_capture import parse_session_csv
 from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segmented, new_session
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.signal_quality import check_signal
-from app.domain.smoothing import enforce_minimum_dwell, majority_vote_smooth
+from app.domain.smoothing import smooth_labels
 from app.domain.windowing import SAMPLING_RATE_HZ, WINDOW_SAMPLES, sliding_windows
 from app.errors import (
     ErrorCode,
@@ -510,17 +510,15 @@ def segment_session(
     # performed, before
     # anything downstream (labels, confidence, smoothing, bouts) ever sees the probabilities.
     restricted = restrict_to_calibrated(prediction.probabilities, performed)
-    label_indices = restricted.argmax(axis=1)
 
-    # D6: five-window majority vote, then per-class minimum dwell.
-    smoothed = majority_vote_smooth(label_indices)
-    dwelled = enforce_minimum_dwell(smoothed)
+    # D6: average neighbouring windows, vote, then join very short bouts to a neighbour.
+    labels = smooth_labels(restricted)
 
     # D7 + D8: bout construction and review flagging, against the restricted probabilities the
     # final labels came from.
     bouts = build_bouts(
         session.id,
-        dwelled,
+        labels,
         restricted,
         dns_wak_margin=settings.dns_wak_margin,
         low_confidence_threshold=settings.low_confidence_threshold,

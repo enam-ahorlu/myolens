@@ -21,7 +21,7 @@ import pytest
 from app.domain.bouts import build_bouts
 from app.domain.calibration import restrict_to_calibrated
 from app.domain.montage import MONTAGE
-from app.domain.smoothing import enforce_minimum_dwell, majority_vote_smooth
+from app.domain.smoothing import smooth_labels
 from app.domain.windowing import SAMPLING_RATE_HZ
 from app.serving.onnx_predictor import CLASSES, load_ensemble
 from app.serving.pipeline import predict_session
@@ -55,14 +55,11 @@ def test_a_ten_minute_session_processes_within_the_thirty_second_budget_nfr01():
     prediction = predict_session(signal, ensemble).prediction
 
     restricted = restrict_to_calibrated(prediction.probabilities, calibrated)
-    label_indices = restricted.argmax(axis=1)
-
-    smoothed = majority_vote_smooth(label_indices)
-    dwelled = enforce_minimum_dwell(smoothed)
+    labels = smooth_labels(restricted)
 
     build_bouts(
         "perf-test-session",
-        dwelled,
+        labels,
         restricted,
         dns_wak_margin=0.15,
         low_confidence_threshold=0.60,

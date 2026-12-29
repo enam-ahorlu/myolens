@@ -1,12 +1,12 @@
-"""Temporal smoothing of per-window predictions (D6, a named contribution -- SRS §5.8.1, §5.13).
+"""Temporal smoothing of per-window predictions (D6, SRS §5.8.1, §5.13).
 
-Two passes, in order: a five-window majority vote, then a per-class minimum dwell. The thesis
-measures only window-level accuracy; smoothing bout *coherence* against that unsmoothed baseline
-is new evidence this system produces, not something carried over from the thesis's own claims.
+Three passes, in order: each window's probabilities are averaged with those of its neighbours
+(nine windows, 1.25 s), a five-window majority vote runs over the resulting labels, and any bout
+still shorter than 0.75 s joins the longer of its neighbours.
 
-The frozen per-class dwell times come from D6 directly and must not be tuned per deployment --
-they are a reported result, and changing them would invalidate the comparison the Testing Report
-makes against the unsmoothed baseline.
+Until December 2026 there was no averaging, and the vote was followed by a per-class minimum dwell
+of 0.8 to 1.2 s. In continuous recordings a flight of stairs often lasts under two seconds, and the
+dwell absorbed real bouts into the walking around them (ADR-007).
 """
 
 from __future__ import annotations
@@ -15,28 +15,36 @@ import itertools
 
 import numpy as np
 
-from app.domain.windowing import STEP_MS
-from app.serving.predictor import CLASSES, N_CLASSES
+from app.serving.predictor import N_CLASSES
 
+#: Windows averaged around each window, itself included. Fixed before testing (ADR-007).
+AVERAGING_WINDOW = 9
 MAJORITY_VOTE_WINDOW = 5
-
-#: Minimum dwell time per task, in milliseconds (D6, frozen).
-DWELL_MS: dict[str, float] = {
-    "WAK": 1000.0,
-    "UPS": 1200.0,
-    "DNS": 1200.0,
-    "STDUP": 800.0,
-}
+#: The shortest bout kept: 0.75 s at a 125 ms hop. Chosen on one dataset, tested on another.
+MIN_BOUT_WINDOWS = 6
 
 
-def min_dwell_windows(task: str) -> int:
-    """The frozen dwell time expressed in windows, at this deployment's 125 ms hop.
+def average_neighbours(probabilities: np.ndarray, window: int = AVERAGING_WINDOW) -> np.ndarray:
+    """A centred moving average of per-window class probabilities, ``(windows, classes)``.
 
-    Rounds rather than floors or ceils: STEP_MS's own docstring (``windowing.py``) treats the
-    window/step geometry as exact, and a systematic floor would silently shrink every dwell
-    requirement by up to one whole window against the frozen millisecond figures.
+    The first and last windows are repeated outwards, so every average has ``window`` terms and
+    each row still sums to what it did before.
     """
-    return round(DWELL_MS[task] / STEP_MS)
+    if probabilities.ndim != 2:
+        raise ValueError(f"expected (windows, classes), got shape {probabilities.shape}")
+    if window % 2 == 0:
+        raise ValueError(f"window must be odd to have a centre, got {window}")
+    if probabilities.shape[0] == 0:
+        return probabilities.copy()
+    half = window // 2
+    padded = np.pad(probabilities, ((half, half), (0, 0)), mode="edge")
+    return np.lib.stride_tricks.sliding_window_view(padded, window, axis=0).mean(axis=-1)
+
+
+def smooth_labels(probabilities: np.ndarray) -> np.ndarray:
+    """D6 in full: the class index of every window after all three passes."""
+    voted = majority_vote_smooth(average_neighbours(probabilities).argmax(axis=1))
+    return absorb_short_bouts(voted)
 
 
 def majority_vote_smooth(
@@ -70,43 +78,22 @@ def majority_vote_smooth(
     return smoothed
 
 
-def enforce_minimum_dwell(label_indices: np.ndarray) -> np.ndarray:
-    """Absorb any run shorter than its class's minimum dwell into a neighbouring run.
+def absorb_short_bouts(label_indices: np.ndarray, minimum: int = MIN_BOUT_WINDOWS) -> np.ndarray:
+    """Join every bout shorter than ``minimum`` windows to the longer of its two neighbours.
 
-    Repeated to a fixed point: merging a short run can lengthen (or shorten, at its far edge) an
-    adjacent run, which can in turn create or resolve a violation elsewhere, so a single pass is
-    not sufficient. Bounded by ``len(label_indices)`` passes, which is always enough -- each pass
-    that makes any change strictly reduces the number of distinct runs, and there cannot be more
-    runs than windows.
+    The shortest bout goes first, and lengths are measured again after each join, so two halves of
+    one movement split by a brief error are reunited before either is judged. Ties go to the earlier
+    bout. A recording that is a single short bout is left alone.
     """
-    if label_indices.ndim != 1:
-        raise ValueError(f"expected a 1-D array of class indices, got shape {label_indices.shape}")
     labels = label_indices.copy()
-    n = labels.shape[0]
-    if n == 0:
-        return labels
-
-    for _ in range(n):
+    while True:
         runs = _run_lengths(labels)
-        changed = False
-        for start, end, class_idx in runs:
-            length = end - start
-            if length >= min_dwell_windows(CLASSES[class_idx]):
-                continue
-            # Merge into whichever neighbour is longer (ties favour the previous run, so a
-            # short leading run merges forward rather than leaving a still-short run behind it).
-            prev_run = next((r for r in runs if r[1] == start), None)
-            next_run = next((r for r in runs if r[0] == end), None)
-            if prev_run is None and next_run is None:
-                continue  # the whole recording is one short run; nothing to merge into
-            prev_len = (prev_run[1] - prev_run[0]) if prev_run else -1
-            next_len = (next_run[1] - next_run[0]) if next_run else -1
-            target = prev_run[2] if prev_len >= next_len else next_run[2]
-            labels[start:end] = target
-            changed = True
-        if not changed:
-            break
-    return labels
+        short = [r for r in runs if r[1] - r[0] < minimum]
+        if not short or len(runs) == 1:
+            return labels
+        start, end, _ = min(short, key=lambda r: r[1] - r[0])
+        beside = [r for r in runs if r[1] == start or r[0] == end]
+        labels[start:end] = max(beside, key=lambda r: r[1] - r[0])[2]
 
 
 def _run_lengths(labels: np.ndarray) -> list[tuple[int, int, int]]:

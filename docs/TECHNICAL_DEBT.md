@@ -38,7 +38,7 @@ earned that way is worth more than a register where everything is comfortably Me
 TD-06 was raised from Low to Medium after the held-out three acquired a third and fourth role.
 They began as an independent validation set for the deployed models and as demonstration
 recordings; they are now also the fixtures several tests assert against, **and** the measurement
-set behind D6's reported bout-coherence figures (130 → 17 bouts, 14% → 50% cleanly recovered).
+set behind D6's reported bout-coherence figures (130 → 22 bouts, 14% → 59% cleanly recovered).
 
 Four roles on one dataset is one too many. The specific exposure is not that any current number
 is wrong, it is that a quirk of these three subjects would propagate into a *published* figure

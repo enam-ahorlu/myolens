@@ -13,7 +13,7 @@ Run it, with the table printed:
 
 The measurement runs the real pipeline in ``routers/sessions.py::segment_session`` twice over
 each held-out subject's recording -- once taking ``argmax`` straight to ``build_bouts``, once
-through D6's majority vote and minimum dwell first -- and compares the two segmentations against
+through D6's averaging and majority vote first -- and compares the two segmentations against
 the bout-level ground truth in ``artifacts/demo/demo_*_truth.csv``.
 
 Three structural metrics, none of which is window accuracy in disguise:
@@ -54,7 +54,7 @@ from app.domain.features import extract_freq72
 from app.domain.montage import MONTAGE
 from app.domain.normalisation import zscore_envelopes, zscore_features
 from app.domain.signal import bandpass_filter, linear_envelope
-from app.domain.smoothing import enforce_minimum_dwell, majority_vote_smooth
+from app.domain.smoothing import smooth_labels
 from app.domain.windowing import STEP_SAMPLES, WINDOW_SAMPLES, sliding_windows
 from app.serving.onnx_predictor import CLASSES, load_ensemble
 
@@ -155,7 +155,7 @@ def _segment(subject: str) -> dict[str, object]:
     )
 
     unsmoothed = probabilities.argmax(axis=1)
-    smoothed = enforce_minimum_dwell(majority_vote_smooth(unsmoothed))
+    smoothed = smooth_labels(probabilities)
 
     true_labels = _true_window_labels(truth, unsmoothed.size)
     true_runs = _runs(true_labels)
@@ -230,7 +230,7 @@ def test_d6_reduces_fragmentation_and_the_table_is_printed(measurement, capsys):
             f"  cleanly recovered    {int(clean_u):4d} -> {int(clean_s):4d}"
             f"   of {true_total}  ({clean_u / true_total:.0%} -> {clean_s / true_total:.0%})\n"
             f"  window accuracy      {acc_u:.3f} -> {acc_s:.3f}"
-            f"  ({(acc_s - acc_u) * 100:+.1f} pp -- the price)\n"
+            f"  ({(acc_s - acc_u) * 100:+.1f} pp)\n"
         )
 
     assert bouts_s < 0.25 * bouts_u, (
