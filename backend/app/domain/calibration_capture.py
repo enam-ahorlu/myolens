@@ -29,7 +29,7 @@ from app.domain.montage import validate_montage
 from app.domain.normalisation import zscore_features
 from app.domain.recording_checks import TIME_COLUMN, check_sampling_clock, extract_signal
 from app.domain.signal import bandpass_filter, linear_envelope
-from app.domain.windowing import WINDOW_SAMPLES, sliding_windows
+from app.domain.windowing import MODEL_SAMPLES, ModelWindows, sliding_windows
 from app.errors import MontageRejected
 
 LABEL_COLUMN = "label"
@@ -96,22 +96,21 @@ def analyse_capture(blocks: list[TaskBlock]) -> CalibrationCapture:
     peak_chunks: list[np.ndarray] = []
 
     for block in blocks:
-        if block.signal.shape[0] < WINDOW_SAMPLES:
-            continue  # too short to yield even one window; does not count as a block either
+        if block.signal.shape[0] < MODEL_SAMPLES:
+            continue  # too short for the models; does not count as a block either
 
         filtered = bandpass_filter(block.signal)
         envelope = linear_envelope(filtered)
-        raw_windows = sliding_windows(filtered)  # (n_windows, WINDOW_SAMPLES, 9)
         env_windows = sliding_windows(envelope)
 
-        n_windows = raw_windows.shape[0]
+        n_windows = env_windows.shape[0]
         if n_windows == 0:
             continue
 
         window_count, block_count = counts.get(block.task, [0, 0])
         counts[block.task] = [window_count + n_windows, block_count + 1]
 
-        feature_chunks.append(extract_freq72(np.ascontiguousarray(raw_windows)))
+        feature_chunks.append(extract_freq72(ModelWindows(filtered)[:]))
         peak_chunks.append(env_windows.max(axis=1))  # (n_windows, 9)
 
     if feature_chunks:

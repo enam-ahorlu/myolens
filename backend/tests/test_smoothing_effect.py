@@ -55,7 +55,7 @@ from app.domain.montage import MONTAGE
 from app.domain.normalisation import zscore_envelopes, zscore_features
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.smoothing import smooth_labels
-from app.domain.windowing import STEP_SAMPLES, WINDOW_SAMPLES, sliding_windows
+from app.domain.windowing import STEP_SAMPLES, WINDOW_SAMPLES, ModelWindows
 from app.serving.onnx_predictor import CLASSES, load_ensemble
 
 ARTEFACT_DIR = Path(__file__).resolve().parent.parent / "artifacts"
@@ -144,8 +144,8 @@ def _segment(subject: str) -> dict[str, object]:
 
     filtered = bandpass_filter(signal)
     envelope = linear_envelope(filtered)
-    features = zscore_features(extract_freq72(np.ascontiguousarray(sliding_windows(filtered))))
-    envelopes = zscore_envelopes(np.ascontiguousarray(sliding_windows(envelope).transpose(0, 2, 1)))
+    features = zscore_features(extract_freq72(ModelWindows(filtered)[:]))
+    envelopes = zscore_envelopes(ModelWindows(envelope, average=2)[:].transpose(0, 2, 1))
 
     ensemble = load_ensemble(ARTEFACT_DIR)
     # Every task calibrated: D5's restriction is held constant so it cannot confound the
@@ -233,9 +233,12 @@ def test_d6_reduces_fragmentation_and_the_table_is_printed(measurement, capsys):
             f"  ({(acc_s - acc_u) * 100:+.1f} pp)\n"
         )
 
-    assert bouts_s < 0.25 * bouts_u, (
-        f"D6 should collapse fragmentation by at least 4x; got {bouts_u:.0f} -> {bouts_s:.0f}"
+    # Bounded by the truth, not by the unsmoothed count, which shrinks as the models improve: it
+    # fell to 75 with ADR-009, so 22 bouts for 22 true ones was no longer a fourfold reduction.
+    assert 0.8 * true_total <= bouts_s <= 1.2 * true_total, (
+        f"D6 should give about one bout per true bout; got {bouts_s:.0f} for {true_total}"
     )
+    assert bouts_s < 0.5 * bouts_u
 
 
 def test_d6_leaves_roughly_one_bout_per_true_bout(measurement):

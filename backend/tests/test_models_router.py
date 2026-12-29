@@ -68,7 +68,7 @@ def test_the_card_reports_the_loso_figures_with_their_regimes_named():
 
     The card previously carried only the held-out numbers -- measured on three subjects, and
     *higher* than the LOSO figures. A reader saw 0.876 beside "the default" with no route to the
-    defensible 0.858 at n = 40. Reporting the optimistic figure alone, without the protocol that
+    defensible LOSO figure at n = 40. Reporting the optimistic figure alone, without the protocol that
     makes it optimistic, is precisely what NFR-04 exists to prevent, and H1 asks for "both
     accuracy regimes labelled".
     """
@@ -76,7 +76,7 @@ def test_the_card_reports_the_loso_figures_with_their_regimes_named():
 
     regimes = {r["regime"]: r for r in body["loso_accuracy"]}
     assert set(regimes) == {"transductive", "causal"}
-    assert regimes["transductive"]["macro_f1"] == 0.858
+    assert regimes["transductive"]["macro_f1"] == 0.935
     assert regimes["causal"]["macro_f1"] == 0.817
     assert all(r["n_subjects"] == 40 for r in regimes.values())
 

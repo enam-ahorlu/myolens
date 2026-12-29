@@ -19,11 +19,11 @@ from app.domain.normalisation import (
     feature_moments,
 )
 from app.domain.signal import bandpass_filter, linear_envelope
-from app.domain.windowing import sliding_windows
+from app.domain.windowing import ModelWindows
 from app.serving.onnx_predictor import EnsemblePredictor
 from app.serving.predictor import N_CLASSES, N_FEATURES, Prediction
 
-#: Windows held in memory at a time. About 9 MB per copy.
+#: Windows held in memory at a time. About 18 MB per copy.
 SLICE_WINDOWS = 256
 
 
@@ -34,11 +34,11 @@ class SessionPrediction:
 
 
 def windowed_features(filtered: np.ndarray) -> np.ndarray:
-    windows = sliding_windows(filtered)
-    features = np.empty((windows.shape[0], N_FEATURES))
-    for start in range(0, windows.shape[0], SLICE_WINDOWS):
+    windows = ModelWindows(filtered)
+    features = np.empty((len(windows), N_FEATURES))
+    for start in range(0, len(windows), SLICE_WINDOWS):
         part = slice(start, start + SLICE_WINDOWS)
-        features[part] = extract_freq72(np.ascontiguousarray(windows[part]))
+        features[part] = extract_freq72(windows[part])
     return features
 
 
@@ -48,7 +48,7 @@ def reference_statistics(blocks: list[np.ndarray]) -> ReferenceStatistics:
     for signal in blocks:
         filtered = bandpass_filter(signal)
         features.append(windowed_features(filtered))
-        envelopes.append(sliding_windows(linear_envelope(filtered)))
+        envelopes.append(ModelWindows(linear_envelope(filtered), average=2))
     return ReferenceStatistics(
         feature_moments(np.concatenate(features)), envelope_moments(envelopes)
     )
@@ -66,9 +66,9 @@ def predict_session(
     filtered = bandpass_filter(signal)
     envelope = linear_envelope(filtered)
     features = windowed_features(filtered)
-    windows = sliding_windows(envelope)
-    if windows.shape[0] == 0:
-        raise ValueError("the recording is shorter than one window")
+    windows = ModelWindows(envelope, average=2)
+    if len(windows) == 0:
+        raise ValueError("the recording is shorter than the 500 ms the models need")
 
     feature_stats = feature_moments(features)
     envelope_stats = envelope_moments([windows])
@@ -76,8 +76,8 @@ def predict_session(
         feature_stats = blend(feature_stats, reference.features)
         envelope_stats = blend(envelope_stats, reference.envelope)
 
-    probabilities = np.empty((windows.shape[0], N_CLASSES))
-    for start in range(0, windows.shape[0], SLICE_WINDOWS):
+    probabilities = np.empty((len(windows), N_CLASSES))
+    for start in range(0, len(windows), SLICE_WINDOWS):
         part = slice(start, start + SLICE_WINDOWS)
         scaled = (windows[part] - envelope_stats.mean) / envelope_stats.scale
         last = ensemble.predict(

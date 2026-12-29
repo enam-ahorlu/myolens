@@ -29,8 +29,8 @@ The classifier is infrastructure. The metrics are the product. The human is in t
 
 ## Why the human is in the loop
 
-The serving ensemble reaches a macro-F1 of **0.858** (leave-one-subject-out, n = 40,
-transductive normalisation). That is good enough to propose a segmentation and wrong often
+The serving ensemble reaches a macro-F1 of **0.935** on single windows (leave-one-subject-out,
+n = 40, transductive normalisation). That is good enough to propose a segmentation and wrong often
 enough that no metric should be computed from it unreviewed. Five behaviours enforce that and
 are **never** removed:
 

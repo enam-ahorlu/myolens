@@ -1,5 +1,5 @@
 {
-  "created_utc": "2026-08-13T04:49:25Z",
+  "created_utc": "2026-12-29T13:06:36Z",
   "labels": [
     "DNS",
     "STDUP",
@@ -99,7 +99,10 @@
     "step_ms": 125,
     "fs_true_hz": 1920.0,
     "fs_feature_constant": 2000.0,
-    "fs_note": "Recordings are 1920 Hz (meta['fs'] = 1920.0001344). The feature extractor hardcodes 2000.0 for MNF/MDF; the serving extractor must use the same constant to reproduce the model exactly. Per-column z-scoring absorbs the resulting constant scale factor."
+    "fs_note": "Recordings are 1920 Hz (meta['fs'] = 1920.0001344). The feature extractor hardcodes 2000.0 for MNF/MDF; the serving extractor must use the same constant to reproduce the model exactly. Per-column z-scoring absorbs the resulting constant scale factor.",
+    "model_samples": 960,
+    "model_ms": 500,
+    "model_note": "Each 250 ms window gets one label. The models see the 500 ms centred on it, moved inward at the ends of the recording (ADR-009). Envelopes are averaged in pairs, 960 to 480 points."
   },
   "preprocessing": {
     "bandpass_hz": [
@@ -170,23 +173,12 @@
     "note": "Inference and the reference outputs are computed on CPU because Cloud Run serves on CPU. Reported holdout figures are therefore the figures the deployed model produces."
   },
   "inputs": {
-    "features": {
-      "path": "C:\\Users\\enama\\OneDrive\\Desktop\\Documents\\MSc CS\\FInal Project\\MSc Python Project\\features_out\\freq_windows_WAK_UPS_DNS_STDUP_v1_w250_ov50_conf60_AorR_features_ext.npz",
-      "sha256": "4a27b61232c5640eccee2790438b9f1dd5aaa99d2400649939eab8251be1c9aa"
-    },
-    "meta": {
-      "path": "C:\\Users\\enama\\OneDrive\\Desktop\\Documents\\MSc CS\\FInal Project\\MSc Python Project\\features_out\\freq_windows_WAK_UPS_DNS_STDUP_v1_w250_ov50_conf60_AorR_features_meta.csv",
-      "sha256": "25284ae86c1b5538c238912f0b8e865e151687ec8cf75a544d678c5703aae0f4"
-    },
-    "windows": {
-      "path": "C:\\Users\\enama\\OneDrive\\Desktop\\Documents\\MSc CS\\FInal Project\\MSc Python Project\\windows_WAK_UPS_DNS_STDUP_v1_w250_ov50_conf60_AorR.npz",
-      "sha256": "b67a3139d411c8df327b315ac87c44397a4f0b907bac257373df74af6a6af51f"
-    }
+    "note": "Cut from the SIAT-LLMD recordings with the same windows, labels, filters and features as before, 960 samples per window. Script: final_models.py, which calls the thesis's prepare_deployment_artifacts.py functions."
   },
   "models": {
     "svm": {
       "file": "svm_freq72.onnx",
-      "sha256": "c443dc1116db409e1128703e29f1d4bad9b8b75e1ba34bae484ffc7d9f0101e4",
+      "sha256": "6f1be9ad80a8dc03e24c602e051acdd391a4c36b4490b03da167b1059d8a622c",
       "params": {
         "kernel": "rbf",
         "C": 1.0,
@@ -203,16 +195,16 @@
         "dtype": "float32",
         "expects": "per-session z-scored Freq-72 features"
       },
-      "fit_seconds": 73.2,
+      "fit_seconds": 42.0,
       "holdout": {
-        "macro_f1": 0.7906663544267096,
-        "balanced_acc": 0.7893763538839798,
+        "macro_f1": 0.8347752312137323,
+        "balanced_acc": 0.8323730444898931,
         "n_windows": 1983
       }
     },
     "resnet_se_cd": {
       "file": "resnet_se_cd.onnx",
-      "sha256": "17b6ebac207425c966c566859adde11a0fae96d85bac114cfe810b895c3adad2",
+      "sha256": "21430eadcf5e2b8826f7b54d40333eb387bd97b3f606680e60c3cdf39f3a7ea9",
       "params": {
         "arch": "EMGResNet1D",
         "use_se": true,
@@ -239,7 +231,7 @@
         "shape": [
           null,
           9,
-          500
+          480
         ],
         "dtype": "float32",
         "expects": "per-session z-scored linear envelopes"
@@ -248,10 +240,10 @@
         "name": "logits",
         "note": "apply softmax in the service"
       },
-      "fit_seconds": 293.7,
+      "fit_seconds": 74.1,
       "holdout": {
-        "macro_f1": 0.8679029682145943,
-        "balanced_acc": 0.8728870106984002,
+        "macro_f1": 0.9311271930926681,
+        "balanced_acc": 0.9361376177601927,
         "n_windows": 1983
       }
     }
@@ -264,45 +256,45 @@
     "rule": "unweighted arithmetic mean of probability vectors, then argmax",
     "reference": "ensemble_v2_combine.soft_vote with weights=None",
     "holdout": {
-      "macro_f1": 0.876011428057532,
-      "balanced_acc": 0.8762904982732687,
+      "macro_f1": 0.9294110530871188,
+      "balanced_acc": 0.928435815473247,
       "n_windows": 1983
     }
   },
   "reference_outputs": {
     "file": "reference_outputs.npz",
-    "sha256": "9a40aba68891472a262fb65e5c97d952f6779041df7a09dba487235db98da913",
+    "sha256": "9e0d3cc8f8e1b99f317d9f7426463f9382bc36ec9cedc8253859543af824ad9e",
     "n_windows": 200
   },
   "ood_guard": {
     "file": "ood_stats.npz",
-    "sha256": "793089e9283dc55ef1a16447af606aee593748c270a22e7624f25b5d0d4cfa89",
-    "created_utc": "2026-08-14T20:34:50Z",
+    "sha256": "f4564e3c51c68ea710c12c7d0465fab4274b226813eaca4a01a6e3f2f2569d8c",
+    "created_utc": "2026-12-29T13:06:36Z",
     "method": "Mahalanobis distance in the z-scored Freq-72 feature space, mean over calibration windows",
     "pooled_over": "training subjects only (holdout excluded), z-scored per-subject exactly as at training time",
-    "ridge_regularisation": 0.001,
+    "ridge_regularisation": "0.001 of the mean variance",
     "n_training_windows": 24364,
     "n_training_subjects": 37,
     "training_pool_self_distance": {
-      "mean": 7.990627816020265,
-      "p95": 12.27366188155432,
-      "p99": 16.428939467941362,
-      "max": 47.167433079257826
+      "mean": 8.056097155613216,
+      "p95": 11.938869617520401,
+      "p99": 15.020712162624276,
+      "max": 35.27788576109845
     },
     "holdout_subject_distances": {
       "10": {
-        "mean": 8.54608723520588,
-        "max": 21.541360858692606
+        "mean": 8.48500881714498,
+        "max": 16.390102217733794
       },
       "13": {
-        "mean": 8.45031197418485,
-        "max": 21.117411266907304
+        "mean": 8.600644019429552,
+        "max": 17.556203370574682
       },
       "22": {
-        "mean": 9.20975899312358,
-        "max": 24.687763451630282
+        "mean": 9.663206044272657,
+        "max": 19.116232364191223
       }
     },
-    "note": "Computed post-hoc (14 Aug 2026), not part of the original prepare_deployment_artifacts.py run -- that script never persisted OOD statistics. app/config.py's ood_threshold=12.0 predates this computation; sanity-check it against the printed percentiles above before trusting it as more than a placeholder."
+    "note": "Computed in the same run as the models. app/config.py's ood_threshold=12.0 is close to the training pool's 95th percentile."
   }
-}
+}

@@ -21,14 +21,14 @@ from app.serving.onnx_predictor import CLASSES, get_ensemble
 
 router = APIRouter(tags=["operations"])
 
-#: Frozen thesis results, not derivable from the manifest, which records only held-out figures.
-#: 0.858 is the soft-vote ensemble under transductive per-subject normalisation, LOSO over 40
-#: subjects -- the configuration this service serves. 0.817 is the same models under causal
-#: normalisation and describes a system MyoLens is not.
-LOSO_TRANSDUCTIVE_MACRO_F1 = 0.858
+#: Not derivable from the manifest, which records only held-out figures. 0.935 is the soft-vote
+#: ensemble on 500 ms windows under transductive per-subject normalisation, LOSO over 40 subjects
+#: (ADR-009) -- the configuration this service serves. The thesis's figures used 250 ms windows:
+#: 0.858 in the same regime, and 0.817 under causal normalisation, which MyoLens does not use.
+LOSO_TRANSDUCTIVE_MACRO_F1 = 0.935
 LOSO_CAUSAL_MACRO_F1 = 0.817
 
-#: ADR-006, off by default: the same protocol and models, statistics blended with the calibration.
+#: ADR-006, off by default: 250 ms windows, statistics blended with the calibration.
 #: The calibration windows are not scored; there, session statistics alone give 0.845.
 LOSO_BLEND_MACRO_F1 = 0.849
 
@@ -121,7 +121,8 @@ def _missing_movement(settings) -> str:
         )
     return (
         "Accuracy falls when a session lacks a movement: by 7.8 points of macro-F1 over 40 "
-        "subjects. Untick movements that were not performed before segmenting."
+        "subjects, measured with the earlier 250 ms windows. Untick movements that were not "
+        "performed before segmenting."
     )
 
 
@@ -129,10 +130,9 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
     ood = manifest.get("ood_guard", {})
     p95 = ood.get("training_pool_self_distance", {}).get("p95")
     return [
-        "Stair descent (DNS) is the weakest of the four classes for this ensemble, at about 0.81 "
-        "F1, and DNS-WAK is its commonest confusion: 6.6% of descent windows are still read as "
-        "level walking. (The 0.64-0.68 F1 and 12.5% confusion figures sometimes quoted for this "
-        "boundary describe the single classical models, not the ensemble served here.) Bouts "
+        "Level walking (WAK), stair ascent (UPS) and stair descent (DNS) are the harder classes, "
+        "at 0.91 to 0.92 F1 against 0.99 for sit to stand. Descent is recognised least often: 90% "
+        "of its windows, the rest spread over the other three. Bouts "
         "without a clear lead are flagged for review rather than trusted outright.",
         f"Bouts whose movement leads the next most likely one by less than {settings.review_lead} "
         "in probability are surfaced first for review, before any metric is computed on them. In a "
@@ -183,8 +183,8 @@ def current_model_card() -> ModelCardResponse:
                 label=(
                     "Leave-one-subject-out over 40 subjects, normalisation statistics blended "
                     "equally from the whole recording and the participant's calibration "
-                    "(ADR-006). The calibration windows are not scored. On the same windows, "
-                    "statistics from the recording alone give 0.845."
+                    "(ADR-006). Measured with the earlier 250 ms windows, where statistics "
+                    "from the recording alone give 0.845. The calibration windows are not scored."
                 ),
                 macro_f1=LOSO_BLEND_MACRO_F1,
                 n_subjects=40,
@@ -204,8 +204,8 @@ def current_model_card() -> ModelCardResponse:
                 regime="transductive",
                 label=(
                     "Leave-one-subject-out over 40 subjects, normalisation statistics computed "
-                    "over the whole recording being analysed, every window scored. This is the "
-                    "thesis's headline figure."
+                    "over the whole recording being analysed, every window scored. The models "
+                    "see 500 ms around each window; with the thesis's 250 ms the figure was 0.858."
                 ),
                 macro_f1=LOSO_TRANSDUCTIVE_MACRO_F1,
                 n_subjects=40,
@@ -214,8 +214,8 @@ def current_model_card() -> ModelCardResponse:
             LosoRegime(
                 regime="causal",
                 label=(
-                    "The same models with statistics estimated from past samples only, as a "
-                    "real-time system would have to. Reported so the other figures cannot "
+                    "The thesis's 250 ms models with statistics estimated from past samples only, "
+                    "as a real-time system would have to. Reported so the other figures cannot "
                     "be mistaken for streaming ones; MyoLens does not run in this regime "
                     "(TD-02)."
                 ),

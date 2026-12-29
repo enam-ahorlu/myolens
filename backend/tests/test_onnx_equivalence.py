@@ -41,7 +41,7 @@ def test_svm_matches_the_documented_tolerance(reference):
 
     delta = np.max(np.abs(prediction.probabilities - reference["svm_proba"]))
     assert delta < TOLERANCE
-    # MODEL_CARD.md §7 documents 2.594e-05. Recorded as a bound, not an exact match — the
+    # MODEL_CARD.md §7 documents 2.793e-05. Recorded as a bound, not an exact match — the
     # environment producing this run is not the one that produced the card's number, and a
     # test that demanded bit-for-bit equality across environments would be testing the
     # environment, not the export.
@@ -53,7 +53,7 @@ def test_resnet_matches_the_documented_tolerance(reference):
     prediction = resnet.predict(reference["envelopes"].astype(np.float32))
 
     delta = np.max(np.abs(prediction.probabilities - reference["resnet_proba"]))
-    assert delta < TOLERANCE  # MODEL_CARD.md §7 documents 4.346e-07.
+    assert delta < TOLERANCE  # MODEL_CARD.md §7 documents 1.019e-06.
 
 
 def test_ensemble_soft_vote_matches_the_documented_tolerance(reference):
@@ -64,7 +64,7 @@ def test_ensemble_soft_vote_matches_the_documented_tolerance(reference):
 
     expected = (reference["svm_proba"] + reference["resnet_proba"]) / 2.0
     delta = np.max(np.abs(prediction.probabilities - expected))
-    assert delta < TOLERANCE  # MODEL_CARD.md §7 documents 1.297e-05.
+    assert delta < TOLERANCE  # MODEL_CARD.md §7 documents 1.395e-05.
 
 
 def test_argmax_agrees_with_the_reference_on_every_window(reference):

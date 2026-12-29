@@ -53,7 +53,7 @@ from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segm
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.signal_quality import check_signal
 from app.domain.smoothing import smooth_labels
-from app.domain.windowing import SAMPLING_RATE_HZ, WINDOW_SAMPLES, sliding_windows
+from app.domain.windowing import MODEL_SAMPLES, SAMPLING_RATE_HZ, sliding_windows
 from app.errors import (
     ErrorCode,
     MyoLensError,
@@ -336,7 +336,7 @@ def _reference_statistics(
     if objects.size_bytes(calibration.source_object) is None:
         return None
     blocks = parse_calibration_csv(objects.read_bytes(calibration.source_object))
-    return reference_statistics([b.signal for b in blocks if len(b.signal) >= WINDOW_SAMPLES])
+    return reference_statistics([b.signal for b in blocks if len(b.signal) >= MODEL_SAMPLES])
 
 
 def _load_calibration_version(

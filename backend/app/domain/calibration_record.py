@@ -101,9 +101,7 @@ class CalibrationRecord:
             difficulty_band=doc["difficultyBand"],
             ood_flag=doc["oodFlag"],
             active=doc["active"],
-            statistics=ReferenceStatistics.from_document(doc["statistics"])
-            if doc.get("statistics")
-            else None,
+            statistics=ReferenceStatistics.from_document(doc.get("statistics")),
             signal_warnings=None
             if doc.get("signalWarnings") is None
             else tuple(SignalWarning.from_document(w) for w in doc["signalWarnings"]),

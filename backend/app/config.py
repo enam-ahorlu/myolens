@@ -26,14 +26,14 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 class PredictorMode(StrEnum):
     """Which serving configuration to use. The de-scope lever."""
 
-    ENSEMBLE = "ensemble"  # SVM + ResNet-SE+CD soft vote. Measured 0.858 macro-F1 LOSO.
-    SVM_ONLY = "svm_only"  # SVM alone. Measured 0.777. The fallback, not the default.
+    ENSEMBLE = "ensemble"  # SVM + ResNet-SE+CD soft vote. Measured 0.935 macro-F1 LOSO.
+    SVM_ONLY = "svm_only"  # SVM alone. Measured 0.827. The fallback, not the default.
 
 
 class Normalisation(StrEnum):
     """Which statistics standardise a session before inference."""
 
-    SESSION = "session"  # The session's own (ADR-003). What the thesis's 0.858 was measured with.
+    SESSION = "session"  # The session's own (ADR-003). What the 0.935 was measured with.
     BLEND = "blend"  # Equal blend with the participant's calibration (ADR-006).
 
 
