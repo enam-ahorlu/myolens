@@ -11,10 +11,10 @@ from app.serving.predictor import CLASSES
 DNS = CLASSES.index("DNS")
 WAK = CLASSES.index("WAK")
 STDUP = CLASSES.index("STDUP")
+UPS = CLASSES.index("UPS")
 N = len(CLASSES)
 
-DEFAULT_MARGIN = 0.15
-DEFAULT_LOW_CONFIDENCE = 0.60
+REVIEW_LEAD = 0.28
 
 
 def _confident_probs(label: int, n_windows: int, confidence: float = 0.9) -> np.ndarray:
@@ -33,8 +33,7 @@ def test_adjacent_same_label_windows_merge_into_one_bout():
         "s1",
         labels,
         probs,
-        dns_wak_margin=DEFAULT_MARGIN,
-        low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
+        review_lead=REVIEW_LEAD,
     )
 
     assert len(bouts) == 2
@@ -55,8 +54,7 @@ def test_bout_boundaries_advance_monotonically_in_time():
         "s1",
         labels,
         probs,
-        dns_wak_margin=DEFAULT_MARGIN,
-        low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
+        review_lead=REVIEW_LEAD,
     )
 
     assert bouts[0].start_ms < bouts[0].end_ms
@@ -64,65 +62,35 @@ def test_bout_boundaries_advance_monotonically_in_time():
     assert bouts[1].start_ms > bouts[0].start_ms
 
 
-def test_low_confidence_bout_is_flagged():
-    labels = np.array([DNS, DNS, DNS])
-    probs = _confident_probs(DNS, 3, confidence=0.4)  # below the 0.60 threshold
+@pytest.mark.parametrize(
+    ("task", "runner_up", "own", "other", "flagged"),
+    [
+        (DNS, WAK, 0.45, 0.40, True),  # the ensemble's commonest confusion
+        (UPS, STDUP, 0.45, 0.40, True),  # any pair counts, not only that one
+        (UPS, WAK, 0.62, 0.36, True),  # a high probability is not a clear lead
+        (WAK, DNS, 0.55, 0.20, False),  # a modest probability can be a clear one
+        (STDUP, DNS, 0.94, 0.02, False),
+    ],
+)
+def test_a_bout_is_flagged_when_its_lead_over_the_runner_up_is_narrow(
+    task: int, runner_up: int, own: float, other: float, flagged: bool
+):
+    row = np.full(N, (1 - own - other) / (N - 2))
+    row[task], row[runner_up] = own, other
 
-    bouts = build_bouts(
-        "s1",
-        labels,
-        probs,
-        dns_wak_margin=DEFAULT_MARGIN,
-        low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
-    )
+    bout = build_bouts("s1", np.full(8, task), np.tile(row, (8, 1)), review_lead=REVIEW_LEAD)[0]
 
-    assert bouts[0].flagged is True
-    assert "low_confidence" in bouts[0].flag_reasons
-
-
-def test_narrow_dns_wak_margin_is_flagged():
-    # A DNS bout the model is confident about overall, but where DNS and WAK are nearly tied.
-    row = np.zeros(N)
-    row[DNS] = 0.42
-    row[WAK] = 0.40
-    remaining = (1.0 - 0.82) / (N - 2)
-    for i in range(N):
-        if i not in (DNS, WAK):
-            row[i] = remaining
-    probs = np.tile(row, (3, 1))
-    labels = np.array([DNS, DNS, DNS])
-
-    bouts = build_bouts(
-        "s1",
-        labels,
-        probs,
-        dns_wak_margin=DEFAULT_MARGIN,
-        low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
-    )
-
-    assert bouts[0].flagged is True
-    assert "dns_wak_margin" in bouts[0].flag_reasons
+    assert bout.flagged is flagged
+    assert bout.flag_reasons == (("narrow_lead",) if flagged else ())
 
 
-def test_a_clean_confident_bout_is_not_flagged():
-    # _confident_probs spreads its remainder evenly across every other class, so DNS and WAK
-    # always land exactly tied -- a margin of 0, which would always flag. Build an explicit
-    # vector instead, with DNS and WAK clearly separated as well as a high winning class.
-    row = np.array([0.30, 0.65, 0.02, 0.03])  # DNS, STDUP, UPS, WAK
-    assert CLASSES == ("DNS", "STDUP", "UPS", "WAK")
-    probs = np.tile(row, (3, 1))
-    labels = np.array([STDUP, STDUP, STDUP])
+def test_the_lead_is_read_from_the_averaged_probabilities():
+    # Two clear flights with one unsure window between them, inside one bout: averaging spreads the
+    # doubt thinly, so the bout is not flagged for it.
+    probs = _confident_probs(UPS, 19)
+    probs[9] = _confident_probs(WAK, 1)[0]
 
-    bouts = build_bouts(
-        "s1",
-        labels,
-        probs,
-        dns_wak_margin=DEFAULT_MARGIN,
-        low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
-    )
-
-    assert bouts[0].flagged is False
-    assert bouts[0].flag_reasons == ()
+    assert not build_bouts("s1", np.full(19, UPS), probs, review_lead=REVIEW_LEAD)[0].flagged
 
 
 def test_empty_session_yields_no_bouts():
@@ -130,8 +98,7 @@ def test_empty_session_yields_no_bouts():
         "s1",
         np.array([], dtype=np.int64),
         np.empty((0, N)),
-        dns_wak_margin=DEFAULT_MARGIN,
-        low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
+        review_lead=REVIEW_LEAD,
     )
     assert bouts == []
 
@@ -142,6 +109,5 @@ def test_mismatched_lengths_are_rejected():
             "s1",
             np.array([DNS, DNS]),
             _confident_probs(DNS, 3),
-            dns_wak_margin=DEFAULT_MARGIN,
-            low_confidence_threshold=DEFAULT_LOW_CONFIDENCE,
+            review_lead=REVIEW_LEAD,
         )

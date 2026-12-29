@@ -132,12 +132,12 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
         "Stair descent (DNS) is the weakest of the four classes for this ensemble, at about 0.81 "
         "F1, and DNS-WAK is its commonest confusion: 6.6% of descent windows are still read as "
         "level walking. (The 0.64-0.68 F1 and 12.5% confusion figures sometimes quoted for this "
-        "boundary describe the single classical models, not the ensemble served here.) Bouts near "
-        "that boundary are flagged for review rather than trusted outright.",
-        f"Bouts whose DNS/WAK probability margin falls below {settings.dns_wak_margin} are "
-        "surfaced first for review, before any metric is computed on them.",
-        f"Bouts whose mean confidence falls below {settings.low_confidence_threshold} are "
-        "flagged for review regardless of predicted class.",
+        "boundary describe the single classical models, not the ensemble served here.) Bouts "
+        "without a clear lead are flagged for review rather than trusted outright.",
+        f"Bouts whose movement leads the next most likely one by less than {settings.review_lead} "
+        "in probability are surfaced first for review, before any metric is computed on them. In a "
+        "test on continuous sessions this caught 62% of the wrong bouts, so an unflagged bout can "
+        "still be wrong.",
         "Segmentation is refused outright beyond the Mahalanobis out-of-distribution threshold "
         f"({settings.ood_threshold})"
         + (

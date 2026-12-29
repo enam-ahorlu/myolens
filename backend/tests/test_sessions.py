@@ -388,7 +388,7 @@ def _segmented_session(
     WAK and STDUP calibrated, DNS and UPS are zeroed by D5 and WAK/STDUP land in an exact tie
     (both keep the ensemble's 0.05 remainder) -- numpy's argmax breaks that tie toward the lower
     CLASSES index, STDUP, deterministically. The whole session therefore comes back as a single
-    STDUP bout, at 0.5 mean confidence (flagged: low_confidence, since 0.5 < the 0.60 default)."""
+    STDUP bout, at 0.5 mean confidence (flagged: narrow_lead, since a tie leads by nothing)."""
     participant_id = _register_participant(store)
     _give_active_calibration(store, participant_id, calibrated_tasks=("WAK", "STDUP"))
     objects.put(_object("session", participant_id, "one"), _session_csv())

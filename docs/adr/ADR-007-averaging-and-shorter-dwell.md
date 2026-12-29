@@ -49,7 +49,7 @@ false bouts.
 **Good.** Fewer real bouts are lost, which a reviewer cannot easily notice.
 
 **Bad.** On one of the two datasets more false bouts reach the reviewer than before. A real bout under
-0.75 s is still lost. The review flags (D8) were set for the old rule and have not been reset. Sessions
+0.75 s is still lost. The review flags (D8) were set for the old rule; ADR-008 resets them. Sessions
 segmented before the change keep their old bouts until they are segmented again.
 
 **Limits.** Young healthy adults. Both datasets had been used earlier to judge averaging.

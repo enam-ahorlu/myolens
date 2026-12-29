@@ -277,7 +277,7 @@ The centrepiece of this specification. Every row's justification is a measuremen
 | **FR-04** | Calibration shall be tracked **per task**; uncalibrated tasks are excluded from the output space rather than predicted and filtered | Functional | **Must** | Many rehabilitation participants cannot safely descend stairs | Clinical constraint; ~29 pp per-subject difficulty spread (§5.4) |
 | **FR-05** | The system shall refuse segmentation for participants beyond the OOD threshold | Functional | **Must** | Healthy-only cohort; clinical generalisation stated as unknown and critical | §5.12, §5.12.1, §6.4 |
 | **FR-06** | Per-window predictions shall be temporally smoothed: probabilities averaged over nine neighbouring windows, then a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Functional | **Must** | Named thesis future work, and one of the two mechanisms §5.8.1 conditions its claim on | §5.8.1, §5.13, §2.4.1 |
-| **FR-07** | Bouts whose DNS/WAK probabilities fall within a margin, or whose mean confidence is low, shall be surfaced first for review | Functional | **Must** | Measured confusion structure, meaning the model's specific weakness | DNS→WAK confusion 12.5% (single classical models) → **6.6%** (serving ensemble); DNS the ensemble's weakest class at **F1 0.81** |
+| **FR-07** | Bouts whose movement leads the next most likely one by only a narrow margin shall be surfaced first for review | Functional | **Must** | Measured confusion structure, meaning the model's specific weakness | DNS→WAK confusion 12.5% (single classical models) → **6.6%** (serving ensemble); DNS the ensemble's weakest class at **F1 0.81** |
 | **FR-08** | No metric shall be computed or displayed before the operator approves the segmentation | Functional | **Must** | The ethical spine. Without it the tool is an oracle again | Design decision, following from FR-07's premise |
 | **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.858 is transductive; 0.817 is causal and does not describe this system | §5.11, §6.5 |
 | **FR-10** | Model version, artefact hash and calibration version shall be recorded against every inference | Functional | **Must** | The deep model of record changed mid-thesis; results are only comparable when provenance is known | §5.2, §5.8 |
@@ -347,7 +347,7 @@ marginal cost is near zero.
 | D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted. Every movement counts as performed unless the operator unticks it |
 | D6 | Temporal smoothing: average over nine windows, a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Must | A two-second flight of stairs between walking keeps its label; a burst of three wrong windows does not. Replaced a dwell of 0.8 to 1.2 s in ADR-007 |
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |
-| D8 | Review flags: DNS↔WAK margin < 0.15 on a bout labelled as either of them, or bout confidence < 0.60 | Must | Flagged bouts surface first |
+| D8 | Review flags: the bout's movement leads the next most likely one by less than 0.28 in averaged probability (ADR-008) | Must | Flagged bouts surface first |
 
 D6 is a **named contribution**, not plumbing, and its effect has been measured rather than
 asserted. The thesis evaluates classification at *window* level only; it never asks what those

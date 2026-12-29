@@ -7,6 +7,8 @@ import { byReviewPriority } from "./tasks";
 export const STEP_MS = 125;
 
 const FLAG_LABEL: Record<string, string> = {
+  narrow_lead: "Close call between two movements",
+  // Sessions segmented before ADR-008 carry the two older codes.
   low_confidence: "Low confidence",
   dns_wak_margin: "Stair descent or walking?",
 };

@@ -6,9 +6,7 @@ import numpy as np
 import pytest
 
 from app.adapters.firestore_repo import COLLECTIONS
-from app.domain.bouts import build_bouts
 from app.domain.envelope_trace import MAX_POINTS, build_trace
-from app.serving.predictor import CLASSES
 from tests.fakes import FakeDocumentStore
 from tests.test_sessions import (
     CLINICIAN_A,
@@ -107,18 +105,3 @@ def test_the_trace_is_bounded_keeps_peaks_and_marks_dead_channels():
     assert len(channels[0]) <= MAX_POINTS
     assert max(channels[0]) == 200.0
     assert channels[8] is None
-
-
-@pytest.mark.parametrize(("task", "flagged"), [("STDUP", False), ("WAK", True)])
-def test_the_stair_descent_or_walking_flag_needs_a_bout_of_one_of_them(task: str, flagged: bool):
-    row = np.full(len(CLASSES), 0.02)
-    row[CLASSES.index("DNS")] = 0.45 if task == "WAK" else 0.02
-    row[CLASSES.index(task)] = 0.51 if task == "WAK" else 0.94
-    bouts = build_bouts(
-        "s",
-        np.full(10, CLASSES.index(task)),
-        np.tile(row, (10, 1)),
-        dns_wak_margin=0.15,
-        low_confidence_threshold=0.5,
-    )
-    assert ("dns_wak_margin" in bouts[0].flag_reasons) is flagged
