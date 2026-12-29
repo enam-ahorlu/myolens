@@ -61,8 +61,7 @@ def test_a_ten_minute_session_processes_within_the_thirty_second_budget_nfr01():
         "perf-test-session",
         labels,
         restricted,
-        dns_wak_margin=0.15,
-        low_confidence_threshold=0.60,
+        review_lead=0.28,
     )
 
     elapsed = time.perf_counter() - started

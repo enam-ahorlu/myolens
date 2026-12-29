@@ -24,6 +24,7 @@ from uuid import uuid4
 
 import numpy as np
 
+from app.domain.smoothing import average_neighbours
 from app.domain.windowing import window_time_ms
 from app.serving.predictor import CLASSES
 
@@ -103,14 +104,14 @@ def build_bouts(
     label_indices: np.ndarray,
     probabilities: np.ndarray,
     *,
-    dns_wak_margin: float,
-    low_confidence_threshold: float,
+    review_lead: float,
 ) -> list[Bout]:
     """Merge adjacent same-label windows into bouts (D7), and flag each one (D8).
 
     ``probabilities`` must already be the output-space-restricted, per-window probabilities the
-    smoothed ``label_indices`` were derived from -- confidence and the DNS/WAK margin are read
-    from them directly, not recomputed from a raw ensemble output.
+    smoothed ``label_indices`` were derived from. Confidence is read from them directly. The flag
+    reads their nine-window average, which is what the labels were chosen from: a bout is flagged
+    when its task leads the runner-up by less than ``review_lead`` over the bout (ADR-008).
     """
     if label_indices.shape[0] != probabilities.shape[0]:
         raise ValueError(
@@ -121,9 +122,7 @@ def build_bouts(
     if n == 0:
         return []
 
-    dns_index = CLASSES.index("DNS")
-    wak_index = CLASSES.index("WAK")
-
+    averaged = average_neighbours(probabilities)
     change_points = np.flatnonzero(label_indices[1:] != label_indices[:-1]) + 1
     boundaries = [0, *change_points.tolist(), n]
 
@@ -133,16 +132,9 @@ def build_bouts(
         window_probs = probabilities[start:end]
         winning = window_probs[np.arange(end - start), label_indices[start:end]]
         mean_confidence = float(winning.mean())
-        margin = float(abs(window_probs[:, dns_index].mean() - window_probs[:, wak_index].mean()))
-
-        reasons: list[str] = []
-        if mean_confidence < low_confidence_threshold:
-            reasons.append("low_confidence")
-        # Only where the bout is one of the two. On any other task both probabilities are small, so
-        # their difference is small too, and a confident sit-to-stand was flagged for a confusion
-        # it had no part in.
-        if task in ("DNS", "WAK") and margin < dns_wak_margin:
-            reasons.append("dns_wak_margin")
+        own = averaged[start:end, label_indices[start]]
+        runner_up = np.delete(averaged[start:end], label_indices[start], axis=1).max(axis=1)
+        reasons = ["narrow_lead"] if float((own - runner_up).mean()) < review_lead else []
 
         start_ms, _ = window_time_ms(start)
         _, end_ms = window_time_ms(end - 1)

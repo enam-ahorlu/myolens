@@ -70,7 +70,7 @@ pytestmark = pytest.mark.skipif(
     reason="ONNX artefacts or demo recordings not present under backend/artifacts/",
 )
 
-FLAG_KWARGS = {"dns_wak_margin": 0.15, "low_confidence_threshold": 0.60}
+FLAG_KWARGS = {"review_lead": 0.28}
 
 
 def _load_session(path: Path) -> np.ndarray:

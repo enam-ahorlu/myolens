@@ -520,8 +520,7 @@ def segment_session(
         session.id,
         labels,
         restricted,
-        dns_wak_margin=settings.dns_wak_margin,
-        low_confidence_threshold=settings.low_confidence_threshold,
+        review_lead=settings.review_lead,
     )
 
     updated = mark_segmented(

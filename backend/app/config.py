@@ -53,14 +53,9 @@ class Settings(BaseSettings):
     #: ``blend`` lost 3.7 points on real continuous sessions, so it is off (ADR-006).
     normalisation: Normalisation = Normalisation.SESSION
 
-    #: Bouts whose top-two margin between DNS and WAK falls below this are flagged for review.
-    #: DNS is the ensemble's weakest class (F1 0.81) and DNS->WAK its commonest confusion, still
-    #: 6.6% of descent windows after channel dropout and ensembling. The 12.5% figure sometimes
-    #: quoted for this boundary belongs to the single classical models, not to what is served.
-    dns_wak_margin: float = 0.15
-
-    #: Bouts whose mean confidence falls below this are flagged regardless of class.
-    low_confidence_threshold: float = 0.60
+    #: A bout is flagged for review when its label leads the next most likely movement by less than
+    #: this, in the averaged probabilities the label came from (ADR-008).
+    review_lead: float = 0.28
 
     #: Minimum labelled windows per task before that task is considered calibrated. The thesis
     #: measured ResNet-SE+CD rising from 0.818 to 0.854 at K=20 spread across the session.
