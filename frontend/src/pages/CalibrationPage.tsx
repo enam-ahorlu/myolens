@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, UPLOAD_ACCEPT, api, type CalibrationOut } from "../lib/api";
+import { PlacementGuide } from "../components/PlacementGuide";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { StatusChip, type StatusTone } from "../components/StatusChip";
 import { TASKS, TASK_LABEL } from "../lib/tasks";
@@ -158,6 +159,8 @@ export function CalibrationPage() {
       ) : (
         !loadError && <p className="muted">No calibration on record yet.</p>
       )}
+
+      <PlacementGuide />
 
       <section className="card">
         <h3 className="card__title">Upload a new calibration capture</h3>
