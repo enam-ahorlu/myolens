@@ -44,12 +44,11 @@ practice, calling explicitly for "intelligent systems with warnings" and "fool-p
 
 Automatic classification can remove most of that manual labour. It cannot remove the clinician,
 and the reason is measurable rather than philosophical: the serving ensemble reaches a macro-F1 of
-**0.858**, which leaves roughly one window in seven carrying the wrong label before smoothing, and
-its weakest class, stair descent, sits at **F1 0.81** with a residual **6.6%** of descent windows
-still read as level walking. Those figures describe *this* ensemble under *this* protocol. The
-single classical models are markedly worse on the same boundary (12.5% for the SVM) and do not
-describe what is deployed here; quoting their numbers against this system would be precisely the
-regime error FR-09 and NFR-04 exist to prevent.
+**0.935**, and before smoothing roughly one stair or walking window in eleven still carries the wrong
+label. Those figures describe *this* ensemble, on 500 ms windows (ADR-009), under *this* protocol,
+in healthy adults. The thesis's 250 ms ensemble measured 0.858 and its single classical models
+less; quoting their numbers against this system would be precisely the regime error FR-09 and
+NFR-04 exist to prevent.
 
 A system that computed metrics directly from unreviewed labels would therefore attribute part of
 one task's activation to another, silently, with nothing in the output looking unusual. A system
@@ -75,7 +74,7 @@ this application is §5.8.1 of that thesis, verbatim:
 
 MyoLens is that application, at that accuracy, and it exceeds the stated threshold instead of
 merely meeting it: §5.8.1 conditions its claim on "around 80%", and the serving ensemble measures
-0.858.
+0.935.
 
 It implements the first of the two named mechanisms literally, temporal smoothing (FR-06) as a
 nine-window average of the probabilities, a 5-window majority vote and a 0.75 s minimum bout. **The second it substitutes rather
@@ -95,7 +94,7 @@ No claim in this specification extends the thesis's findings beyond the populati
 | Term | Meaning |
 |---|---|
 | **Bout** | A contiguous run of windows carrying the same task label after smoothing |
-| **Window** | 480 samples (250 ms) of nine-channel signal, stepped 240 samples (125 ms) |
+| **Window** | 480 samples (250 ms) of nine-channel signal, stepped 240 samples (125 ms). It gets one label; the models see the 960 samples (500 ms) around its centre (ADR-009) |
 | **%CAL** | Amplitude as a percentage of the participant's own peak calibration envelope |
 | **MVC** | Maximum voluntary contraction. **Not used**; see NFR-C2 |
 | **Transductive** | Normalisation statistics computed over the whole recording being analysed |
@@ -202,7 +201,7 @@ implementation detail, and requires an entry in `SCOPE_CHANGE_LOG.md`.
 | 9 | `sEMG: soleus` | Plantarflexor (**D**) |
 
 Sampled at 1920 Hz · band-pass 20–450 Hz, 4th order · 50 ms linear envelope · 250 ms window,
-125 ms step · unilateral, side declared per session.
+125 ms step, 500 ms seen by the models · unilateral, side declared per session.
 
 **Matching is by exact string equality. There is no fuzzy mapping.** A near-miss on a channel name
 is more likely to be a different electrode placement than a typo, and the failure mode of guessing
@@ -279,17 +278,17 @@ The centrepiece of this specification. Every row's justification is a measuremen
 | **FR-06** | Per-window predictions shall be temporally smoothed: probabilities averaged over nine neighbouring windows, then a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Functional | **Must** | Named thesis future work, and one of the two mechanisms §5.8.1 conditions its claim on | §5.8.1, §5.13, §2.4.1 |
 | **FR-07** | Bouts whose movement leads the next most likely one by only a narrow margin shall be surfaced first for review | Functional | **Must** | Measured confusion structure, meaning the model's specific weakness | DNS→WAK confusion 12.5% (single classical models) → **6.6%** (serving ensemble); DNS the ensemble's weakest class at **F1 0.81** |
 | **FR-08** | No metric shall be computed or displayed before the operator approves the segmentation | Functional | **Must** | The ethical spine. Without it the tool is an oracle again | Design decision, following from FR-07's premise |
-| **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.858 is transductive; 0.817 is causal and does not describe this system | §5.11, §6.5 |
+| **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.935 is transductive (0.858 with the thesis's 250 ms windows); 0.817 is causal and does not describe this system | §5.11, §6.5, ADR-009 |
 | **FR-10** | Model version, artefact hash and calibration version shall be recorded against every inference | Functional | **Must** | The deep model of record changed mid-thesis; results are only comparable when provenance is known | §5.2, §5.8 |
 | **NFR-01** | A 10-minute session shall process in ≤30 s | Performance | **Must** | Batch analysis, not a control cycle | n/a |
-| **NFR-02** | The serving ensemble shall exclude Random Forest | Performance | **Should** | RF dilutes the vote *and* dominates latency | SVM + ResNet-SE+CD 0.858 > four-model 0.847; RF 30.5 ms/window |
+| **NFR-02** | The serving ensemble shall exclude Random Forest | Performance | **Should** | RF dilutes the vote *and* dominates latency | On 250 ms windows, SVM + ResNet-SE+CD 0.858 > four-model 0.847; RF 30.5 ms/window |
 | **NFR-03** | Normalisation statistics shall never be shared between participants or sessions | Correctness | **Must** | Between-subject shift is a location shift, not noise | Subject-identity probe 0.777 → 0.024 after per-subject normalisation |
 | **NFR-04** | No accuracy figure shall appear without its protocol | Integrity | **Should** | Better-aligned does not mean better-classifying | Class silhouette +0.023 vs −0.006 |
 
 > **On FR-01.** An earlier draft had statistics coming from a prior calibration recording. That is
 > a regime the thesis never measured and explicitly warns about, at §5.12 limitation 8: *"statistics
 > estimated on one session need not transfer to the next even for the same individual."* Computing
-> them from the assessment session is exactly the 0.858 condition, is legitimate for retrospective
+> them from the assessment session is exactly the condition the accuracy was measured in, is legitimate for retrospective
 > batch analysis, and removes the exposure. The requirement changed because the evidence did not
 > support the earlier version.
 
@@ -390,7 +389,7 @@ laboratory protocol's task ordering, not physiology).
 | E7 | **Approve segmentation**, an explicit gate | Must | No metric computed or shown before approval |
 | E8 | Every correction audited with before, after and actor | Must | One audit entry per operation, test-verified |
 
-E2 is the mechanism by which a 0.858 macro-F1 becomes a usable workflow. A chronological queue
+E2 is the mechanism by which a 0.935 macro-F1 becomes a usable workflow. A chronological queue
 would spend the clinician's attention uniformly across bouts the model is certain about.
 
 *Won't:* pixel-drag boundaries, undo/redo, bulk multi-select, collaborative review. Corrections

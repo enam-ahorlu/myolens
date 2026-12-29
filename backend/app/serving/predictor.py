@@ -69,7 +69,7 @@ class Predictor(ABC):
     reproduced months later.
     """
 
-    #: Identifier recorded against every inference, e.g. ``"ensemble-1.0.0"``.
+    #: Identifier recorded against every inference, e.g. ``"ensemble-2.0.0"``.
     version: str
 
     @abstractmethod
@@ -113,8 +113,9 @@ def soft_vote(*probability_sets: np.ndarray) -> np.ndarray:
     Deliberately unweighted. The thesis measured a two-model soft vote of the SVM and the
     channel-dropout ResNet-SE at 0.858 macro-F1, against 0.847 for a four-model vote that
     included Random Forest — adding a weaker model diluted the result *and* dominated latency at
-    30.5 ms per window. Weighting the vote would be a new hyperparameter fitted on no held-out
-    data, so the serving ensemble is exactly the configuration that was measured.
+    30.5 ms per window (250 ms windows; the same two models serve 500 ms ones).
+    Weighting the vote would be a new hyperparameter fitted on no held-out data,
+    so the serving ensemble is exactly the configuration that was measured.
     """
     if not probability_sets:
         raise ValueError("soft vote requires at least one set of probabilities")
@@ -127,8 +128,8 @@ def soft_vote(*probability_sets: np.ndarray) -> np.ndarray:
 
 # TODO(TD-02): inference is offline-batch only; there is no streaming path.
 # Prudent & deliberate. A live path needs a causal normaliser, and the thesis measured that
-# regime at 0.817 macro-F1 against 0.858 transductive — a different and worse number that would
-# have to be re-reported everywhere. There is also no hardware to stream from.
+# regime at 0.817 macro-F1 against 0.858 transductive (250 ms windows) — a different and worse
+# number that would have to be re-reported everywhere. There is also no hardware to stream from.
 # Impact: complete recordings only. Priority: Medium.
 # Repayment: v2.0, causal ring buffer behind this same interface, with the causal figure quoted
 # as the operating number rather than the transductive one.

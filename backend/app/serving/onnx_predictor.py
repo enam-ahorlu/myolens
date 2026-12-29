@@ -5,7 +5,8 @@ and the abstract ``Predictor`` in ``predictor.py`` was written around a single f
 
 * :class:`OnnxSvmPredictor` — Freq-72 features, ``(n_windows, 72)``. A straightforward
   ``Predictor`` implementation.
-* :class:`OnnxResnetPredictor` — linear envelope windows, ``(n_windows, 9, 480)``. Still
+* :class:`OnnxResnetPredictor` — linear envelope windows, ``(n_windows, 9, 480)``:
+  500 ms, averaged in pairs (ADR-009). Still
   implements ``Predictor`` (the interface only promises ``predict``/``artefact_hash``; nothing
   enforces what "features" means to a given member), but its input is not a feature vector and
   its graph outputs logits, not probabilities — softmax happens here, not in the graph.
@@ -25,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-from app.domain.windowing import WINDOW_SAMPLES
+from app.domain.windowing import MODEL_SAMPLES
 from app.serving.predictor import (
     CLASSES,
     N_CLASSES,
@@ -37,6 +38,8 @@ from app.serving.predictor import (
 )
 
 N_CHANNELS = 9
+#: 500 ms averaged in pairs, so the network keeps the input size of its 250 ms predecessor.
+ENVELOPE_POINTS = MODEL_SAMPLES // 2
 
 
 def _session(model_path: Path) -> ort.InferenceSession:
@@ -54,7 +57,7 @@ class OnnxSvmPredictor(Predictor):
     """The Freq-72 SVM. ``probability=True`` at training time plus ``zipmap: False`` at export
     means the graph already emits a plain ``(N, 4)`` probability tensor — no softmax needed."""
 
-    version = "svm-freq72-1.0.0"
+    version = "svm-freq72-2.0.0"
 
     def __init__(self, model_path: Path) -> None:
         self._path = model_path
@@ -81,7 +84,7 @@ class OnnxResnetPredictor(Predictor):
     softmax is applied here, matching the manifest's ``"note": "apply softmax in the service"``.
     """
 
-    version = "resnet-se-cd-1.0.0"
+    version = "resnet-se-cd-2.0.0"
 
     def __init__(self, model_path: Path, weights_path: Path) -> None:
         # onnxruntime resolves the external-weights sidecar by the relative filename recorded
@@ -115,9 +118,9 @@ class OnnxResnetPredictor(Predictor):
 
     @staticmethod
     def _validate_envelopes(envelopes: np.ndarray) -> None:
-        if envelopes.ndim != 3 or envelopes.shape[1:] != (N_CHANNELS, WINDOW_SAMPLES):
+        if envelopes.ndim != 3 or envelopes.shape[1:] != (N_CHANNELS, ENVELOPE_POINTS):
             raise ValueError(
-                f"expected (n_windows, {N_CHANNELS}, {WINDOW_SAMPLES}) envelope windows, "
+                f"expected (n_windows, {N_CHANNELS}, {ENVELOPE_POINTS}) envelope windows, "
                 f"got shape {envelopes.shape}"
             )
         if not np.isfinite(envelopes).all():
@@ -127,12 +130,12 @@ class OnnxResnetPredictor(Predictor):
 class EnsemblePredictor:
     """The de-scope lever's "on" configuration (``MYOLENS_PREDICTOR=ensemble``).
 
-    Unweighted soft vote, exactly as measured: SVM and ResNet-SE+CD together score 0.858
-    macro-F1 LOSO, against 0.777 and 0.840 individually. See ``soft_vote``'s docstring for why
+    Unweighted soft vote, exactly as measured: SVM and ResNet-SE+CD together score 0.935
+    macro-F1 LOSO, against 0.827 and 0.935 individually. See ``soft_vote``'s docstring for why
     the vote is not weighted.
     """
 
-    version = "ensemble-1.0.0"
+    version = "ensemble-2.0.0"
 
     def __init__(self, svm: OnnxSvmPredictor, resnet: OnnxResnetPredictor) -> None:
         self.svm = svm

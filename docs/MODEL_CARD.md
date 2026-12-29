@@ -1,17 +1,17 @@
 # Model Card: MyoLens Movement Segmentation Ensemble
 
-**Version** `1.0.0` · **Built** 2026-08-13T04:49:25Z · **Status** verified, not clinically validated
+**Version** `2.0.0` · **Built** 2026-12-29T13:06:36Z · **Status** verified, not clinically validated
 
 ---
 
 ## 1. What this is
 
-A two-member soft-vote ensemble that assigns one of four lower-limb movement classes to a 250 ms window of nine-channel surface electromyography. In MyoLens it does **not** produce a clinical finding. It produces a first-pass segmentation of a recording into task bouts, which a clinician reviews and corrects before any metric is computed.
+A two-member soft-vote ensemble that assigns one of four lower-limb movement classes to each 250 ms window of nine-channel surface electromyography, from the 500 ms around its centre (ADR-009). In MyoLens it does **not** produce a clinical finding. It produces a first-pass segmentation of a recording into task bouts, which a clinician reviews and corrects before any metric is computed.
 
 | Member | File | SHA-256 (first 16) | Size |
 |---|---|---|---|
-| SVM (Freq-72, RBF) | `svm_freq72.onnx` | `c443dc1116db409e` | 3,266 KB |
-| ResNet-SE + channel dropout | `resnet_se_cd.onnx` | `17b6ebac207425c9` | 145 KB |
+| SVM (Freq-72, RBF) | `svm_freq72.onnx` | `6f1be9ad80a8dc03` | 2,450 KB |
+| ResNet-SE + channel dropout | `resnet_se_cd.onnx` | `21430eadcf5e2b88` | 133 KB |
 | ResNet external weights | `resnet_se_cd.onnx.data` | | 2,170 KB |
 
 **Both ResNet files must be deployed together.** The `.onnx` holds the graph; the weights live in the sidecar `.data`. Shipping one without the other fails at load time.
@@ -65,7 +65,7 @@ A two-member soft-vote ensemble that assigns one of four lower-limb movement cla
 
 **Unilateral, one leg.** No bilateral or symmetry metric is derivable from this montage, and none is offered.
 
-**Signal chain:** sample rate **1920 Hz** · band-pass 20–450 Hz, 4th order · linear envelope 50 ms · window **480 samples (250 ms)** · step **240 samples (125 ms)**.
+**Signal chain:** sample rate **1920 Hz** · band-pass 20–450 Hz, 4th order · linear envelope 50 ms · window **480 samples (250 ms)** · step **240 samples (125 ms)** · seen by the models **960 samples (500 ms)** centred on the window, moved inward at the ends of the recording; for the ResNet the envelope is averaged in pairs to 480 points.
 
 > **On the sampling rate.** The recordings are 1920 Hz, `meta["fs"] = 1920.0001344`, and 480 ÷ 1920 = 0.250 s exactly. The originating thesis states 2000 Hz; that figure is incorrect, though the 250 ms window it describes is right. Separately, the feature extractor **hard-codes 2000.0** when computing mean and median frequency, so those two feature families carry a constant scale factor of 2000/1920 ≈ 1.042. Per-column z-scoring absorbs a constant scale exactly, so no classification result is affected, but **the serving feature extractor must keep the 2000.0 constant**, because reproducing the model matters more than being right about hertz. Any MNF or MDF quoted in absolute Hz elsewhere is ~4% high.
 
@@ -102,31 +102,33 @@ Subjects 10, 13, 22 · n = 1,983 windows · computed on CPU, the serving device.
 
 | Model | Macro-F1 | Balanced accuracy |
 |---|---|---|
-| SVM Freq-72 | 0.7907 | 0.7894 |
-| ResNet-SE+CD | 0.8679 | 0.8729 |
-| **Soft-vote ensemble** | **0.8760** | **0.8763** |
+| SVM Freq-72 | 0.8348 | 0.8324 |
+| ResNet-SE+CD | 0.9311 | 0.9361 |
+| **Soft-vote ensemble** | **0.9294** | **0.9284** |
 
-**n = 3 subjects. This is indicative, not a substitute for the LOSO figure below.** With a ~29 percentage-point spread in per-subject difficulty, three subjects cannot characterise the distribution. All three figures land 1.3–2.8 pp above their LOSO counterparts, which is consistent with small-sample variation and should not be read as the deployment model being better.
+**n = 3 subjects. This is indicative, not a substitute for the LOSO figure below.** With a ~29 percentage-point spread in per-subject difficulty, three subjects cannot characterise the distribution.
 
-### Leave-one-subject-out (the thesis, n = 40)
+### Leave-one-subject-out (n = 40)
 
-| Configuration | Macro-F1 |
-|---|---|
-| SVM Freq-72, per-subject norm | 0.777 |
-| ResNet-SE+CD | 0.840 |
-| **Soft-vote ensemble, transductive** | **0.858** |
-| Soft-vote ensemble, causal 100-window buffer | 0.817 |
+| Configuration | 500 ms, served | 250 ms, the thesis |
+|---|---|---|
+| SVM Freq-72, per-subject norm | 0.827 | 0.777 |
+| ResNet-SE+CD | 0.935 | 0.840 |
+| **Soft-vote ensemble, transductive** | **0.935** | 0.858 |
+| Soft-vote ensemble, causal 100-window buffer | not measured | 0.817 |
 
-**0.858 is the figure MyoLens reports**, because whole-session transductive normalisation is the regime MyoLens actually runs in. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
+Single windows, without the clean-up. The 500 ms network figures are the mean of two seeds. In SIAT-LLMD each recording holds one movement, so on continuous sessions the gain from 500 ms is smaller: 1.9 and 3.8 points on two other datasets, with the clean-up (ADR-009).
+
+**0.935 is the figure MyoLens reports**, because whole-session transductive normalisation is the regime MyoLens actually runs in. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
 
 ### Known failure modes
 
-- **Descending stairs is the weakest class throughout**, roughly 0.64–0.68 F1 for single models, rising to about 0.81 in the ensemble, and still last of the four. Its dominant confusion is with level walking.
+- **Stairs and level walking are the harder classes**, at 0.91 to 0.92 F1 against 0.99 for sit-to-stand. Descending stairs is recognised least often, 90% of windows.
 - **Subject difficulty is a property of the data, not the model**, the same subjects are hard for every model tried (cross-model correlation r = 0.74–0.83). MyoLens surfaces a predicted-difficulty band from the OOD distance for this reason.
 - **Per-window classification alone produces physiologically impossible transitions.** MyoLens averages the probabilities of nine neighbouring windows, applies a 5-window majority vote and joins bouts under 0.75 s to a neighbour before constructing bouts (ADR-007). This layer is not part of the model.
 - **Sit-to-stand is 55.7% of training windows.** Its high score is not imbalance inflation, precision and recall are both high and closely matched, and downsampling it by 74% moved its F1 by under 1.2 pp.
 - **There is no rest class.** Rest is labelled only within the sit-to-stand recordings, where it is 12,704 of 14,686 windows (86.5%). The models therefore learned rest as sit-to-stand, and sitting or standing still is usually labelled that way.
-- **Accuracy falls when a session lacks a movement.** Normalisation uses the session's own statistics, and with one movement missing the ensemble loses 7.8 points of macro-F1 over 40 subjects. Unticking movements that were not performed raises that score from 0.790 to 0.836. Blending in the calibration's statistics helps in that test but lost 3.7 points on real continuous sessions from another dataset, so it is off (ADR-006).
+- **Accuracy falls when a session lacks a movement (measured with the 250 ms models of version 1).** Normalisation uses the session's own statistics, and with one movement missing the ensemble loses 7.8 points of macro-F1 over 40 subjects. Unticking movements that were not performed raises that score from 0.790 to 0.836. Blending in the calibration's statistics helps in that test but lost 3.7 points on real continuous sessions from another dataset, so it is off (ADR-006).
 
 ---
 
@@ -136,9 +138,9 @@ Technical-debt item **TD-05, paid**. Run in a Python 3.12 environment with `onnx
 
 | Check | Result |
 |---|---|
-| SVM, ONNX vs native | max abs Δ **2.594e-05** |
-| ResNet, ONNX vs native | max abs Δ **4.346e-07** |
-| Soft vote, end to end | max abs Δ **1.297e-05** |
+| SVM, ONNX vs native | max abs Δ **2.793e-05** |
+| ResNet, ONNX vs native | max abs Δ **1.019e-06** |
+| Soft vote, end to end | max abs Δ **1.395e-05** |
 | Argmax agreement | **100%** on all three |
 | Repeat run byte-identical | yes |
 
@@ -156,9 +158,9 @@ Seed 42 throughout. `cudnn.deterministic = True`, `cudnn.benchmark = False`, wit
 
 **ResNet-SE+CD.** `EMGResNet1D`, squeeze-and-excitation enabled, **557,276 parameters**. Adam, lr 1e-3, weight decay 1e-4, `CosineAnnealingLR(T_max=40)`, cross-entropy with balanced class weights, batch 512, up to 40 epochs, early stopping patience 7 on validation loss.
 
-**Channel dropout, p = 0.2**, applied to training batches only, per sample and per channel, broadcast across all 480 timesteps. **There is deliberately no `1/(1-p)` rescaling**, surviving channels are not scaled up, so training-time input energy sits about 20% below inference-time. This looks like a defect and is not: it is the configuration under which the thesis's 84.0% was obtained, and changing it would invalidate the comparison.
+**Channel dropout, p = 0.2**, applied to training batches only, per sample and per channel, broadcast across all 480 points. **There is deliberately no `1/(1-p)` rescaling**, surviving channels are not scaled up, so training-time input energy sits about 20% below inference-time. This looks like a defect and is not: it is the configuration under which the thesis's 84.0% was obtained, and changing it would invalidate the comparison.
 
-Regeneration: `python prepare_deployment_artifacts.py --root . --out <dir>` in the thesis environment, then `verify_onnx_equivalence.py --artifacts <dir>` in the 3.12 environment.
+Version 2.0.0 was made by `final_models.py`, which calls the training and export functions of the thesis's `prepare_deployment_artifacts.py` on 500 ms windows. Version 1.0.0: `python prepare_deployment_artifacts.py --root . --out <dir>` in the thesis environment, then `verify_onnx_equivalence.py --artifacts <dir>` in the 3.12 environment.
 
 ---
 

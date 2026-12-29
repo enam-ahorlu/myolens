@@ -20,7 +20,7 @@ from app.domain.normalisation import (
 )
 from app.domain.session_capture import parse_session_csv
 from app.domain.signal import bandpass_filter, linear_envelope
-from app.domain.windowing import sliding_windows
+from app.domain.windowing import MODEL_SAMPLES, ModelWindows
 from app.routers import sessions as sessions_module
 from app.serving.onnx_predictor import load_ensemble
 from app.serving.pipeline import SLICE_WINDOWS, predict_session, reference_statistics
@@ -40,8 +40,8 @@ def test_slicing_does_not_change_the_result():
     ensemble = load_ensemble(ARTEFACTS)
 
     filtered = bandpass_filter(signal)
-    features = extract_freq72(np.ascontiguousarray(sliding_windows(filtered)))
-    envelopes = np.ascontiguousarray(sliding_windows(linear_envelope(filtered)).transpose(0, 2, 1))
+    features = extract_freq72(ModelWindows(filtered)[:])
+    envelopes = ModelWindows(linear_envelope(filtered), average=2)[:].transpose(0, 2, 1)
     assert len(features) > SLICE_WINDOWS
     whole = ensemble.predict(zscore_features(features), zscore_envelopes(envelopes))
 
@@ -75,6 +75,14 @@ def test_statistics_survive_storage():
     restored = ReferenceStatistics.from_document(stats.to_document())
     np.testing.assert_array_equal(restored.features.mean, stats.features.mean)
     np.testing.assert_array_equal(restored.envelope.variance, stats.envelope.variance)
+
+
+def test_statistics_from_another_window_length_are_not_reused():
+    """Those stored before ADR-009 came from 250 ms windows. The caller then recomputes them."""
+    document = reference_statistics([RNG.normal(size=(3000, 9))]).to_document()
+    assert document.pop("modelSamples") == MODEL_SAMPLES
+    assert ReferenceStatistics.from_document(document) is None
+    assert ReferenceStatistics.from_document(None) is None
 
 
 def test_the_labels_are_limited_to_the_movements_performed(segmented):  # noqa: F811

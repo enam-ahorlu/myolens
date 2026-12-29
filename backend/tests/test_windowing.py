@@ -5,10 +5,12 @@ from __future__ import annotations
 import numpy as np
 
 from app.domain.windowing import (
+    MODEL_SAMPLES,
     SAMPLING_RATE_HZ,
     SPECTRAL_REFERENCE_HZ,
     STEP_SAMPLES,
     WINDOW_SAMPLES,
+    ModelWindows,
     exceeds_duration_cap,
     sliding_windows,
     window_bounds,
@@ -69,6 +71,31 @@ def test_sliding_windows_is_a_read_only_view_not_a_copy():
 def test_an_empty_result_keeps_its_shape():
     windows = sliding_windows(np.zeros((10, 9)))
     assert windows.shape == (0, WINDOW_SAMPLES, 9)
+
+
+def test_the_models_see_500_ms_centred_on_each_window():
+    """Same windows, wider view: moved inward at both ends, never padded (ADR-009)."""
+    signal = np.arange(2500, dtype=np.float64).reshape(-1, 1)
+    views = ModelWindows(signal)
+
+    assert MODEL_SAMPLES / SAMPLING_RATE_HZ == 0.5
+    assert len(views) == window_count(2500) == 9
+    first_samples = views[:][:, 0, 0]
+    np.testing.assert_array_equal(first_samples[:4], [0, 0, 240, 480])
+    np.testing.assert_array_equal(first_samples[-2:], [1440, 2500 - MODEL_SAMPLES])
+    np.testing.assert_array_equal(views[3:4][0, :, 0], np.arange(480, 480 + MODEL_SAMPLES))
+
+
+def test_averaging_halves_the_samples_and_keeps_their_mean():
+    signal = np.random.default_rng(3).normal(size=(3000, 9))
+    halved = ModelWindows(signal, average=2)[:]
+    assert halved.shape == (window_count(3000), 480, 9)
+    np.testing.assert_allclose(halved.mean(axis=1), ModelWindows(signal)[:].mean(axis=1))
+
+
+def test_a_recording_shorter_than_the_models_need_gives_no_windows():
+    assert len(ModelWindows(np.zeros((MODEL_SAMPLES - 1, 9)))) == 0
+    assert len(ModelWindows(np.zeros((MODEL_SAMPLES, 9)))) == 3
 
 
 def test_the_duration_cap_is_enforced_in_samples():

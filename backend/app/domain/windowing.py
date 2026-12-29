@@ -32,6 +32,9 @@ SPECTRAL_REFERENCE_HZ: float = 2000.0
 WINDOW_SAMPLES: int = 480  # 250 ms at 1920 Hz
 STEP_SAMPLES: int = 240  # 125 ms hop, 50% overlap
 
+#: What the models see for each window: 500 ms around its centre (ADR-009).
+MODEL_SAMPLES: int = 960
+
 WINDOW_MS: float = WINDOW_SAMPLES / SAMPLING_RATE_HZ * 1000.0
 STEP_MS: float = STEP_SAMPLES / SAMPLING_RATE_HZ * 1000.0
 
@@ -89,6 +92,35 @@ def sliding_windows(signal: np.ndarray) -> np.ndarray:
         writeable=False,
     )
     return view
+
+
+class ModelWindows:
+    """The 500 ms the models see for each 250 ms window, cut on request.
+
+    Each is centred on its window and moved inward at the ends of the recording, as in training.
+    ``average`` joins that many neighbouring samples, which keeps the network's input at 480
+    points. Slicing returns ``(n_windows, MODEL_SAMPLES // average, n_channels)``.
+    """
+
+    def __init__(self, signal: np.ndarray, average: int = 1) -> None:
+        if signal.ndim != 2:
+            raise ValueError(f"expected (n_samples, n_channels), got shape {signal.shape}")
+        self._signal, self._average = signal, average
+        last = signal.shape[0] - MODEL_SAMPLES
+        count = window_count(signal.shape[0]) if last >= 0 else 0
+        centred = np.arange(count) * STEP_SAMPLES - (MODEL_SAMPLES - WINDOW_SAMPLES) // 2
+        self._starts = np.clip(centred, 0, max(last, 0))
+
+    def __len__(self) -> int:
+        return len(self._starts)
+
+    def __getitem__(self, part: slice) -> np.ndarray:
+        samples = self._starts[part][:, None] + np.arange(MODEL_SAMPLES)
+        windows = self._signal[samples]
+        if self._average == 1:
+            return windows
+        n_windows, _, n_channels = windows.shape
+        return windows.reshape(n_windows, -1, self._average, n_channels).mean(axis=2)
 
 
 def exceeds_duration_cap(n_samples: int) -> bool:

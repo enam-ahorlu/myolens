@@ -42,7 +42,7 @@ from app.domain.calibration_record import (
 from app.domain.ood_guard import get_ood_stats
 from app.domain.ownership import load_owned_participant, verify_upload_object
 from app.domain.signal_quality import check_signal
-from app.domain.windowing import WINDOW_SAMPLES
+from app.domain.windowing import MODEL_SAMPLES
 from app.errors import NotCalibrated, OutOfDistribution
 from app.routers.signal_warnings import SignalWarningOut
 from app.serving.pipeline import reference_statistics
@@ -184,7 +184,7 @@ def create_calibration(
         difficulty_band=band,
         ood_flag=ood_flag,
         statistics=reference_statistics(
-            [b.signal for b in blocks if len(b.signal) >= WINDOW_SAMPLES]
+            [b.signal for b in blocks if len(b.signal) >= MODEL_SAMPLES]
         )
         if capture.features.shape[0]
         else None,

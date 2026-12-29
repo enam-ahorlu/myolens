@@ -1,11 +1,11 @@
 """Transductive, whole-session normalisation (ADR-003, MODEL_CARD.md §5).
 
 Neither ONNX graph performs normalisation internally, and no fitted normaliser ships with
-them — the thesis's headline 0.858 macro-F1 comes from the *transductive* regime, where every
-recording (including held-out ones) is standardised by its own statistics. MyoLens reproduces
-that condition by computing statistics from the assessment session itself, over the whole
-uploaded recording (ADR-003). ``MYOLENS_NORMALISATION=blend`` blends them equally with those
-of the same participant's calibration (ADR-006). They are never shared between participants.
+them — the thesis's headline 0.858 macro-F1, and MyoLens's 0.935, come from the *transductive*
+regime, where every recording (including held-out ones) is standardised by its own statistics.
+MyoLens reproduces that condition by computing statistics from the assessment session itself, over
+the whole uploaded recording (ADR-003). ``MYOLENS_NORMALISATION=blend`` blends them equally with
+those of the same participant's calibration (ADR-006). They are never shared between participants.
 
 Ported verbatim from ``prepare_deployment_artifacts.py``'s ``per_subject_zscore_2d`` /
 ``per_subject_zscore_3d`` with the subject-grouping loop removed — at serving time there is
@@ -15,10 +15,13 @@ the same operation.
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+from app.domain.windowing import MODEL_SAMPLES, ModelWindows
 
 _SD_FLOOR = 1e-8
 
@@ -71,6 +74,7 @@ class ReferenceStatistics:
 
     def to_document(self) -> dict[str, Any]:
         return {
+            "modelSamples": MODEL_SAMPLES,
             "featureMean": self.features.mean.tolist(),
             "featureVariance": self.features.variance.tolist(),
             "envelopeMean": self.envelope.mean.tolist(),
@@ -78,7 +82,10 @@ class ReferenceStatistics:
         }
 
     @staticmethod
-    def from_document(doc: dict[str, Any]) -> ReferenceStatistics:
+    def from_document(doc: dict[str, Any] | None) -> ReferenceStatistics | None:
+        """``None`` without a document, or with one computed from another window length."""
+        if not doc or doc.get("modelSamples") != MODEL_SAMPLES:
+            return None
         return ReferenceStatistics(
             features=Moments(np.array(doc["featureMean"]), np.array(doc["featureVariance"])),
             envelope=Moments(np.array(doc["envelopeMean"]), np.array(doc["envelopeVariance"])),
@@ -89,16 +96,21 @@ def feature_moments(features: np.ndarray) -> Moments:
     return Moments(features.mean(axis=0), features.var(axis=0))
 
 
-def envelope_moments(windows: list[np.ndarray]) -> Moments:
-    """Pooled over windows and time, for ``(n_windows, n_samples, n_channels)`` views.
+def envelope_moments(windows: Sequence[np.ndarray | ModelWindows]) -> Moments:
+    """Pooled over windows and time, for ``(n_windows, n_samples, n_channels)`` windows.
 
     Accumulated in slices because a whole-array variance would materialise every overlapping
     window at once, about 170 MB for a ten-minute session.
     """
-    slices = [view[start : start + 512] for view in windows for start in range(0, len(view), 512)]
-    count = sum(part.shape[0] * part.shape[1] for part in slices)
-    mean = sum(part.sum(axis=(0, 1)) for part in slices) / count
-    variance = sum(np.square(part - mean).sum(axis=(0, 1)) for part in slices) / count
+
+    def slices() -> Iterator[np.ndarray]:
+        for view in windows:
+            for start in range(0, len(view), 256):
+                yield view[start : start + 256]
+
+    count = sum(part.shape[0] * part.shape[1] for part in slices())
+    mean = sum(part.sum(axis=(0, 1)) for part in slices()) / count
+    variance = sum(np.square(part - mean).sum(axis=(0, 1)) for part in slices()) / count
     return Moments(mean, variance)
 
 
