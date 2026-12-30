@@ -7,6 +7,7 @@ import { formatDateTime } from "../lib/format";
 import { CardTitle } from "./CardTitle";
 import { Icon, type IconName } from "./Icon";
 import { MovementStrip } from "./MovementStrip";
+import { PracticeButton } from "./PracticeButton";
 import { SessionStatusChip } from "./SessionStatusChip";
 
 const SHOWN = 5;
@@ -17,6 +18,22 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
   { icon: "upload", title: "Upload", text: "Add a session. MyoLens finds the movements in it." },
   { icon: "chart", title: "Review", text: "Check the movements, approve, and read the results." },
 ];
+
+export function HowItWorks() {
+  return (
+    <ol className="steps">
+      {STEPS.map(({ icon, title, text }) => (
+        <li key={title}>
+          <span className="tile-icon">
+            <Icon name={icon} />
+          </span>
+          <strong>{title}</strong>
+          <span className="muted">{text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function RecentRecordings({ participants }: { participants: Participant[] }) {
   const [sessions, setSessions] = useState<SessionOut[] | null>(null);
@@ -41,17 +58,10 @@ export function RecentRecordings({ participants }: { participants: Participant[]
     return (
       <section className="card">
         <CardTitle icon="wave">How it works</CardTitle>
-        <ol className="steps">
-          {STEPS.map(({ icon, title, text }) => (
-            <li key={title}>
-              <span className="tile-icon">
-                <Icon name={icon} />
-              </span>
-              <strong>{title}</strong>
-              <span className="muted">{text}</span>
-            </li>
-          ))}
-        </ol>
+        <HowItWorks />
+        <div className="card__actions">
+          <PracticeButton />
+        </div>
       </section>
     );
   }

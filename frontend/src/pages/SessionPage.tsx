@@ -17,7 +17,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   api,
@@ -29,17 +29,20 @@ import {
   type UndoOut,
 } from "../lib/api";
 import { CardTitle } from "../components/CardTitle";
-import { FilePicker } from "../components/FilePicker";
+import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { SaveState } from "../components/CorrectionPanel";
-import { PLACEMENT } from "../components/PlacementGuide";
+import { RecordingSteps } from "../components/RecordingSteps";
+import { RecordingUpload } from "../components/RecordingUpload";
 import { ReviewWorkspace } from "../components/ReviewWorkspace";
 import { SessionResults } from "../components/SessionResults";
 import { ParticipantCrumb } from "../components/ParticipantCrumb";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { SessionStatusChip } from "../components/SessionStatusChip";
-import { formatDateTime } from "../lib/format";
+import { Working } from "../components/Working";
+import { formatDateTime, formatDuration } from "../lib/format";
+import { PLACEMENT } from "../lib/montage";
 import { usePageTitle } from "../lib/pageTitle";
 import { applyReviewOrder, isUnchecked, taskName } from "../lib/review";
 import { TASKS, TASK_LABEL, isTask, type Task } from "../lib/tasks";
@@ -63,14 +66,13 @@ function describe(bout: BoutOut, correction: BoutCorrection): string {
   }
 }
 
-type Phase = "idle" | "signing" | "uploading" | "registering" | "segmenting" | "approving";
+type Phase = "idle" | "segmenting" | "approving";
 
 export function SessionPage() {
   const { participantId, sessionId } = useParams<{
     participantId: string;
     sessionId?: string;
   }>();
-  const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [session, setSession] = useState<SessionOut | null>(null);
   const [bouts, setBouts] = useState<BoutOut[]>([]);
@@ -87,6 +89,7 @@ export function SessionPage() {
   const navigate = useNavigate();
   // The recording this page already holds, so moving to its own address does not fetch it again.
   const loadedId = useRef<string | null>(null);
+  const [needsCalibration, setNeedsCalibration] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -122,35 +125,33 @@ export function SessionPage() {
     };
   }, [sessionId, applySegmentation]);
 
+  // Said before the upload, because without a calibration the recording could not be labelled.
+  useEffect(() => {
+    if (sessionId || !participantId) return;
+    let cancelled = false;
+    api
+      .getActiveCalibration(participantId)
+      .then((calibration) => {
+        if (!cancelled) setNeedsCalibration(calibration.ood_flag);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setNeedsCalibration(err instanceof ApiError && err.code === "not_calibrated");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [participantId, sessionId]);
+
   const busy = phase !== "idle";
 
-  async function handleUpload(event: React.FormEvent) {
-    event.preventDefault();
-    if (!participantId || !file) return;
+  async function register(objectName: string) {
+    if (!participantId) return;
     setError(null);
-    setNotice(null);
-    setBouts([]);
-
-    try {
-      setPhase("signing");
-      const contentType = api.contentTypeFor(file.name);
-      const signed = await api.signUpload("session", participantId, contentType);
-
-      setPhase("uploading");
-      await api.putToSignedUrl(signed.upload_url, contentType, file);
-
-      setPhase("registering");
-      const created = await api.createSession(participantId, signed.object_name);
-      loadedId.current = created.id;
-      setSession(created);
-      setFile(null);
-      // Give the recording its own address at once, so a refresh reopens it instead of losing it.
-      navigate(`/participants/${participantId}/session/${created.id}`, { replace: true });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Session upload failed. Please try again.");
-    } finally {
-      setPhase("idle");
-    }
+    const created = await api.createSession(participantId, objectName);
+    loadedId.current = created.id;
+    setSession(created);
+    // Give the recording its own address at once, so a refresh reopens it instead of losing it.
+    navigate(`/participants/${participantId}/session/${created.id}`, { replace: true });
   }
 
   function applyCorrection(result: BoutCorrectionOut) {
@@ -266,7 +267,7 @@ export function SessionPage() {
     session?.performed_tasks && session.performed_tasks.length < TASKS.length
       ? session.performed_tasks
       : null;
-  // Once segmented there is often nothing to say here beyond what the page header says.
+  // Once labelled there is often nothing to say here beyond what the page header says.
   const needsCard =
     session?.status === "uploaded" ||
     (session?.learned_from ?? 0) > 0 ||
@@ -283,10 +284,23 @@ export function SessionPage() {
         icon="wave"
         crumb={participantId && <ParticipantCrumb participantId={participantId} />}
         actions={session && <SessionStatusChip status={session.status} />}
+        steps={
+          <RecordingSteps
+            current={
+              session?.status === "approved"
+                ? "Results"
+                : session?.status === "segmented"
+                  ? "Review"
+                  : !sessionId && needsCalibration
+                    ? "Calibrate"
+                    : "Upload"
+            }
+          />
+        }
       >
         {session ? (
           <p className="page-header__sub">
-            {session.duration_seconds.toFixed(1)} s
+            {formatDuration(session.duration_seconds)}
             {limitedTo &&
               ` · limited to: ${limitedTo.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
             {` · ${session.sample_count.toLocaleString("en-GB")} samples`}
@@ -304,29 +318,41 @@ export function SessionPage() {
       )}
       {notice && <p role="status">{notice}</p>}
 
+      {sessionId && !session && !error && (
+        <section className="card">
+          <Loading what="this recording" lines={6} />
+        </section>
+      )}
+
+      {!sessionId && needsCalibration && (
+        <section className="card notice">
+          <CardTitle icon="dial">Calibrate first</CardTitle>
+          <p>
+            This participant has no calibration that can be used, and MyoLens cannot find the
+            movements without one.
+          </p>
+          <Link className="button" to={`/participants/${participantId}/calibration`}>
+            Go to calibration
+          </Link>
+        </section>
+      )}
+
       {/* Reopening a recording is for reviewing it. Uploading another belongs on its own route. */}
       {!sessionId && (
         <section className="card">
           <CardTitle icon="upload">Upload a recording</CardTitle>
           <p className="muted">
-            A raw sEMG recording CSV, up to ten minutes, matching the nine-channel montage. Once
-            registered you can run automatic segmentation on it.
+            One continuous recording, up to ten minutes. Next, MyoLens finds the movements in it for
+            you to check.
           </p>
-          <form onSubmit={(event) => void handleUpload(event)}>
-            <FilePicker
-              id="session-file"
+          {participantId && (
+            <RecordingUpload
+              kind="session"
+              participantId={participantId}
               label="Session recording CSV"
-              file={file}
-              onChoose={setFile}
-              disabled={busy}
+              register={register}
             />
-            <button type="submit" disabled={!file || busy}>
-              {phase === "signing" && "Requesting upload URL…"}
-              {phase === "uploading" && "Uploading…"}
-              {phase === "registering" && "Registering…"}
-              {(phase === "idle" || phase === "segmenting" || phase === "approving") && "Upload"}
-            </button>
-          </form>
+          )}
         </section>
       )}
 
@@ -334,8 +360,8 @@ export function SessionPage() {
         <section className="card">
           <CardTitle icon="file">What the file needs</CardTitle>
           <p>
-            One column for each of these nine muscles, named the same way, recorded at 1920 Hz in
-            millivolts.
+            One column for each of these nine muscles, named and ordered the same way, recorded at
+            1920 Hz in millivolts. <Link to="/help">More about the file</Link>
           </p>
           <ul aria-label="Muscles" className="tags">
             {PLACEMENT.map(({ channel }) => (
@@ -363,7 +389,7 @@ export function SessionPage() {
                 onClick={() => setAsking("rerun")}
                 disabled={busy}
               >
-                {phase === "segmenting" ? "Segmenting…" : "Run again without them"}
+                {phase === "segmenting" ? "Working…" : "Run again without them"}
               </button>
             </>
           )}
@@ -405,8 +431,9 @@ export function SessionPage() {
                 onClick={() => void handleSegment(performed, useChecked)}
                 disabled={busy || performed.length === 0}
               >
-                {phase === "segmenting" ? "Segmenting…" : "Run segmentation"}
+                {phase === "segmenting" ? "Working…" : "Find the movements"}
               </button>
+              {phase === "segmenting" && <Working seconds={session.duration_seconds} />}
             </>
           )}
         </section>

@@ -1,9 +1,7 @@
 /**
  * Calibration upload and status for one participant (SRS §4.2 C).
  *
- * The upload flow is three calls, not one: `signUpload` mints a V4 signed URL (ADR-002),
- * `putToSignedUrl` PUTs the CSV straight to the bucket (never through our own backend), and
- * `createCalibration` registers the now-landed object so the backend can parse it, assess
+ * `RecordingUpload` sends the file. `createCalibration` then has the backend parse it, assess
  * per-task sufficiency (C1/C2), derive the %CAL reference (C3), and run the out-of-distribution
  * guard (C4). A refused (out-of-distribution) calibration is still *retained* per the backend's
  * own error message, so a 422 here still refreshes the active-calibration view rather than being
@@ -11,28 +9,26 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { ApiError, api, type CalibrationOut } from "../lib/api";
 import { CalibrationTiles } from "../components/CalibrationTiles";
 import { CardTitle } from "../components/CardTitle";
-import { FilePicker } from "../components/FilePicker";
 import { Icon } from "../components/Icon";
+import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { ParticipantCrumb } from "../components/ParticipantCrumb";
 import { PlacementGuide } from "../components/PlacementGuide";
+import { RecordingSteps } from "../components/RecordingSteps";
+import { RecordingUpload } from "../components/RecordingUpload";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { usePageTitle } from "../lib/pageTitle";
-
-type Phase = "idle" | "signing" | "uploading" | "registering";
 
 export function CalibrationPage() {
   usePageTitle("Calibration");
   const { participantId } = useParams<{ participantId: string }>();
   const [active, setActive] = useState<CalibrationOut | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [neverCalibrated, setNeverCalibrated] = useState(false);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
 
   const loadActive = useCallback(() => {
@@ -47,6 +43,7 @@ export function CalibrationPage() {
         // No calibration yet is expected for a brand-new participant, not a failure to report.
         if (err instanceof ApiError && err.code === "not_calibrated") {
           setActive(null);
+          setNeverCalibrated(true);
           setLoadError(null);
           return;
         }
@@ -58,42 +55,22 @@ export function CalibrationPage() {
     loadActive();
   }, [loadActive]);
 
-  async function handleUpload(event: React.FormEvent) {
-    event.preventDefault();
-    if (!participantId || !file) return;
-    setSubmitError(null);
+  async function register(objectName: string) {
+    if (!participantId) return;
     setSubmitNotice(null);
-
     try {
-      setPhase("signing");
-      const contentType = api.contentTypeFor(file.name);
-      const signed = await api.signUpload("calibration", participantId, contentType);
-
-      setPhase("uploading");
-      await api.putToSignedUrl(signed.upload_url, contentType, file);
-
-      setPhase("registering");
-      const record = await api.createCalibration(participantId, signed.object_name);
+      const record = await api.createCalibration(participantId, objectName);
       setActive(record);
-      setSubmitNotice(`Calibration v${record.version} registered.`);
-      setFile(null);
+      setSubmitNotice(`Calibration version ${record.version} is saved and in use.`);
     } catch (err) {
-      if (err instanceof ApiError && err.code === "out_of_distribution") {
-        // C4: retained, not discarded -- refresh so the flagged record is visible, but still
-        // tell the clinician plainly why segmentation can't proceed on it.
-        setSubmitError(err.message);
-        loadActive();
-      } else {
-        setSubmitError(
-          err instanceof ApiError ? err.message : "Calibration upload failed. Please try again.",
-        );
-      }
-    } finally {
-      setPhase("idle");
+      // C4: retained, not discarded. Refresh so the flagged record is visible, and let the upload
+      // form say why it cannot be used.
+      if (err instanceof ApiError && err.code === "out_of_distribution") loadActive();
+      throw err;
     }
   }
 
-  const busy = phase !== "idle";
+  const usable = active && !active.ood_flag;
 
   return (
     <div className="page">
@@ -101,6 +78,7 @@ export function CalibrationPage() {
         title="Calibration"
         icon="dial"
         crumb={participantId && <ParticipantCrumb participantId={participantId} />}
+        steps={<RecordingSteps current="Calibrate" />}
       >
         <p className="page-header__sub">
           A short labelled recording that shows MyoLens how this person moves.
@@ -122,16 +100,22 @@ export function CalibrationPage() {
               <>
                 {" "}
                 <span role="status" className="muted">
-                  · flagged out-of-distribution; segmentation is refused on this version
+                  · too unlike the recordings MyoLens learned from, so sessions cannot be labelled
+                  with it
                 </span>
               </>
             )}
           </p>
           <SignalWarnings warnings={active.signal_warnings} />
           <CalibrationTiles perTask={active.per_task} counts />
+          {usable && (
+            <Link className="button" to={`/participants/${participantId}/session`}>
+              Next: upload a session
+            </Link>
+          )}
         </section>
       ) : (
-        !loadError && (
+        neverCalibrated && (
           <div className="card empty">
             <span className="tile-icon tile-icon--large">
               <Icon name="dial" size={24} />
@@ -142,36 +126,31 @@ export function CalibrationPage() {
         )
       )}
 
-      <PlacementGuide />
+      {!active && !neverCalibrated && !loadError && (
+        <section className="card">
+          <Loading what="the calibration" />
+        </section>
+      )}
+
+      {/* Open for a first calibration. Remounted, because an open guide is the reader's to close. */}
+      <PlacementGuide key={String(neverCalibrated)} open={neverCalibrated} />
 
       <section className="card">
-        <CardTitle icon="upload">Upload a new calibration capture</CardTitle>
+        <CardTitle icon="upload">Upload a calibration</CardTitle>
         <p className="muted">
-          A labelled CSV: the nine montage channels plus a <code>label</code> column, with several
-          non-contiguous blocks per task. Uploading a new capture supersedes the current one. The
-          previous version is kept, not deleted.
+          A CSV with the nine muscle columns and a <code>label</code> column naming the movement in
+          each row. Record every movement several times, with breaks between. A new calibration
+          replaces the current one, which stays on record. <Link to="/help">More about the file</Link>
         </p>
-        <form onSubmit={(event) => void handleUpload(event)}>
-          <FilePicker
-            id="calibration-file"
+        {submitNotice && <p role="status">{submitNotice}</p>}
+        {participantId && (
+          <RecordingUpload
+            kind="calibration"
+            participantId={participantId}
             label="Calibration CSV"
-            file={file}
-            onChoose={setFile}
-            disabled={busy}
+            register={register}
           />
-          {submitError && (
-            <p role="alert">
-              {submitError}
-            </p>
-          )}
-          {submitNotice && <p role="status">{submitNotice}</p>}
-          <button type="submit" disabled={!file || busy}>
-            {phase === "idle" && "Upload"}
-            {phase === "signing" && "Requesting upload URL…"}
-            {phase === "uploading" && "Uploading…"}
-            {phase === "registering" && "Registering…"}
-          </button>
-        </form>
+        )}
       </section>
     </div>
   );

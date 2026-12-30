@@ -7,6 +7,13 @@ export function formatDate(iso: string): string {
   return DAY.format(new Date(iso));
 }
 
+/** "5 min 24 s", or "24 s" for less than a minute. */
+export function formatDuration(seconds: number): string {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  return minutes > 0 ? `${minutes} min ${whole % 60} s` : `${whole} s`;
+}
+
 export function formatDateTime(iso: string): string {
   return `${formatDate(iso)}, ${TIME.format(new Date(iso))}`;
 }

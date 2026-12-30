@@ -9,7 +9,8 @@
  * That is a pointer shortcut only: the bout list and the split field do the same by keyboard.
  */
 
-import { PLACEMENT } from "./PlacementGuide";
+import { Loading } from "./Loading";
+import { PLACEMENT } from "../lib/montage";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api, type BoutOut, type EnvelopeOut } from "../lib/api";
 import { axisTicks, type View } from "../lib/review";
@@ -85,7 +86,7 @@ export function SignalTraces({
   }, [trace, durationMs]);
 
   if (error) return <p className="muted">Muscle signals unavailable. {error}</p>;
-  if (!trace) return <p className="muted">Loading muscle signals…</p>;
+  if (!trace) return <Loading what="muscle signals" lines={6} />;
 
   const { bins, ceiling, rows } = plots;
   const length = view.end - view.start;

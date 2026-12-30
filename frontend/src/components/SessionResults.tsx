@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { ApiError, api, type SessionMetricsOut } from "../lib/api";
 import { TASK_LABEL, isTask } from "../lib/tasks";
 import { CardTitle } from "./CardTitle";
+import { Glossary } from "./Glossary";
 import { Icon } from "./Icon";
+import { Loading } from "./Loading";
 import { TaskBadge } from "./TaskBadge";
 
 const MEASURES = {
-  amp_mean: "Mean amplitude (%CAL)",
-  amp_peak: "Peak amplitude (%CAL)",
-  duty_cycle: "Duty cycle (%)",
+  amp_mean: "Mean strength (%CAL)",
+  amp_peak: "Peak strength (%CAL)",
+  duty_cycle: "Time active (%)",
 } as const;
 type Measure = keyof typeof MEASURES;
 
@@ -16,9 +18,15 @@ function fmt(value: number | null, decimals = 1): string {
   return value == null ? "—" : value.toFixed(decimals);
 }
 
-function fmtCci(cci: SessionMetricsOut["tasks"][number]["cci_knee"]): string {
-  if (cci.value == null) return `— (${cci.windows_used}/${cci.windows_total} windows)`;
-  return `${cci.value.toFixed(2)} (${cci.windows_used}/${cci.windows_total} windows)`;
+function fmtCci(cci: SessionMetricsOut["tasks"][number]["cci_knee"]) {
+  return (
+    <>
+      {fmt(cci.value)}
+      <span className="muted cell__note">
+        {cci.windows_used} of {cci.windows_total} windows
+      </span>
+    </>
+  );
 }
 
 /** Results: the §3.3 metric set (F1) plus the PDF export (G1) -- reachable only once a session
@@ -78,7 +86,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
           {error}
         </p>
       )}
-      {!metrics && !error && <p className="muted">Loading…</p>}
+      {!metrics && !error && <Loading what="the results" />}
       {metrics && (
         <>
           <p className="muted">
@@ -94,28 +102,26 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
                 <thead>
                   <tr>
                     <th>Movement</th>
-                    <th>Bouts</th>
-                    <th>Total time</th>
-                    <th>Model confidence (pre-correction)</th>
-                    <th>Correction rate</th>
-                    <th>CCI (knee)</th>
-                    <th>CCI (ankle)</th>
+                    <th className="num">Bouts</th>
+                    <th className="num">Total time</th>
+                    <th className="num">Model confidence, before corrections</th>
+                    <th className="num">Correction rate</th>
+                    <th className="num">Co-contraction, knee</th>
+                    <th className="num">Co-contraction, ankle</th>
                   </tr>
                 </thead>
                 <tbody>
                   {metrics.tasks.map((task) => (
                     <tr key={task.task}>
                       <th scope="row">
-                        {/* Abbreviated: an unabbreviated badge repeats the label beside it. */}
-                        {isTask(task.task) ? <TaskBadge task={task.task} abbreviated /> : task.task}
-                        {isTask(task.task) && ` ${TASK_LABEL[task.task]}`}
+                        {isTask(task.task) ? <TaskBadge task={task.task} /> : task.task}
                       </th>
-                      <td>{task.bout_count}</td>
-                      <td>{fmt(task.bout_duration_total_s, 1)}s</td>
-                      <td>{fmt(task.model_confidence_mean * 100, 0)}%</td>
-                      <td>{fmt(task.correction_rate_pct, 1)}%</td>
-                      <td>{fmtCci(task.cci_knee)}</td>
-                      <td>{fmtCci(task.cci_ankle)}</td>
+                      <td className="num">{task.bout_count}</td>
+                      <td className="num">{fmt(task.bout_duration_total_s, 1)} s</td>
+                      <td className="num">{fmt(task.model_confidence_mean * 100, 0)}%</td>
+                      <td className="num">{fmt(task.correction_rate_pct, 1)}%</td>
+                      <td className="num">{fmtCci(task.cci_knee)}</td>
+                      <td className="num">{fmtCci(task.cci_ankle)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -139,7 +145,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
                   <tr>
                     <th>Muscle</th>
                     {metrics.tasks.map((task) => (
-                      <th key={task.task}>
+                      <th key={task.task} className="num">
                         {isTask(task.task) ? TASK_LABEL[task.task] : task.task}
                       </th>
                     ))}
@@ -150,7 +156,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
                     <tr key={channel}>
                       <th scope="row">{channel.replace(/^sEMG: /, "")}</th>
                       {metrics.tasks.map((task) => (
-                        <td key={task.task}>
+                        <td key={task.task} className="num">
                           {fmt(task[measure][index])}
                           <span className="meter" aria-hidden="true">
                             <span style={{ width: `${(100 * (task[measure][index] ?? 0)) / top}%` }} />
@@ -161,6 +167,10 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
                   ))}
                 </tbody>
               </table>
+              <details className="explain">
+                <summary>What these numbers mean</summary>
+                <Glossary only={["percentCal", "duty", "cci", "correction", "confidence", "window"]} />
+              </details>
             </>
           )}
           <p>

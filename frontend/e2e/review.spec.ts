@@ -41,7 +41,7 @@ test("a recording goes from upload to an exported report", async ({ page }) => {
 
   await page.getByLabel("Session recording CSV").setInputFiles(demo("demo_Sub13_session.csv.gz"));
   await page.getByRole("button", { name: "Upload", exact: true }).click();
-  await page.getByRole("button", { name: "Run segmentation" }).click();
+  await page.getByRole("button", { name: "Find the movements" }).click();
 
   await expect(page.getByRole("list", { name: /segmentation timeline/i })).toBeVisible();
   await expect(page.getByRole("img", { name: /highest activity/i })).toHaveCount(9);
@@ -90,11 +90,11 @@ test("only the movements left ticked are labelled", async ({ page }) => {
   await page.getByLabel("Session recording CSV").setInputFiles(demo("demo_Sub13_session.csv.gz"));
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await page.getByLabel("Sit to stand").uncheck();
-  await page.getByRole("button", { name: "Run segmentation" }).click();
+  await page.getByRole("button", { name: "Find the movements" }).click();
 
   const rows = page.locator("tr[data-bout]");
   await expect(rows.first()).toBeVisible();
-  await expect(rows.locator("td:first-child", { hasText: "STDUP" })).toHaveCount(0);
+  await expect(rows.locator("td:first-child", { hasText: "Sit to stand" })).toHaveCount(0);
 });
 
 test("a recording at the wrong sampling rate is refused with the reason", async ({ page }) => {
@@ -120,10 +120,10 @@ test("a recording at the wrong sampling rate is refused with the reason", async 
     mimeType: "text/csv",
     buffer: Buffer.from([["Time", ...header].join(","), ...rows].join("\n")),
   });
-  await page.getByRole("button", { name: "Upload", exact: true }).click();
 
   await expect(page.getByRole("alert")).toContainText("1000 Hz");
-  await expect(page.getByRole("button", { name: "Run segmentation" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Find the movements" })).toHaveCount(0);
 });
 
 test("a phone shows every page without sideways scrolling", async ({ page }) => {
@@ -143,7 +143,7 @@ test("a phone shows every page without sideways scrolling", async ({ page }) => 
   await fits();
   await page.getByLabel("Session recording CSV").setInputFiles(demo("demo_Sub13_session.csv.gz"));
   await page.getByRole("button", { name: "Upload", exact: true }).click();
-  await page.getByRole("button", { name: "Run segmentation" }).click();
+  await page.getByRole("button", { name: "Find the movements" }).click();
   await expect(page.getByRole("img", { name: /highest activity/i })).toHaveCount(9);
   await fits();
   await page.getByRole("link", { name: /participant e2e-1/i }).click();
@@ -154,4 +154,18 @@ test("a phone shows every page without sideways scrolling", async ({ page }) => 
   await page.getByRole("button", { name: "Approve and lock" }).click();
   await expect(page.getByRole("button", { name: "Download PDF report" })).toBeVisible();
   await fits();
+});
+
+test("a new account can practise with the example recording", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Help" }).first().click();
+  await page.getByRole("button", { name: "Practise with an example" }).click();
+  await page.getByRole("link", { name: /^calibration/i }).click();
+  await page.getByRole("button", { name: "Use the example recording" }).click();
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await page.getByRole("link", { name: "Next: upload a session" }).click();
+  await page.getByRole("button", { name: "Use the example recording" }).click();
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await page.getByRole("button", { name: "Find the movements" }).click();
+  await expect(page.getByRole("img", { name: /highest activity/i })).toHaveCount(9);
 });

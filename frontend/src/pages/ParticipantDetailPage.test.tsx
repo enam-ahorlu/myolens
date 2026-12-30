@@ -213,13 +213,43 @@ describe("ParticipantDetailPage recordings list", () => {
     expect(screen.getByText(/approved/i)).toBeInTheDocument();
   });
 
+  it("sorts the recordings by date or by length", async () => {
+    getParticipant.mockResolvedValue(PARTICIPANT);
+    listParticipantSessions.mockResolvedValue([
+      SESSION,
+      { ...SESSION, id: "s2", created_at: "2026-08-16T18:26:00Z", duration_seconds: 330 },
+      { ...SESSION, id: "s3", created_at: "2026-08-14T18:26:00Z", duration_seconds: 65 },
+    ]);
+    renderPage();
+    const order = () =>
+      screen.getAllByRole("link", { name: /open/i }).map((a) => a.getAttribute("href")?.slice(-2));
+    await screen.findAllByRole("link", { name: /open/i });
+    expect(order()).toEqual(["s2", "s1", "s3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Duration" }));
+    expect(order()).toEqual(["s2", "s3", "s1"]);
+    fireEvent.click(screen.getByRole("button", { name: "Duration" }));
+    expect(order()).toEqual(["s1", "s3", "s2"]);
+    expect(screen.getByRole("columnheader", { name: "Duration" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+  });
+
+  it("does not claim there are none when the list could not be loaded", async () => {
+    getParticipant.mockResolvedValue(PARTICIPANT);
+    listParticipantSessions.mockRejectedValue(new Error("offline"));
+    renderPage();
+    expect(await screen.findByText(/could not load the recordings/i)).toBeInTheDocument();
+    expect(screen.queryByText("No recordings yet.")).not.toBeInTheDocument();
+  });
+
   it("says so when a participant has no recordings", async () => {
     getParticipant.mockResolvedValue(PARTICIPANT);
     listParticipantSessions.mockResolvedValue([]);
     renderPage();
 
     await screen.findByText("P-001");
-    expect(screen.getByText("No recordings yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No recordings yet.")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

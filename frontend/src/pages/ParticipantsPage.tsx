@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import { ApiError, api, type AffectedSide, type AgeBand, type Participant, type Sex } from "../lib/api";
 import { CardTitle } from "../components/CardTitle";
 import { Icon } from "../components/Icon";
+import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { RecentRecordings } from "../components/RecentRecordings";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
@@ -87,7 +88,7 @@ export function ParticipantsPage() {
               {loadError}
             </p>
           )}
-          {participants === null && !loadError && <p className="muted">Loading…</p>}
+          {participants === null && !loadError && <Loading what="participants" />}
           {participants?.length === 0 && (
             <div className="empty">
               <span className="tile-icon tile-icon--large">
