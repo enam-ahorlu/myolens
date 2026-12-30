@@ -9,23 +9,30 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, api, type Participant } from "../lib/api";
+import { ApiError, api, type Participant, type SessionOut } from "../lib/api";
 import { Icon } from "../components/Icon";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { EMPTY_DRAFT, ParticipantFields, completed } from "../components/ParticipantFields";
 import { RecentRecordings } from "../components/RecentRecordings";
+import { formatDuration } from "../lib/format";
 import { describeParticipant } from "../lib/participants";
 import { usePageTitle } from "../lib/pageTitle";
 
 /** Below this many participants the whole list is visible at once, and a search box is clutter. */
 const SEARCH_FROM = 6;
 
+function countRecordings(participant: Participant, sessions: SessionOut[]): string {
+  const count = sessions.filter((s) => s.participant_id === participant.id).length;
+  return `${count} ${count === 1 ? "recording" : "recordings"}`;
+}
+
 export function ParticipantsPage() {
   usePageTitle("Participants");
   const [participants, setParticipants] = useState<Participant[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [sessions, setSessions] = useState<SessionOut[] | null>(null);
   const [search, setSearch] = useState("");
 
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -43,6 +50,17 @@ export function ParticipantsPage() {
 
   useEffect(() => {
     void refresh();
+    let cancelled = false;
+    api
+      .listMySessions()
+      .then((result) => {
+        if (!cancelled) setSessions(result);
+      })
+      // The participants list still leads to every recording.
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleCreate(event: FormEvent) {
@@ -69,11 +87,28 @@ export function ParticipantsPage() {
 
   return (
     <div className="page page--main-aside">
-      <PageHeader title="Participants">
+      <PageHeader
+        title="Participants"
+        facts={
+          participants && sessions && sessions.length > 0
+            ? [
+                { label: "Participants", value: participants.length },
+                { label: "Recordings", value: sessions.length },
+                { label: "To review", value: sessions.filter((s) => s.status !== "approved").length },
+                {
+                  label: "Recorded",
+                  value: formatDuration(sessions.reduce((sum, s) => sum + s.duration_seconds, 0)),
+                },
+              ]
+            : undefined
+        }
+      >
         <p className="page-header__sub">Open a participant to calibrate, upload or review.</p>
       </PageHeader>
       <div className="stack">
-        {participants && <RecentRecordings participants={participants} />}
+        {participants && sessions && (
+          <RecentRecordings participants={participants} sessions={sessions} />
+        )}
         <section className="card">
           <h2 className="card__title">My participants</h2>
           {loadError && (
@@ -109,9 +144,10 @@ export function ParticipantsPage() {
             <ul aria-label="Participants" className="people">
               {shown.map((p) => (
                 <li key={p.id}>
-                  <span className="people__text">
+                  <span className="people__text people__text--row">
                     <Link to={`/participants/${p.id}`}>{p.code}</Link>
                     <span className="muted">{describeParticipant(p)}</span>
+                    {sessions && <span className="muted">{countRecordings(p, sessions)}</span>}
                   </span>
                   <Icon name="chevron" />
                 </li>

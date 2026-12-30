@@ -90,9 +90,8 @@ h1:focus,
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
-  padding-block: var(--space-3);
-  padding-inline: var(--gutter);
-  padding-top: 0;
+  padding: var(--space-3) var(--gutter);
+  border-bottom: 1px solid var(--border-default);
   color: var(--text-secondary);
 }
 
@@ -191,7 +190,7 @@ h1:focus,
 }
 
 /* ---- scaffold shell ------------------------------------------------------------------------ */
-/* The bars line up with the page beneath them, whatever its width. */
+/* The notice lines up with the page beneath it, whatever its width. */
 body {
   --page-max: var(--page-width);
   --gutter: max(var(--space-6), calc((100% - var(--page-max)) / 2 + var(--space-6)));
@@ -202,8 +201,104 @@ body:has(.page--wide) {
 }
 
 header {
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--night);
+  color: var(--night-text);
+}
+
+header :focus-visible {
+  outline-color: var(--champagne);
+}
+
+/* Signed in on a screen with room, the bar stands on the left as a frame, and stays there. */
+@media (min-width: 901px) {
+  #root:has(.top-bar--side) {
+    display: grid;
+    grid-template: auto 1fr auto / var(--side-width) minmax(0, 1fr);
+  }
+
+  #root:has(.top-bar--side) > :not(header, .skip-link) {
+    grid-column: 2;
+  }
+
+  #root:has(.top-bar--side) > header {
+    grid-area: 1 / 1 / -1 / 2;
+  }
+
+  .top-bar.top-bar--side {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-7);
+    height: 100vh;
+    padding: var(--space-6) var(--space-4);
+  }
+
+  .top-bar--side .top-bar__home {
+    padding: 0 var(--space-4);
+  }
+
+  .top-bar--side .top-bar__nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .top-bar--side .top-bar__email {
+    overflow: hidden;
+    margin: auto 0 0;
+    padding: var(--space-5) var(--space-4) 0;
+    border-top: 1px solid var(--night-line);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-bar--side .top-bar__nav .link-button {
+    margin: 0;
+    padding: 0 var(--space-4);
+    text-align: left;
+  }
+}
+
+/* Reviewing wants the width, so on a laptop the frame narrows to its icons. */
+@media (min-width: 901px) and (max-width: 1599px) {
+  #root:has(.top-bar--side):has(.page--wide) {
+    --side-width: var(--rail-width);
+  }
+
+  #root:has(.page--wide) .top-bar--side .top-bar__home,
+  #root:has(.page--wide) .top-bar--side .top-bar__nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  #root:has(.page--wide) .top-bar--side .top-bar__email {
+    display: none;
+  }
+
+  /* Out of sight, but still what a screen reader calls the link. */
+  #root:has(.page--wide) .top-bar--side .top-bar__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #root:has(.page--wide) .top-bar--side .top-bar__nav a {
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+
+  #root:has(.page--wide) .top-bar--side .link-button {
+    margin-top: auto;
+    padding: 0;
+    font-size: 0.6875rem;
+    text-align: center;
+  }
 }
 
 .top-bar {
@@ -211,8 +306,7 @@ header {
   align-items: center;
   gap: var(--space-3) var(--space-7);
   min-height: 56px;
-  padding-block: var(--space-3);
-  padding-inline: var(--gutter);
+  padding: var(--space-3) var(--gutter);
 }
 
 .top-bar__home {
@@ -234,7 +328,7 @@ header {
 }
 
 .mark {
-  color: var(--brand-primary);
+  color: var(--champagne);
 }
 
 .page {
@@ -243,14 +337,14 @@ header {
      complaint. Narrower viewports are unaffected: max-width simply never binds below ~1100px. */
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-6);
+  padding: var(--space-6);
   display: grid;
   gap: var(--space-6);
 }
 
 /* Reviewing needs the height for the signals, so its heading is smaller. */
 .page--wide {
-  padding-top: var(--space-6);
+  padding-top: var(--space-5);
   gap: var(--space-5);
 }
 
@@ -259,7 +353,7 @@ header {
 }
 
 .page--wide .journey {
-  margin-top: var(--space-4);
+  margin-top: 0;
 }
 
 .muted + table {
@@ -334,9 +428,11 @@ header {
 .page__title {
   margin: 0;
   font-size: var(--text-display);
-  font-weight: var(--weight-semibold);
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-family: var(--font-display);
+  font-variant-numeric: lining-nums;
+  font-weight: 450;
+  line-height: 1.08;
+  letter-spacing: -0.022em;
   overflow-wrap: anywhere;
 }
 
@@ -371,6 +467,35 @@ header {
 .page-header__sub {
   margin: var(--space-3) 0 0;
   font-size: var(--text-heading-s);
+}
+
+/* A row of figures, told apart by thin lines. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.facts > div {
+  padding: 0 var(--space-6);
+  border-left: 1px solid var(--border-strong);
+}
+
+.facts > div:last-child {
+  padding-right: 0;
+}
+
+.facts dt {
+  color: var(--text-secondary);
+  font-size: var(--text-label);
+}
+
+.facts dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-heading-m);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.02em;
 }
 
 /* ---- icons ----------------------------------------------------------------------------------- */
@@ -418,6 +543,14 @@ ul.people li:last-child {
   margin: 0;
 }
 
+@media (min-width: 900px) {
+  .people__text--row {
+    grid-template-columns: minmax(6rem, 1fr) minmax(0, 2.4fr) auto;
+    gap: var(--space-5);
+    align-items: baseline;
+  }
+}
+
 .people__text a {
   font-size: var(--text-heading-s);
   font-weight: var(--weight-medium);
@@ -428,8 +561,7 @@ ul.people li:last-child {
 /* A recording's movements in miniature. */
 .strip {
   display: flex;
-  height: var(--space-3);
-  max-width: 26rem;
+  height: var(--space-4);
   margin-top: var(--space-3);
   overflow: hidden;
   border-radius: var(--radius-sm);
@@ -668,47 +800,94 @@ form:has(.file-picker) {
 }
 
 /* ---- sign in ---------------------------------------------------------------------------------
-   The product itself is the picture: one recording, each movement in its own colour. */
+   One midnight page. Words and form above, and below them a real recording from edge to edge. */
 body:has(.login) {
-  --page-max: 1360px;
-  background: var(--bg-surface);
+  --page-max: 100%;
+  background: var(--night);
+  color: var(--night-text);
+}
+
+body:has(.login) .intended-use {
+  border-color: var(--night-line);
+  color: var(--night-text-soft);
+}
+
+body:has(.login) .intended-use :is(strong, .intended-use__icon) {
+  color: var(--champagne);
+}
+
+/* On the sign-in page the name and the notice share one line. */
+@media (min-width: 901px) {
+  #root:has(.login) {
+    display: grid;
+    grid-template: auto 1fr / auto minmax(0, 1fr);
+  }
+
+  #root:has(.login) > main,
+  #root:has(.login) > .login {
+    grid-column: 1 / -1;
+  }
+
+  body:has(.login) .top-bar {
+    padding: var(--space-5) clamp(var(--space-6), 5vw, 7rem);
+  }
+
+  body:has(.login) .intended-use {
+    justify-content: flex-end;
+    align-items: center;
+    padding-right: clamp(var(--space-6), 5vw, 7rem);
+    border: 0;
+  }
+}
+
+body:has(.login) .footer {
+  display: none;
 }
 
 .login {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--login-form-width);
+  grid-template: 1fr auto / minmax(0, 1fr) calc(var(--login-form-width) + var(--login-edge));
+  gap: var(--space-6) var(--space-9);
   align-items: center;
-  gap: clamp(var(--space-8), 8vw, 8rem);
   width: 100%;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-7) var(--space-6);
+  --login-edge: clamp(var(--space-6), 5vw, 7rem);
+}
+
+.login__words {
+  padding-left: var(--login-edge);
 }
 
 .login__headline {
-  max-width: 22ch;
-  text-wrap: balance;
   margin: 0;
-  font-size: var(--text-hero);
-  font-weight: var(--weight-semibold);
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 6vw, 7rem);
+  font-weight: 380;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+
+/* Broken at the sense, wherever there is room for it. */
+.login__headline span {
+  display: inline-block;
 }
 
 .login__lead {
-  max-width: 56ch;
-  margin: var(--space-5) 0 var(--space-7);
-  color: var(--text-secondary);
+  max-width: 50ch;
+  margin: var(--space-6) 0 0;
+  color: var(--night-text-soft);
   font-size: var(--text-heading-s);
 }
 
-.login__panel .page__title {
-  font-size: var(--text-heading-l);
-  letter-spacing: -0.025em;
+.login__panel {
+  margin: var(--space-5) var(--login-edge) 0 0;
+  padding: var(--space-7);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
 }
 
 .login__panel form {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
 }
 
 .login__panel form input {
@@ -742,62 +921,66 @@ body:has(.login) {
   text-decoration: underline;
 }
 
+/* Names on the left under the headline, and the recording from there to the edge of the page. */
 .demo {
+  grid-column: 1 / -1;
   margin: 0;
+  padding-left: calc(var(--login-edge) + 9rem);
 }
 
-.demo__muscle {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
-  align-items: end;
-  height: var(--demo-row-height);
-  border-bottom: 1px solid var(--border-default);
+.demo__plot {
+  position: relative;
+  height: clamp(9rem, calc(100vh - 37.5rem), 28rem);
 }
 
-.demo__muscle svg {
-  grid-area: 1 / 2;
+.demo__plot svg {
+  display: block;
   width: 100%;
-  height: calc(var(--demo-row-height) - var(--space-3));
+  height: 100%;
+  overflow: hidden;
 }
 
-.demo__muscle span {
-  grid-area: 1 / 1;
-  padding-bottom: var(--space-2);
-  color: var(--text-secondary);
+/* Filled with the page's own colour, so each signal stands in front of the one behind it. */
+.demo__plot path {
+  fill: var(--night);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.demo__plot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo__plot li {
+  position: absolute;
+  left: -9rem;
+  translate: 0 -80%;
+  color: var(--night-text-soft);
   font-size: var(--text-label);
 }
 
 .demo__bouts {
   display: flex;
-  gap: 2px;
-  margin: var(--space-4) 0 0 9.5rem;
+  gap: 3px;
 }
 
 .demo__bouts span {
   flex-basis: 0;
   min-width: 0;
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-3) 0 0;
   overflow: hidden;
-  color: var(--text-on-fill);
+  border-top: 3px solid;
   font-size: var(--text-label);
-  font-weight: var(--weight-medium);
-  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.demo__bouts span:first-child {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
-}
-
-.demo__bouts span:last-child {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-}
-
 .demo figcaption {
-  margin: var(--space-4) 0 0 9.5rem;
-  color: var(--text-secondary);
-  font-size: var(--text-small);
+  padding: var(--space-3) 0 var(--space-4);
+  color: var(--night-text-soft);
+  font-size: var(--text-label);
 }
 
 .crumb {
@@ -835,28 +1018,36 @@ body:has(.login) {
 }
 
 .top-bar__nav a {
-  padding: var(--space-2) var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  color: var(--night-text-soft);
   font-weight: var(--weight-medium);
   text-decoration: none;
 }
 
 .top-bar__nav a:hover,
 .top-bar__nav a[aria-current="page"] {
-  color: var(--text-primary);
+  background: var(--night-raised);
+  color: var(--night-text);
+}
+
+.top-bar__nav a[aria-current="page"] .icon {
+  color: var(--champagne);
 }
 
 .top-bar__email {
   margin-left: auto;
-  color: var(--text-secondary);
+  color: var(--night-text-soft);
   font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
 
 .top-bar__nav .link-button {
   margin-left: var(--space-4);
-  color: var(--text-primary);
+  color: var(--night-text);
   font-weight: var(--weight-medium);
 }
 
@@ -1084,7 +1275,6 @@ td input,
 }
 
 /* Links that stand alone, and disclosures, are targets like any button (WCAG 2.5.8). */
-.top-bar__nav a,
 .crumb a,
 .footer a,
 td a:not(.button),
@@ -1921,7 +2111,7 @@ ol.columns {
    above their plots, and let the wide results tables scroll sideways inside their own box. */
 @media (max-width: 1024px) {
   .page {
-    padding: var(--space-7) var(--space-5);
+    padding: var(--space-5);
   }
 
   body {
@@ -1935,25 +2125,42 @@ ol.columns {
     row-gap: var(--space-2);
   }
 
-  /* The form comes first here, and the picture underneath it. */
+  /* One column: the words, the form, then the recording, which takes the whole width. */
+  .demo {
+    padding-left: 0;
+  }
+
+  .demo__plot {
+    height: 12rem;
+  }
+
+  .demo__plot ul {
+    display: none;
+  }
+
+  .demo figcaption {
+    padding-inline: var(--space-5);
+  }
+
   .login {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-7);
-    padding: var(--space-6);
+    grid-template: none / minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .login__words {
+    padding: var(--space-6) var(--space-5) 0;
   }
 
   .login__panel {
-    order: -1;
-  }
-
-  .login__headline {
-    font-size: var(--text-display);
+    width: calc(100% - 2 * var(--space-5));
+    max-width: 30rem;
+    margin: 0 var(--space-5);
   }
 }
 
 @media (max-width: 768px) {
   .page {
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-5) var(--space-4);
     gap: var(--space-4);
   }
 
@@ -2030,22 +2237,33 @@ ol.columns {
     font-size: 0;
   }
 
-  .demo__muscle {
-    grid-template-columns: minmax(0, 1fr);
+  /* The form should be in reach without scrolling, so the words are few here. */
+  .login__lead {
+    display: none;
   }
 
-  .demo__muscle svg {
-    grid-area: 1 / 1;
+  .login__words {
+    padding: var(--space-5) var(--space-4) 0;
   }
 
-  .demo__muscle span {
-    align-self: start;
-    padding: 0;
+  .login__panel {
+    width: calc(100% - 2 * var(--space-4));
+    margin: 0 var(--space-4);
+    padding: var(--space-6) var(--space-5);
   }
 
-  .demo__bouts,
-  .demo figcaption {
-    margin-left: 0;
+  .facts {
+    width: 100%;
+    gap: var(--space-4) 0;
+  }
+
+  .facts > div {
+    padding: 0 var(--space-4);
+  }
+
+  .facts > div:first-child {
+    padding-left: 0;
+    border-left: none;
   }
 
   .page-header__actions {
@@ -2083,10 +2301,6 @@ ol.columns {
   .page-header__actions .button {
     flex: 1;
     white-space: nowrap;
-  }
-
-  .login {
-    padding: var(--space-5) var(--space-4);
   }
 
   .page {

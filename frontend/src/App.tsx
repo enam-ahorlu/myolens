@@ -9,7 +9,7 @@
 import { Suspense, lazy, useEffect, useRef, type ReactNode } from "react";
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { Footer } from "./components/Footer";
-import { Mark } from "./components/Icon";
+import { Icon, Mark } from "./components/Icon";
 import { IntendedUseBanner } from "./components/IntendedUseBanner";
 import { Loading } from "./components/Loading";
 import { PageBoundary } from "./components/PageBoundary";
@@ -31,7 +31,7 @@ const NotFoundPage = lazy(() => loadPage(() => import("./pages/NotFoundPage").th
 function TopBar() {
   const { user, isAdmin, signOut } = useAuth();
   return (
-    <div className="top-bar">
+    <div className={user ? "top-bar top-bar--side" : "top-bar"}>
       <Link to="/" className="top-bar__home">
         <Mark />
         <span className="top-bar__name">MyoLens</span>
@@ -39,11 +39,20 @@ function TopBar() {
       {user && (
         <nav className="top-bar__nav" aria-label="Main">
           <NavLink to="/" end>
+            <Icon name="people" />
             Participants
           </NavLink>
           {/* A convenience, not the lock: the backend refuses everyone else at /admin (A4). */}
-          {isAdmin && <NavLink to="/admin">Admin</NavLink>}
-          <NavLink to="/help">Help</NavLink>
+          {isAdmin && (
+            <NavLink to="/admin">
+              <Icon name="shield" />
+              Admin
+            </NavLink>
+          )}
+          <NavLink to="/help">
+            <Icon name="info" />
+            Help
+          </NavLink>
           <span className="top-bar__email">{user.email}</span>
           <button type="button" className="link-button" onClick={() => void signOut()}>
             Sign out
@@ -108,8 +117,8 @@ export default function App() {
         <UpdateOnNavigate />
         <header>
           <TopBar />
-          <IntendedUseBanner />
         </header>
+        <IntendedUseBanner />
         <main id="main" tabIndex={-1}>
           <Pages>
             <Suspense

@@ -47,21 +47,21 @@ INTENDED_USE_STATEMENT = (
 
 #: The colours of ``frontend/src/styles/tokens.css``, so the page and the screen look like one
 #: product. Kept in step by hand, like the statement above.
-INK = colors.HexColor("#0E1518")
-BRAND = colors.HexColor("#0F5C73")
-TEXT = colors.HexColor("#0E1518")
+INK = colors.HexColor("#0B1A20")
+BRAND = colors.HexColor("#0E5566")
+TEXT = colors.HexColor("#0B1A20")
 TEXT_SECONDARY = colors.HexColor("#56616A")
-LINE = colors.HexColor("#E5E8E9")
-SUBTLE = colors.HexColor("#EFF1F1")
-EXCLUDED = colors.HexColor("#B3BABD")
+LINE = colors.HexColor("#DFE4E3")
+SUBTLE = colors.HexColor("#EDF0EF")
+EXCLUDED = colors.HexColor("#AAB4B5")
 WARN = colors.HexColor("#B45309")
 WARN_TINT = colors.HexColor("#FFFAEB")
 
 MOVEMENTS = {
-    "DNS": ("Stair descent", colors.HexColor("#B4400F")),
-    "STDUP": ("Sit to stand", colors.HexColor("#701A75")),
-    "UPS": ("Stair ascent", colors.HexColor("#115E59")),
-    "WAK": ("Level walking", colors.HexColor("#1D4ED8")),
+    "DNS": ("Stair descent", colors.HexColor("#A5451F")),
+    "STDUP": ("Sit to stand", colors.HexColor("#6A2464")),
+    "UPS": ("Stair ascent", colors.HexColor("#0F5F55")),
+    "WAK": ("Level walking", colors.HexColor("#2B57B8")),
 }
 
 MARGIN = 18 * mm

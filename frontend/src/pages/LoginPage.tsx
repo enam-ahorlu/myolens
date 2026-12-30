@@ -67,13 +67,12 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <section className="login__picture" aria-label="What MyoLens does">
-        <p className="login__headline">Muscle recordings, sorted into movements.</p>
+      <section className="login__words" aria-label="What MyoLens does">
+        <p className="login__headline">Every muscle, <span>in every movement.</span></p>
         <p className="login__lead">
           MyoLens finds the walking, stairs and sit to stand in a surface EMG recording. You check
           its work, then it measures each muscle in each movement.
         </p>
-        <DemoPicture />
       </section>
       <section className="login__panel">
         <h1 className="page__title">Sign in</h1>
@@ -144,6 +143,7 @@ export function LoginPage() {
           )}
         </form>
       </section>
+      <DemoPicture />
     </div>
   );
 }

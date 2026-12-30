@@ -24,28 +24,28 @@ it is functional: **MyoLens has four task colours that carry meaning**, and they
 proportion to how little else on screen competes for colour attention. A more colourful chrome
 would not merely be busier, it would make the segmentation timeline harder to read.
 
-The kit's own primary ramp is a teal that brackets MyoLens's existing `#0F5C73`, so the brand
-colour survives the re-theme unchanged.
+The kit's own primary ramp is a teal that brackets MyoLens's own; the brand teal is
+`#0E5566` since the December 2026 redesign.
 
 ## The task colours were derived, not chosen
 
 | Token | Value | Task | Contrast on white text |
 |---|---|---|---|
-| `--task-wak` | `#1D4ED8` | Level walking | 6.70:1 |
-| `--task-ups` | `#115E59` | Stair ascent | 7.58:1 |
-| `--task-dns` | `#B4400F` | Stair descent | 5.71:1 |
-| `--task-stdup` | `#701A75` | Sit to stand | 10.03:1 |
+| `--task-wak` | `#2B57B8` | Level walking | 6.65:1 |
+| `--task-ups` | `#0F5F55` | Stair ascent | 7.53:1 |
+| `--task-dns` | `#A5451F` | Stair descent | 6.05:1 |
+| `--task-stdup` | `#6A2464` | Sit to stand | 10.25:1 |
 
 Separation in CIEDE2000, under simulated dichromacy (Viénot, Brettel & Mollon 1999):
 
 | Pair | Normal | Deuteranopia | Protanopia | Tritanopia |
 |---|---|---|---|---|
-| WAK / UPS | 33.8 | 25.2 | 29.5 | 8.7 |
-| **WAK / DNS** | **47.9** | **70.7** | **62.5** | **72.5** |
-| WAK / STDUP | 23.5 | 15.6 | 16.3 | 92.0 |
-| UPS / DNS | 46.5 | 34.6 | 20.8 | 62.9 |
-| UPS / STDUP | 35.5 | 14.7 | 26.2 | 78.0 |
-| DNS / STDUP | 40.7 | 54.0 | 53.9 | 29.6 |
+| WAK / UPS | 32.7 | 23.9 | 30.8 | 5.9 |
+| **WAK / DNS** | **43.9** | **61.9** | **54.1** | **71.2** |
+| WAK / STDUP | 26.0 | 15.8 | 16.0 | 87.2 |
+| UPS / DNS | 45.2 | 28.8 | 16.4 | 65.1 |
+| UPS / STDUP | 37.6 | 13.0 | 27.2 | 78.6 |
+| DNS / STDUP | 35.5 | 45.1 | 45.7 | 26.9 |
 
 A ΔE near 1 is the just-noticeable difference; below about 10, two large flat fills start to read
 as the same colour.
@@ -86,7 +86,7 @@ review. It was found because the property was computed.
 
 ### The limit that was accepted, and stated
 
-WAK/UPS sits at ΔE 8.7 under **tritanopia**, below the threshold applied to the common
+WAK/UPS sits at ΔE 5.9 under **tritanopia**, below the threshold applied to the common
 deficiencies. Tritanopia affects on the order of 0.01% of people and is not sex-linked, and every
 alternative that fixed it broke a pair under deuteranopia or protanopia, which together affect
 about 8% of men. The verifier therefore enforces ΔE ≥ 12 under normal, deuteranopic and
@@ -120,23 +120,28 @@ It is the same pattern the source kit uses, which is a reasonable sign it is the
 Geist (SIL Open Font Licence), a variable font, served from our own site and not from Google. It replaced
 the kit's Plus Jakarta Sans on 30 December 2026. 14 px is the workhorse body size and 12 px carries labels,
 because this is a data-dense clinical tool and vertical space on the review screen is the scarcest resource
-in the product. Page titles are 40 px, 30 px on the review page and on phones. The 56 px size is for the
-sign-in headline. Large type is set tight; small type is not.
+in the product. Page titles and the sign-in headline are set in Newsreader (same licence, also served from our
+own site), a serif drawn for large sizes, and nothing else is. Titles are 40 px, 30 px on the review page and
+on phones. Large type is set tight; small type is not.
 
 ## The December 2026 redesign
 
-- **Paper, ink and one accent.** White bars and cards on a neutral grey, near-black type, teal for links,
-  signals and selection. The main action is ink black (`--ink`). An earlier version had a dark teal top
-  that faded into the page with faint signals behind it. Enam found it unclean, so it is gone: no
-  gradients, and nothing decorative behind the content.
+- **Midnight, porcelain and a little champagne.** A deep midnight (`--night`) frames the app and fills the
+  sign-in page; pages are white cards on pale porcelain. Champagne appears on midnight only, on the mark, on
+  the page you are on, and on the sign-in page's notice. Teal is for links, signals and selection, and the main action is ink. There are no
+  gradients and nothing decorative behind the content: Enam found an earlier version with both unclean, and
+  a plain white one that followed it too empty.
+- **The frame** is on the left from 901 px and stays in view. On the review page below 1600 px it narrows to
+  its icons, so the signals keep their width. On smaller screens it is a bar at the top.
+- **Figures beside the title** (`facts` in `PageHeader`) sum a page up in the space a title leaves.
 - **Colour belongs to the movements.** They are solid on the timeline. In lists and tables a movement is a
   small square of its colour beside its name (`TaskBadge`).
-- **The notice** sits in the top bar on every page: dark text, amber icon.
-- **Bars line up with the page** under them at every width (`--gutter`).
+- **The notice** is the first line of every page and lines up with it at every width (`--gutter`).
 - **Two columns where a page would be half empty**: the page's main job on the left, what supports it
   on the right (`.page--main-aside`).
 - **The sign-in picture is real output.** Six muscles and eight movements from the demonstration
-  recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`.
+  recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`. Its lines use lighter versions of the
+  four colours (`--task-*-line`), each at least 6.9:1 on midnight.
 - **One icon set**, drawn in `components/Icon.tsx`. Icons stand beside actions and steps, never as
   ornaments on headings.
 - **Every page opens the same way**, with `PageHeader`: where it sits, its title, one line about it,

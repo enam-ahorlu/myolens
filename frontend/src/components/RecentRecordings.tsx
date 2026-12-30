@@ -1,8 +1,7 @@
 /** The home page's list of recordings: the ones still waiting for someone come first. */
 
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type Participant, type SessionOut } from "../lib/api";
+import type { Participant, SessionOut } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { Icon, type IconName } from "./Icon";
 import { MovementStrip } from "./MovementStrip";
@@ -34,25 +33,13 @@ export function HowItWorks() {
   );
 }
 
-export function RecentRecordings({ participants }: { participants: Participant[] }) {
-  const [sessions, setSessions] = useState<SessionOut[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .listMySessions()
-      .then((result) => {
-        if (!cancelled) setSessions(result);
-      })
-      // The participants list below still leads to every recording.
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!sessions) return null;
-
+export function RecentRecordings({
+  participants,
+  sessions,
+}: {
+  participants: Participant[];
+  sessions: SessionOut[];
+}) {
   if (sessions.length === 0) {
     return (
       <section className="card">

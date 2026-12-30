@@ -281,7 +281,18 @@ export function SessionPage() {
       <PageHeader
         title={recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}
         crumb={participantId && <ParticipantCrumb participantId={participantId} />}
-        actions={session && <SessionStatusChip status={session.status} />}
+        facts={
+          session
+            ? [
+                { label: "Length", value: formatDuration(session.duration_seconds) },
+                { label: "Samples", value: session.sample_count.toLocaleString("en-GB") },
+                ...(session.window_count != null
+                  ? [{ label: "Windows", value: session.window_count }]
+                  : []),
+                { label: "Status", value: <SessionStatusChip status={session.status} /> },
+              ]
+            : undefined
+        }
         steps={
           <RecordingSteps
             current={
@@ -297,13 +308,11 @@ export function SessionPage() {
         }
       >
         {session ? (
-          <p className="page-header__sub">
-            {formatDuration(session.duration_seconds)}
-            {limitedTo &&
-              ` · limited to: ${limitedTo.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
-            {` · ${session.sample_count.toLocaleString("en-GB")} samples`}
-            {session.window_count != null && ` · ${session.window_count} windows`}
-          </p>
+          limitedTo && (
+            <p className="page-header__sub">
+              Limited to: {limitedTo.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}
+            </p>
+          )
         ) : (
           <p className="page-header__sub">Upload a recording, let MyoLens label it, then check it.</p>
         )}

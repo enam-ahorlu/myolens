@@ -13,9 +13,9 @@
 :root {
   /* ---- type -------------------------------------------------------------------------- */
   --font-sans: "Geist Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Newsreader Variable", Georgia, serif; /* page titles and the sign-in headline */
   --font-numeric: "Geist Variable", ui-monospace, "SF Mono", monospace;
 
-  --text-hero: 3.5rem;       /* 56, the sign-in headline only */
   --text-figure: 2.75rem;    /* 44, the model card's figures */
   --text-display: 2.5rem;    /* 40 */
   --text-title-compact: 1.875rem; /* 30, the review page and phones */
@@ -36,29 +36,38 @@
   --tracking-label: 0.02em;
 
   /* ---- neutrals ---------------------------------------------------------------------- */
-  --bg-canvas: #F5F6F6;
+  --bg-canvas: #F1F4F3;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EFF1F1;
-  --bg-inset: #DEE2E3;
+  --bg-subtle: #EDF0EF;
+  --bg-inset: #D9DFDE;
 
-  --border-default: #E5E8E9;
-  --border-strong: #B3BABD;
-  --border-focus: #0F5C73;
+  --border-default: #DFE4E3;
+  --border-strong: #AAB4B5;
+  --border-focus: #0E5566;
 
-  --text-primary: #0E1518;
+  --text-primary: #0B1A20;
   --text-secondary: #56616A;
   --text-muted: #ACB5BB;
   --text-on-fill: #FFFFFF;
 
   /* The main action on a page, and the step someone is on. Nothing else is this dark. */
-  --ink: #0E1518;
-  --ink-hover: #2B363B;
+  --ink: #0B1A20;
+  --ink-hover: #1E3540;
+
+  /* Midnight: the sign-in page and the frame around every other page. Champagne marks one thing on
+     it at a time: where you are. */
+  --night: #0B1A20;
+  --night-raised: #15282F;
+  --night-line: #263B43;
+  --night-text: #F2F5F4;
+  --night-text-soft: #A9BBC0;
+  --champagne: #C9B483;
   --line-drawing: #A9BFC7;
 
   /* ---- brand ------------------------------------------------------------------------- */
-  --brand-primary: #0F5C73;
-  --brand-hover: #0B4A5C;
-  --brand-subtle: #EAF2F4;
+  --brand-primary: #0E5566;
+  --brand-hover: #0A4250;
+  --brand-subtle: #E6EFF0;
 
   /* ---- task colours ------------------------------------------------------------------
    * The only saturated fills in the product. Derived and verified, not chosen by eye:
@@ -67,10 +76,14 @@
    * are the two classes the model actually confuses.
    * Every one carries white text at or above WCAG AA.
    */
-  --task-wak: #1D4ED8;   /* level walking   - 6.70:1 */
-  --task-ups: #115E59;   /* stair ascent    - 7.58:1 */
-  --task-dns: #B4400F;   /* stair descent   - 5.71:1 */
-  --task-stdup: #701A75; /* sit to stand    - 10.03:1 */
+  --task-wak: #2B57B8;   /* level walking, sapphire - 6.6:1 */
+  --task-ups: #0F5F55;   /* stair ascent, emerald   - 7.5:1 */
+  --task-dns: #A5451F;   /* stair descent, copper   - 6.1:1 */
+  --task-stdup: #6A2464; /* sit to stand, plum      - 10.2:1 */
+  --task-wak-line: #7FA6EE; /* the same four as lines on midnight, on the sign-in page only */
+  --task-ups-line: #4FBBA3;
+  --task-dns-line: #E89468;
+  --task-stdup-line: #C58FCB;
 
   /* ---- status ------------------------------------------------------------------------
    * A different register from the task colours: a pale tint behind dark text, always with
@@ -110,7 +123,7 @@
    * a page of floating objects; a clinical table should read as one surface.
    */
   --shadow-none: none;
-  --shadow-raised: 0 1px 2px rgb(14 21 24 / 0.04);
+  --shadow-raised: 0 1px 2px rgb(11 26 32 / 0.05), 0 8px 24px -12px rgb(11 26 32 / 0.12);
   --shadow-overlay: 0 24px 64px rgb(14 21 24 / 0.2);
 
   /* ---- timeline ----------------------------------------------------------------------- */
@@ -123,12 +136,13 @@
   --target-touch: 2.75rem;         /* 44px, for fingers */
 
   /* ---- fixed sizes -------------------------------------------------------------------- */
-  --page-width: 1200px;
+  --page-width: 1360px;
+  --side-width: 14.5rem;
+  --rail-width: 4.75rem;
   --page-width-wide: 1600px;
-  --login-form-width: 21rem;
+  --login-form-width: 22rem;
   --quick: 160ms;
   --gentle: 280ms;
-  --demo-row-height: clamp(2rem, 6vh, 4rem);
 
   /* ---- behind a dialog ---------------------------------------------------------------- */
   --scrim: rgb(19 22 25 / 0.45);
