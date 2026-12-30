@@ -8,6 +8,7 @@
  */
 
 import { getFirebaseAuth } from "./firebase";
+import { whileSaving } from "./newVersion";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -56,10 +57,13 @@ async function authHeader(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${token}` };
 }
 
-async function request<T>(
-  path: string,
-  init: RequestInit & { auth?: boolean } = {},
-): Promise<T> {
+type RequestOptions = RequestInit & { auth?: boolean };
+
+function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  return init.method ? whileSaving(() => send<T>(path, init)) : send<T>(path, init);
+}
+
+async function send<T>(path: string, init: RequestOptions): Promise<T> {
   const { auth = true, headers, ...rest } = init;
   const authHeaders = auth ? await authHeader() : {};
 
@@ -410,7 +414,7 @@ export const api = {
     file: File | Blob,
     onProgress?: (share: number) => void,
   ) =>
-    new Promise<void>((resolve, reject) => {
+    whileSaving(() => new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       const fail = (message: string) => reject(new ApiError(xhr.status, "upload_failed", message, []));
       xhr.upload.onprogress = (event) => {
@@ -424,7 +428,7 @@ export const api = {
       xhr.open("PUT", uploadUrl);
       xhr.setRequestHeader("Content-Type", contentType);
       xhr.send(file);
-    }),
+    })),
 
   // ---- Calibration (C1-C5) ------------------------------------------------------------------
 
