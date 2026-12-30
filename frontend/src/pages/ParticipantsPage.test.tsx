@@ -5,6 +5,7 @@ import { ApiError } from "../lib/api";
 import { ParticipantsPage } from "./ParticipantsPage";
 
 const listParticipants = vi.fn();
+const listMySessions = vi.fn();
 const createParticipant = vi.fn();
 
 vi.mock("../lib/api", async () => {
@@ -12,6 +13,8 @@ vi.mock("../lib/api", async () => {
   return {
     ...actual,
     api: {
+      listMySessions: () => listMySessions(),
+      getSession: () => Promise.reject(new Error("not needed")),
       listParticipants: () => listParticipants(),
       createParticipant: (body: unknown) => createParticipant(body),
     },
@@ -29,6 +32,7 @@ function renderPage() {
 describe("ParticipantsPage", () => {
   beforeEach(() => {
     listParticipants.mockReset();
+    listMySessions.mockReset().mockResolvedValue([]);
     createParticipant.mockReset();
   });
 
@@ -50,6 +54,19 @@ describe("ParticipantsPage", () => {
 
     expect(await screen.findByText("P-001")).toBeInTheDocument();
     expect(screen.getByText(/typical difficulty/)).toBeInTheDocument();
+  });
+
+  it("puts the recordings that wait for a review before the approved ones", async () => {
+    const person = { id: "p1", code: "P-001", age_band: "30_44", sex: "female", affected_side: "left", notes: "" };
+    listParticipants.mockResolvedValue([person]);
+    listMySessions.mockResolvedValue([
+      { id: "s2", participant_id: "p1", status: "approved", created_at: "2026-12-30T09:00:00" },
+      { id: "s1", participant_id: "p1", status: "segmented", created_at: "2026-12-29T09:00:00" },
+    ]);
+    renderPage();
+    const links = await screen.findAllByRole("link", { name: /^P-001, / });
+    expect(links.map((l) => l.textContent)).toEqual(["P-001, 29 Dec 2026, 09:00", "P-001, 30 Dec 2026, 09:00"]);
+    expect(screen.getByText(/1 waiting for you/)).toBeInTheDocument();
   });
 
   it("shows a message when there are no participants yet", async () => {

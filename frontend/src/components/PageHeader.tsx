@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { Ridges } from "./Ridges";
 
 export function PageHeader({
   title,
@@ -18,6 +19,9 @@ export function PageHeader({
 }) {
   return (
     <div className="page-header">
+      <div className="page-header__scene" aria-hidden="true">
+        <Ridges />
+      </div>
       {crumb}
       <div className="page-header__row">
         {icon && (

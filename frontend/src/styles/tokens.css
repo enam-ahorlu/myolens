@@ -39,7 +39,7 @@
   --bg-subtle: #EDF1F3;
   --bg-inset: #DCE4E8;
 
-  --border-default: #DCE4E8;
+  --border-default: #DDE7EB;
   --border-strong: #ACB5BB;
   --border-focus: #0F5C73;
 
@@ -48,12 +48,24 @@
   --text-muted: #ACB5BB;
   --text-on-fill: #FFFFFF;
 
-  /* The one dark surface: the top bar and the sign-in picture. A deep, quiet teal, so the four
-     task colours stay the only vivid fills. */
+  /* The one scene behind every page: deep teal at the top, fading through the brand's own hue into
+     the canvas. Dark or pale but never vivid, so the four task colours stay the only vivid fills. */
   --bg-ink: #0A3140;
   --bg-ink-raised: #15475A;
   --text-on-ink-soft: #BBD6DF;
   --ink-signal: #86C5D6;
+  --text-notice-on-ink: #FFE0A3;
+  --ink-mid: #2F7488;
+  --ink-mist: #A9CFDA;
+  --scene-login:
+    radial-gradient(45vw 40rem at 100% 0%, rgb(169 207 218 / 0.55), transparent 70%),
+    radial-gradient(40vw 36rem at 95% 110%, rgb(134 197 214 / 0.35), transparent 70%),
+    linear-gradient(100deg, var(--bg-ink) 38%, var(--bg-ink-raised) 62%, var(--ink-mid) 100%);
+  --scene-login-narrow:
+    linear-gradient(170deg, var(--bg-ink) 25%, var(--bg-ink-raised) 75%, var(--ink-mid) 135%);
+  --glass: rgb(255 255 255 / 0.93);
+  --glass-on-ink: rgb(255 255 255 / 0.1);
+  --line-on-ink: rgb(255 255 255 / 0.16);
 
   /* ---- brand ------------------------------------------------------------------------- */
   --brand-primary: #0F5C73;
@@ -103,6 +115,7 @@
   --radius-sm: 2px;
   --radius-md: 6px;
   --radius-lg: 12px;
+  --radius-xl: 20px;               /* the sign-in form only */
   --radius-pill: 999px;
 
   /* ---- elevation ----------------------------------------------------------------------
@@ -110,8 +123,8 @@
    * a page of floating objects; a clinical table should read as one surface.
    */
   --shadow-none: none;
-  --shadow-raised: 0 1px 2px rgba(10, 49, 64, 0.05), 0 4px 16px rgba(10, 49, 64, 0.04);
-  --shadow-overlay: 0 8px 24px rgba(19, 22, 25, 0.12);
+  --shadow-raised: 0 1px 2px rgba(10, 49, 64, 0.06), 0 12px 32px rgba(10, 49, 64, 0.07);
+  --shadow-overlay: 0 24px 64px rgba(10, 49, 64, 0.28);
 
   /* ---- timeline ----------------------------------------------------------------------- */
   --timeline-track-height: 36px;
@@ -125,8 +138,11 @@
   /* ---- fixed sizes -------------------------------------------------------------------- */
   --tile-icon: 2.25rem;
   --tile-icon-large: 3rem;
-  --login-form-width: 22rem;
-  --demo-row-height: clamp(2rem, 6.5vh, 4rem);
+  --login-form-width: 21rem;
+  --scene-fade: 18rem;             /* how far the scene runs on behind the first cards */
+  --quick: 160ms;
+  --gentle: 280ms;
+  --demo-row-height: clamp(2rem, 6.8vh, 5rem);
 
   /* ---- behind a dialog ---------------------------------------------------------------- */
   --scrim: rgb(19 22 25 / 0.45);

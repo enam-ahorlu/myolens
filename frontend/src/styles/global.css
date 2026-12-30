@@ -16,6 +16,7 @@
 
 main {
   display: grid;
+  overflow-x: clip;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -90,9 +91,8 @@ h1:focus,
   gap: var(--space-3);
   align-items: flex-start;
   padding: var(--space-3) var(--space-6);
-  background: var(--status-warn-tint);
-  border-bottom: 1px solid var(--border-default);
-  color: var(--status-warn);
+  background: linear-gradient(90deg, var(--glass-on-ink) 30%, transparent 75%);
+  color: var(--text-notice-on-ink);
 }
 
 .intended-use__icon {
@@ -115,7 +115,6 @@ h1:focus,
 }
 
 .intended-use__more {
-  color: var(--brand-primary);
   text-decoration: underline;
   white-space: nowrap;
 }
@@ -124,7 +123,6 @@ h1:focus,
   margin: 0;
   font-size: var(--text-small);
   line-height: var(--leading-normal);
-  color: var(--text-primary);
   max-width: 110ch;
 }
 
@@ -186,18 +184,27 @@ h1:focus,
 }
 
 /* ---- scaffold shell ------------------------------------------------------------------------ */
+header {
+  background: var(--bg-ink);
+}
+
+/* On the sign-in page the bar is part of the scene. */
+body:has(.login) header {
+  background: none;
+}
+
 .top-bar {
   display: flex;
   align-items: center;
   gap: var(--space-3) var(--space-7);
   min-height: 60px;
   padding: var(--space-3) var(--space-6);
-  background: var(--bg-ink);
   color: var(--text-on-fill);
 }
 
 .top-bar :focus-visible,
-.login__picture :focus-visible {
+.page-header :focus-visible,
+.intended-use :focus-visible {
   outline-color: var(--text-on-fill);
 }
 
@@ -226,7 +233,7 @@ h1:focus,
   /* Capped and centred so content doesn't pin to the left edge of a wide laptop/desktop
      viewport, leaving a large dead zone on the right -- the "left-aligned, huge empty space"
      complaint. Narrower viewports are unaffected: max-width simply never binds below ~1100px. */
-  max-width: 1100px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: var(--space-6);
   display: grid;
@@ -243,17 +250,35 @@ h1:focus,
   min-width: 0;
 }
 
-.page--split > .page-header {
+.page--main-aside > .page-header,
+.page--main-aside > [role="alert"],
+.page--main-aside > [role="status"] {
   grid-column: 1 / -1;
 }
 
-/* Opt-in modifier for pages whose cards are independent and benefit from sitting side by side
-   on wide screens (e.g. a registration form next to the list it populates) rather than stacking
-   with empty space beside each card. Collapses to a single column once a card would otherwise
-   drop below 360px, so it still behaves like `.page` on a laptop-width or narrower viewport. */
-.page--split {
-  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
-  align-items: start;
+/* What a page is for on the left, what supports it on the right. */
+@media (min-width: 900px) {
+  .page--main-aside {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.page--main-aside form {
+  max-width: none;
+}
+
+/* Short facts side by side. */
+.trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: var(--space-6);
 }
 
 .card {
@@ -295,8 +320,80 @@ h1:focus,
 
 /* ---- page header ----------------------------------------------------------------------------- */
 .page-header {
+  position: relative;
   display: grid;
   gap: var(--space-4);
+  padding-bottom: var(--space-4);
+  color: var(--text-on-fill);
+}
+
+/* The scene continues from the top bar, holds behind the title, then fades out behind the first
+   cards, so there is no edge between the bar, the title and the page. */
+.page-header__scene {
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--space-7));
+  bottom: calc(-1 * var(--scene-fade));
+  left: 50%;
+  width: 100vw;
+  overflow: hidden;
+  translate: -50% 0;
+  background: linear-gradient(
+    180deg,
+    var(--bg-ink) calc(100% - var(--scene-fade)),
+    color-mix(in srgb, var(--bg-ink) 86%, var(--bg-canvas)) calc(100% - 0.82 * var(--scene-fade)),
+    color-mix(in srgb, var(--ink-mid) 62%, var(--bg-canvas)) calc(100% - 0.5 * var(--scene-fade)),
+    color-mix(in srgb, var(--ink-mist) 38%, var(--bg-canvas)) calc(100% - 0.2 * var(--scene-fade)),
+    var(--bg-canvas) 100%
+  );
+}
+
+.ridges {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 62%;
+  height: calc(100% - 0.55 * var(--scene-fade));
+  opacity: 0.2;
+  mask-image: linear-gradient(90deg, transparent, black 60%),
+    linear-gradient(180deg, black 55%, transparent);
+  mask-composite: intersect;
+}
+
+.ridges path {
+  fill: var(--ink-signal);
+  fill-opacity: 0.6;
+}
+
+.page-header .crumb a,
+.page-header__sub {
+  color: var(--text-on-ink-soft);
+}
+
+.page-header .tile-icon {
+  background: var(--glass-on-ink);
+  color: var(--ink-signal);
+}
+
+/* On the dark part the main action is the light one. */
+.page-header .button {
+  background: var(--bg-surface);
+  color: var(--brand-hover);
+}
+
+.page-header .button:hover {
+  background: var(--brand-subtle);
+}
+
+.page-header .button.button--secondary {
+  background: var(--glass-on-ink);
+  color: var(--text-on-fill);
+  box-shadow: inset 0 0 0 1px var(--line-on-ink);
+}
+
+.page-header .button.button--secondary:hover {
+  background: var(--bg-ink-raised);
+  color: var(--text-on-fill);
 }
 
 .page-header__row {
@@ -313,7 +410,6 @@ h1:focus,
 
 .page-header__sub {
   margin: var(--space-2) 0 0;
-  color: var(--text-secondary);
 }
 
 /* ---- icons ----------------------------------------------------------------------------------- */
@@ -329,7 +425,7 @@ h1:focus,
   width: var(--tile-icon);
   height: var(--tile-icon);
   border-radius: var(--radius-md);
-  background: var(--brand-subtle);
+  background: linear-gradient(145deg, var(--brand-subtle), var(--bg-canvas));
   color: var(--brand-primary);
 }
 
@@ -384,6 +480,44 @@ ul.people li:last-child {
   text-decoration: none;
 }
 
+/* A recording's movements in miniature. */
+.strip {
+  display: flex;
+  height: var(--space-4);
+  max-width: 26rem;
+  margin-top: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+}
+
+.cell--strip {
+  width: 34%;
+}
+
+.cell--strip .strip {
+  margin: 0;
+}
+
+ol.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.steps .muted {
+  margin: 0;
+}
+
 /* The whole row opens the participant. */
 .people__text a::after {
   content: "";
@@ -404,7 +538,7 @@ ul.people li:last-child {
 
 /* ---- tiles: calibration per movement, and the model card's figures ---------------------------- */
 ul.tiles {
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-4);
 }
 
@@ -579,18 +713,30 @@ form:has(.file-picker) {
   outline-offset: 2px;
 }
 
-/* ---- sign in --------------------------------------------------------------------------------- */
+/* ---- sign in ---------------------------------------------------------------------------------
+   One scene fills the window, bars included. The recording fades into it, and the form floats on it. */
+body:has(.login) {
+  background: var(--scene-login);
+  background-color: var(--bg-ink);
+}
+
+body:has(.login) .footer a {
+  color: var(--text-on-fill);
+}
+
 .login {
+  position: relative;
   display: grid;
-  background: var(--bg-surface);
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-9);
 }
 
 .login__picture {
-  display: grid;
-  align-content: center;
-  padding: var(--space-7) var(--space-9);
-  background: var(--bg-ink);
   color: var(--text-on-fill);
 }
 
@@ -605,17 +751,21 @@ form:has(.file-picker) {
 
 .login__lead {
   max-width: 58ch;
-  margin: var(--space-5) 0 var(--space-6);
+  margin: var(--space-4) 0 var(--space-6);
   color: var(--text-on-ink-soft);
   font-size: var(--text-heading-s);
 }
 
 .login__panel {
-  align-self: center;
   justify-self: center;
   width: 100%;
-  max-width: calc(var(--login-form-width) + 2 * var(--space-6));
-  padding: var(--space-7) var(--space-6);
+  max-width: calc(var(--login-form-width) + 2 * var(--space-7));
+  padding: var(--space-7);
+  border: 1px solid var(--line-on-ink);
+  border-radius: var(--radius-xl);
+  background: var(--glass);
+  box-shadow: var(--shadow-overlay);
+  backdrop-filter: blur(24px);
 }
 
 .login__panel form {
@@ -660,7 +810,6 @@ form:has(.file-picker) {
 .demo__muscle {
   position: relative;
   height: var(--demo-row-height);
-  border-bottom: 1px solid var(--bg-ink-raised);
 }
 
 .demo__muscle svg {
@@ -668,6 +817,10 @@ form:has(.file-picker) {
   inset: 0;
   width: 100%;
   height: 100%;
+  /* Each signal rises out of the scene rather than sitting on a line. */
+  mask-image: linear-gradient(180deg, black 30%, rgb(0 0 0 / 0.2)),
+    linear-gradient(90deg, transparent, black 4% 95%, transparent);
+  mask-composite: intersect;
 }
 
 .demo__muscle path {
@@ -684,11 +837,10 @@ form:has(.file-picker) {
 
 .demo__bouts {
   display: flex;
-  gap: var(--space-1);
   margin-top: var(--space-4);
-  padding: var(--space-1);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 1px var(--line-on-ink), 0 0 32px rgb(134 197 214 / 0.25);
 }
 
 .demo__bouts span {
@@ -1039,12 +1191,30 @@ ul:where([aria-label]) li {
 }
 
 /* ---- motion ---------------------------------------------------------------------------------
-   There is no `prefers-reduced-motion` block, and that is a finding rather than an oversight:
-   this stylesheet declares no transition, no animation, no keyframes and no transform, so there
-   is nothing for the query to reduce. An empty media block would assert a consideration that had
-   not actually been made. If motion is ever introduced -- a loading shimmer, an expanding panel,
-   a scroll-into-view on the timeline -- it belongs behind one, and this note is the reminder.
-   ------------------------------------------------------------------------------------------- */
+   Two kinds only: a page fades in, and a control eases between its states. Nothing moves, and
+   nothing at all happens for someone whose system asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .page,
+  .login {
+    animation: appear var(--gentle) ease-out;
+  }
+
+  a,
+  button,
+  .button,
+  .file-picker,
+  ul.people li,
+  .card__summary > .icon {
+    transition: background-color var(--quick), border-color var(--quick), color var(--quick),
+      rotate var(--quick);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
 
 /* ---- the review panel: timeline and signals on one time axis ---------------------------------
    Each row is a label column and a time column, so a moment lines up from top to bottom. */
@@ -1123,8 +1293,6 @@ ul:where([aria-label]) li {
 .review__list {
   max-height: 50vh;
   overflow-y: auto;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
 }
 
 .review__list table {
@@ -1488,12 +1656,18 @@ th {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .login__panel {
-    order: -1;
+  body:has(.login) {
+    background: var(--scene-login-narrow);
   }
 
-  .login__picture {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
     padding: var(--space-6);
+  }
+
+  .login__panel {
+    order: -1;
   }
 
   .login__headline {
@@ -1591,8 +1765,12 @@ th {
     white-space: nowrap;
   }
 
-  .login__picture {
-    padding: var(--space-6) var(--space-4);
+  .login {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .login__panel {
+    padding: var(--space-6) var(--space-5);
   }
 
   .page {

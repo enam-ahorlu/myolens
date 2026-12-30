@@ -275,7 +275,9 @@ export function SessionPage() {
   usePageTitle(recordedAt ? `Session, uploaded ${recordedAt}` : "Upload a session");
 
   return (
-    <div className={bouts.length > 0 ? "page page--wide" : "page"}>
+    <div className={
+        bouts.length > 0 ? "page page--wide" : session || sessionId ? "page" : "page page--main-aside"
+      }>
       <PageHeader
         title={recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}
         icon="wave"

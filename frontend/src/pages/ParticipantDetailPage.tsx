@@ -21,6 +21,7 @@ import { CalibrationTiles } from "../components/CalibrationTiles";
 import { CardTitle } from "../components/CardTitle";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
+import { MovementStrip } from "../components/MovementStrip";
 import { PageHeader } from "../components/PageHeader";
 import { SessionStatusChip } from "../components/SessionStatusChip";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
@@ -136,7 +137,7 @@ export function ParticipantDetailPage() {
 
   return (
     <div className="page">
-      {!participant && allParticipants}
+      {!participant && <PageHeader title="Participant" icon="person" crumb={allParticipants} />}
       {error && (
         <p role="alert">
           {error}
@@ -193,6 +194,7 @@ export function ParticipantDetailPage() {
                 <thead>
                   <tr>
                     <th>Uploaded</th>
+                    <th className="cell--spare cell--strip">Movements</th>
                     <th className="cell--spare">Duration</th>
                     <th>Status</th>
                     <th>
@@ -204,6 +206,9 @@ export function ParticipantDetailPage() {
                   {sessions.map((session) => (
                     <tr key={session.id}>
                       <td>{formatDateTime(session.created_at)}</td>
+                      <td className="cell--spare cell--strip">
+                        {session.status !== "uploaded" && <MovementStrip sessionId={session.id} />}
+                      </td>
                       <td className="cell--spare">{session.duration_seconds.toFixed(1)} s</td>
                       <td>
                         <SessionStatusChip status={session.status} />

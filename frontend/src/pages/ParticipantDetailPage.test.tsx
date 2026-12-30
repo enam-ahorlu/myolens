@@ -28,6 +28,7 @@ vi.mock("../lib/api", async () => {
       editParticipant: (id: string, body: unknown) => editParticipant(id, body),
       deleteParticipant: (id: string) => deleteParticipant(id),
       getActiveCalibration: (id: string) => getActiveCalibration(id),
+      getSession: () => new Promise(() => undefined),
       listParticipantSessions: (id: string) => listParticipantSessions(id),
     },
   };

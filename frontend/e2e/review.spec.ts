@@ -26,7 +26,7 @@ async function addCalibratedParticipant(page: Page) {
   await page.getByLabel("Sex").selectOption("undisclosed");
   await page.getByLabel("Affected side").selectOption("none");
   await page.locator("form button[type=submit]").click();
-  await page.getByRole("link", { name: "E2E-1" }).click();
+  await page.getByRole("link", { name: "E2E-1", exact: true }).click();
   await page.getByRole("link", { name: /^calibration/i }).click();
   await page.getByLabel("Calibration CSV").setInputFiles(demo("demo_Sub13_calibration.csv.gz"));
   await page.locator("form button[type=submit]").click();

@@ -57,16 +57,6 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <CardTitle icon="layers">Active model</CardTitle>
-            <p className="muted">
-              {card.active_predictor} &middot; {card.active_version}
-            </p>
-            <p className="muted break-anywhere">
-              SHA-256: {card.active_sha256}
-            </p>
-          </section>
-
-          <section className="card">
             <CardTitle icon="chart">Accuracy: leave-one-subject-out, 40 subjects</CardTitle>
             <div className="figures">
               {card.loso_accuracy.map((regime) => (
@@ -123,27 +113,37 @@ export function ModelCardPage() {
             </p>
           </section>
 
-          <section className="card">
-            <CardTitle icon="people">Held-out validation</CardTitle>
-            <p className="muted">
-              {card.held_out_validation.training_subjects_n} training subjects, held out subjects{" "}
-              {card.held_out_validation.holdout_subjects.join(", ")} &middot;{" "}
-              {card.held_out_validation.n_windows} windows &middot; seed{" "}
-              {card.held_out_validation.seed}
-            </p>
-          </section>
-
-          <section className="card">
-            <CardTitle icon="dial">Training protocol</CardTitle>
-            <p className="muted">
-              Prepared {formatDate(card.training_protocol.created_utc)} &middot;{" "}
-              {card.training_protocol.window_ms} ms window, {card.training_protocol.step_ms} ms
-              step &middot; band-pass {card.training_protocol.bandpass_hz.join("-")} Hz, order{" "}
-              {card.training_protocol.bandpass_order} &middot; {card.training_protocol.envelope_ms}{" "}
-              ms envelope
-            </p>
-            <p className="muted">Normalisation: {card.training_protocol.normalisation_mode}</p>
-          </section>
+          <div className="trio">
+            <section className="card">
+              <CardTitle icon="layers">Active model</CardTitle>
+              <p className="muted">
+                {card.active_predictor} &middot; {card.active_version}
+              </p>
+              <p className="muted break-anywhere">
+                SHA-256: {card.active_sha256}
+              </p>
+            </section>
+            <section className="card">
+              <CardTitle icon="people">Held-out validation</CardTitle>
+              <p className="muted">
+                {card.held_out_validation.training_subjects_n} training subjects, held out subjects{" "}
+                {card.held_out_validation.holdout_subjects.join(", ")} &middot;{" "}
+                {card.held_out_validation.n_windows} windows &middot; seed{" "}
+                {card.held_out_validation.seed}
+              </p>
+            </section>
+            <section className="card">
+              <CardTitle icon="dial">Training protocol</CardTitle>
+              <p className="muted">
+                Prepared {formatDate(card.training_protocol.created_utc)} &middot;{" "}
+                {card.training_protocol.window_ms} ms window, {card.training_protocol.step_ms} ms
+                step &middot; band-pass {card.training_protocol.bandpass_hz.join("-")} Hz, order{" "}
+                {card.training_protocol.bandpass_order} &middot; {card.training_protocol.envelope_ms}{" "}
+                ms envelope
+              </p>
+              <p className="muted">Normalisation: {card.training_protocol.normalisation_mode}</p>
+            </section>
+          </div>
 
           <section className="card">
             <CardTitle icon="electrode">Montage &amp; classes</CardTitle>

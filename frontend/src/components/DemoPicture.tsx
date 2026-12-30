@@ -11,6 +11,14 @@ const SHORT: Record<Task, string> = {
   WAK: "Walking",
 };
 
+/** The movements as one band, each colour held through its middle and melting into the next. */
+const MELT = 12;
+const BLEND = `linear-gradient(90deg, ${DEMO_BOUTS.map(
+  ({ task, start, end }, i) =>
+    `${TASK_COLOUR_VAR[task]} ${(i ? start + MELT : 0) / 10}%, ` +
+    `${TASK_COLOUR_VAR[task]} ${(i < DEMO_BOUTS.length - 1 ? end - MELT : 1000) / 10}%`,
+).join(", ")})`;
+
 export function DemoPicture() {
   return (
     <figure className="demo">
@@ -24,12 +32,9 @@ export function DemoPicture() {
           </div>
         ))}
       </div>
-      <div className="demo__bouts" aria-hidden="true">
+      <div className="demo__bouts" aria-hidden="true" style={{ backgroundImage: BLEND }}>
         {DEMO_BOUTS.map(({ task, start, end }) => (
-          <span
-            key={start}
-            style={{ flexGrow: end - start, backgroundColor: TASK_COLOUR_VAR[task] }}
-          >
+          <span key={start} style={{ flexGrow: end - start }}>
             {SHORT[task]}
           </span>
         ))}

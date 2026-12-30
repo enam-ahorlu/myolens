@@ -126,8 +126,16 @@ headline and the model card's accuracy figures.
 
 ## The December 2026 redesign
 
-- **One dark surface.** `--bg-ink`, a deep and quiet teal, carries the top bar and the picture on the
-  sign-in page. It is dark rather than vivid, so the task colours stay the only vivid fills.
+- **One scene.** The top bar, the notice and the page title share one deep teal (`--bg-ink`), which
+  fades through the brand's own hue into the canvas behind the first cards (`--scene-fade`). There is
+  no hard edge between them. Faint muscle signals sit in it. The sign-in page is one scene from edge
+  to edge, with the form as frosted glass on top. The scene is dark or pale but never vivid, so the
+  task colours stay the only vivid fills.
+- **Solid where work happens.** Cards, tables, the timeline and the signals keep crisp edges. The
+  movements melt into each other only in the sign-in picture, never on data under review.
+- **The notice is amber text on the scene** (`--text-notice-on-ink`), on every page as before.
+- **Two columns where a page would be half empty**: the page's main job on the left, what supports it
+  on the right (`.page--main-aside`).
 - **The sign-in picture is real output.** Six muscles and eight movements from the demonstration
   recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`.
 - **One icon set**, drawn in `components/Icon.tsx`. Icons are decorative and always beside words.
@@ -147,7 +155,8 @@ re-deriving and re-verifying every task and status colour against a dark surface
 entire analysis above done a second time, for an item that carries no marks and no clinical
 benefit.
 
-**No motion.** Nothing in the interface animates.
+**No movement.** A page fades in and controls ease between their states. Nothing slides or bounces,
+and people who ask their system for less motion get none.
 
 **No shadow-heavy elevation.** Borders carry structure. A page of drop-shadowed cards reads as a
 page of floating objects; a clinical table should read as one surface.

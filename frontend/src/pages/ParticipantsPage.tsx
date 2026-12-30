@@ -13,6 +13,7 @@ import { ApiError, api, type AffectedSide, type AgeBand, type Participant, type 
 import { CardTitle } from "../components/CardTitle";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
+import { RecentRecordings } from "../components/RecentRecordings";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
 import { usePageTitle } from "../lib/pageTitle";
 
@@ -73,58 +74,61 @@ export function ParticipantsPage() {
   );
 
   return (
-    <div className="page page--split">
+    <div className="page page--main-aside">
       <PageHeader title="Participants" icon="people">
         <p className="page-header__sub">Open a participant to calibrate, upload or review.</p>
       </PageHeader>
-      <section className="card">
-        <CardTitle icon="people">My participants</CardTitle>
-        {loadError && (
-          <p role="alert">
-            {loadError}
-          </p>
-        )}
-        {participants === null && !loadError && <p className="muted">Loading…</p>}
-        {participants?.length === 0 && (
-          <div className="empty">
-            <span className="tile-icon tile-icon--large">
-              <Icon name="addPerson" size={24} />
-            </span>
-            <p>No participants registered yet.</p>
-            <p className="muted">Register the first one with the form on this page.</p>
-          </div>
-        )}
-        {participants && participants.length >= SEARCH_FROM && (
-          <div className="field">
-            <label htmlFor="participant-search">Find by code</label>
-            <input
-              id="participant-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        )}
-        {participants && participants.length > 0 && shown.length === 0 && (
-          <p className="muted">No participant code contains &ldquo;{search.trim()}&rdquo;.</p>
-        )}
-        {shown.length > 0 && (
-          <ul aria-label="Participants" className="people">
-            {shown.map((p) => (
-              <li key={p.id}>
-                <span className="tile-icon">
-                  <Icon name="person" />
-                </span>
-                <span className="people__text">
-                  <Link to={`/participants/${p.id}`}>{p.code}</Link>
-                  <span className="muted">{describeParticipant(p)}</span>
-                </span>
-                <Icon name="chevron" />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="stack">
+        {participants && <RecentRecordings participants={participants} />}
+        <section className="card">
+          <CardTitle icon="people">My participants</CardTitle>
+          {loadError && (
+            <p role="alert">
+              {loadError}
+            </p>
+          )}
+          {participants === null && !loadError && <p className="muted">Loading…</p>}
+          {participants?.length === 0 && (
+            <div className="empty">
+              <span className="tile-icon tile-icon--large">
+                <Icon name="addPerson" size={24} />
+              </span>
+              <p>No participants registered yet.</p>
+              <p className="muted">Register the first one with the form on this page.</p>
+            </div>
+          )}
+          {participants && participants.length >= SEARCH_FROM && (
+            <div className="field">
+              <label htmlFor="participant-search">Find by code</label>
+              <input
+                id="participant-search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          )}
+          {participants && participants.length > 0 && shown.length === 0 && (
+            <p className="muted">No participant code contains &ldquo;{search.trim()}&rdquo;.</p>
+          )}
+          {shown.length > 0 && (
+            <ul aria-label="Participants" className="people">
+              {shown.map((p) => (
+                <li key={p.id}>
+                  <span className="tile-icon">
+                    <Icon name="person" />
+                  </span>
+                  <span className="people__text">
+                    <Link to={`/participants/${p.id}`}>{p.code}</Link>
+                    <span className="muted">{describeParticipant(p)}</span>
+                  </span>
+                  <Icon name="chevron" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       <section className="card">
         <CardTitle icon="addPerson">Register a participant</CardTitle>
