@@ -104,10 +104,11 @@ Rather than keep tuning hexes, the collision was removed by construction:
 
 - **Task colours are the only saturated fills in the product.** They appear on the segmentation
   timeline and on task badges, and nowhere else.
-- **Status is a chip**, a pale tint behind dark text, always with an icon and a word
-  ("Insufficient", "Refused", "Sufficient"). It is never a large saturated block.
+- **Status is a small seal and a word in ink** ("Awaiting review", "Approved", "Insufficient"). Each state has
+  its own shape: a half-filled ring for waiting, a champagne tick on midnight for approved, a diamond for a
+  caution, a crossed disc for a refusal, a barred ring for excluded. It is never a block of colour.
 
-A burnt-orange bout block and an amber-tinted pill reading "Advisory" are not confusable objects
+A burnt-orange bout block and an amber diamond beside the word "Advisory" are not confusable objects
 even though their base hues are close, because they differ in size, chroma, shape, and in
 carrying a word. This also satisfies the rule that refusal and advisory must never be separable
 by hue alone: `#7F1D1D` and `#B45309` are 18.6 L\* apart, carry different icons, and say different

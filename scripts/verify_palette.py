@@ -33,7 +33,7 @@ import math
 
 # --------------------------------------------------------------------------------------------
 # The palette. Task colours are the ONLY saturated fills in the product; status is expressed as
-# a tinted chip with an icon and a word, in a lower-chroma register, and therefore does not
+# a small seal beside a word in ink, and therefore does not
 # compete with these for hue. See docs/DESIGN_TOKENS.md for why that separation exists.
 # --------------------------------------------------------------------------------------------
 TASK = {
@@ -54,7 +54,6 @@ NIGHT = "#0B1A20"
 STATUS = {
     "status/flag": "#7F1D1D",  # refusal  - the system will not proceed
     "status/warn": "#B45309",  # advisory - the system proceeds, with a named caveat
-    "status/ok": "#15803D",    # verified, sufficient, approved
 }
 BRAND = {"brand/primary": "#0E5566"}
 
@@ -66,8 +65,7 @@ WHITE = "#FFFFFF"
 # task badge actually renders, but not "an automated check" of the product's contrast in any
 # broader sense. These are the foreground/background pairs every other screen actually renders,
 # read straight out of global.css/tokens.css/StatusChip.tsx, so a token change that quietly
-# breaks body text, a button, or a status chip's *tinted* background (as opposed to the raw hex
-# against white, which is not how status colours are ever shown) fails CI here too.
+# breaks body text, a button, or a status seal fails CI here too.
 # --------------------------------------------------------------------------------------------
 TEXT_PAIRS = {
     "text-primary on bg-canvas (page background)": ("#0B1A20", "#F1F4F3"),
@@ -84,11 +82,12 @@ TEXT_PAIRS = {
     "text-on-fill on ink-hover (button hover)": ("#FFFFFF", "#1E3540"),
     "night-text on night-raised (current page in the frame)": ("#F2F5F4", "#15282F"),
     "night-text-soft on night (frame links, sign-in text)": ("#A9BBC0", "#0B1A20"),
-    "champagne on night (notice on the sign-in page)": ("#C9B483", "#0B1A20"),
-    "status-flag on its own tint (refusal chip, as rendered)": ("#7F1D1D", "#FEF2F2"),
-    "status-warn on its own tint (advisory chip, as rendered)": ("#B45309", "#FFFAEB"),
-    "status-ok on its own tint (verified chip, as rendered)": ("#15803D", "#F0FDF4"),
-    "status-excluded on bg-subtle (excluded chip, as rendered)": ("#5B6167", "#EDF0EF"),
+    "champagne on night (sign-in notice, approved seal)": ("#C9B483", "#0B1A20"),
+    "status-flag on its own tint (error message)": ("#7F1D1D", "#FEF2F2"),
+    "status-warn on bg-surface (caution seal)": ("#B45309", "#FFFFFF"),
+    "bronze on bg-surface (waiting seal)": ("#8A6724", "#FFFFFF"),
+    "bronze on bg-canvas (waiting seal beside a title)": ("#8A6724", "#F1F4F3"),
+    "status-excluded on bg-subtle (excluded seal)": ("#5B6167", "#EDF0EF"),
 }
 
 # --------------------------------------------------------------------------------------------

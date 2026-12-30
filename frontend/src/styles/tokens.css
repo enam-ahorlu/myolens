@@ -63,6 +63,7 @@
   --night-text-soft: #A9BBC0;
   --night-edge: #56707A;
   --champagne: #C9B483;
+  --bronze: #8A6724;       /* champagne deep enough to read on white: waiting for someone */
   --line-drawing: #A9BFC7;
 
   /* ---- brand ------------------------------------------------------------------------- */
@@ -94,9 +95,6 @@
   --status-flag: #7F1D1D;         /* refusal  - the system will not proceed */
   --status-flag-tint: #FEF2F2;
   --status-warn: #B45309;         /* advisory - proceeds, with a named caveat */
-  --status-warn-tint: #FFFAEB;
-  --status-ok: #15803D;           /* verified, sufficient, approved */
-  --status-ok-tint: #F0FDF4;
   --status-excluded: #5B6167;     /* retained in the record, dropped from metrics */
 
   /* ---- spacing ------------------------------------------------------------------------ */

@@ -132,41 +132,63 @@ h1:focus,
   max-width: 110ch;
 }
 
-/* ---- status chips -------------------------------------------------------------------------
- * A pale tint behind dark text, always with an icon and a word. Never a saturated block --
- * that register belongs to the task colours alone.
+/* ---- status -------------------------------------------------------------------------------
+ * A small seal and a word in ink. Never a block of colour -- that belongs to the movements.
  */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
-  border: 1px solid transparent;
-  font-size: var(--text-label);
+  gap: var(--space-3);
+  vertical-align: middle;
+  color: var(--text-primary);
+  font-size: var(--text-small);
   font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-label);
   white-space: nowrap;
 }
 
-.chip--refusal {
-  background: var(--status-flag-tint);
-  color: var(--status-flag);
+.seal {
+  flex: none;
+}
+
+.seal__ground {
+  fill: var(--seal);
+}
+
+.seal__line {
+  fill: none;
+  stroke: var(--seal-line, var(--seal));
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The signed-off state carries the frame's own colours: champagne on midnight. */
+.chip--verified {
+  --seal: var(--night);
+  --seal-line: var(--champagne);
+}
+
+.chip--waiting {
+  --seal: var(--bronze);
 }
 
 .chip--advisory {
-  background: var(--status-warn-tint);
-  color: var(--status-warn);
+  --seal: var(--status-warn);
 }
 
-.chip--verified {
-  background: var(--status-ok-tint);
-  color: var(--status-ok);
+.chip--refusal {
+  --seal: var(--status-flag);
+  --seal-line: var(--text-on-fill);
 }
 
 .chip--excluded {
-  background: var(--bg-subtle);
-  color: var(--status-excluded);
+  --seal: var(--status-excluded);
+  color: var(--text-secondary);
+}
+
+/* One width in a list, so what stands beside them lines up from row to row. */
+.people .chip {
+  min-width: 8.5rem;
 }
 
 /* ---- task badges --------------------------------------------------------------------------
