@@ -121,8 +121,20 @@ Single windows, without the clean-up. The 500 ms network figures are the mean of
 
 **0.935 is the figure MyoLens reports**, because whole-session transductive normalisation is the regime MyoLens actually runs in. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
 
+### Continuous sessions (two other datasets)
+
+These are not the served models. The same method was trained on each dataset's own muscles, one person left out at a time, 10 people each, with 500 ms slices and the full clean-up. A bout is missed when none of its slices are right, and false when a found bout touches no true bout of that movement.
+
+| Dataset | Macro-F1 | Leaving out slices within 250 ms of a change | Bouts missed | Found bouts that are false |
+|---|---|---|---|---|
+| ENABL3S | 0.910 | 0.944 | 1.4% | 2.0% |
+| MyPredict 1 | 0.918 | 0.959 | 7.5% | 3.8% |
+
+More than half of the wrong slices lie within 250 ms of a change of movement. The start and end of a bout are therefore less certain than its label.
+
 ### Known failure modes
 
+- **Walking is recognised less well in older people.** On 30-second treadmill recordings from another laboratory, the served models labelled 97% of the time as walking in 70 adults aged 20 to 38, and 79% in 70 people aged 65 to 84 (71% in the men, 87% in the women). Walking speed did not explain it. Those sessions held only walking and two channels were filled by a neighbouring sensor, for both groups alike. The training data stops at age 33. Check every bout by hand in older people.
 - **Stairs and level walking are the harder classes**, at 0.91 to 0.92 F1 against 0.99 for sit-to-stand. Descending stairs is recognised least often, 90% of windows.
 - **Subject difficulty is a property of the data, not the model**, the same subjects are hard for every model tried (cross-model correlation r = 0.74–0.83). MyoLens surfaces a predicted-difficulty band from the OOD distance for this reason.
 - **Per-window classification alone produces physiologically impossible transitions.** MyoLens averages the probabilities of nine neighbouring windows, applies a 5-window majority vote and joins bouts under 0.75 s to a neighbour before constructing bouts (ADR-007). This layer is not part of the model.
