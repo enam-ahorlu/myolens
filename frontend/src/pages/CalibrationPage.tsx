@@ -18,6 +18,7 @@ import { PlacementGuide } from "../components/PlacementGuide";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { StatusChip, type StatusTone } from "../components/StatusChip";
 import { TASKS, TASK_LABEL } from "../lib/tasks";
+import { usePageTitle } from "../lib/pageTitle";
 
 type Phase = "idle" | "signing" | "uploading" | "registering";
 
@@ -36,6 +37,7 @@ export function CalibrationStatusBadge({ status }: { status: string }) {
 }
 
 export function CalibrationPage() {
+  usePageTitle("Calibration");
   const { participantId } = useParams<{ participantId: string }>();
   const [active, setActive] = useState<CalibrationOut | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function CalibrationPage() {
   return (
     <div className="page">
       {participantId && <ParticipantCrumb participantId={participantId} />}
-      <h2 className="page__title">Calibration</h2>
+      <h1 className="page__title">Calibration</h1>
 
       {loadError && (
         <p role="alert">
@@ -162,7 +164,7 @@ export function CalibrationPage() {
       <PlacementGuide />
 
       <section className="card">
-        <h3 className="card__title">Upload a new calibration capture</h3>
+        <h2 className="card__title">Upload a new calibration capture</h2>
         <p className="muted">
           A labelled CSV: the nine montage channels plus a <code>label</code> column, with several
           non-contiguous blocks per task. Uploading a new capture supersedes the current one. The

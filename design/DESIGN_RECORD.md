@@ -67,6 +67,8 @@ All four clear WCAG 2.1 AA against white text and remain separable under simulat
 
 Not a footer, not a modal shown once, not a tooltip. It is the second element on every screen, below the top bar and above all content, in amber, at all times. A reader who screenshots any single screen of this system and sends it to a colleague sends the disclaimer with it. This is the cheapest possible answer to the regulatory question and it costs 34 pixels.
 
+Since December 2026 the visible line is shorter ("Not a medical device. Not for diagnosis or treatment. Developed on healthy adults only."), and the full text opens from it. It is still on every screen and still cannot be dismissed.
+
 ### 3.2 Metrics are locked until a human approves
 
 The segmentation review screen carries an explicit gate: *"Metrics are locked until you approve, no activation or co-activation metric is computed from an unreviewed segmentation."* The approve button is disabled while flagged bouts remain unresolved. This is the design expression of the whole clinical argument, an 87.6% classifier is not a finding, it is a first draft.

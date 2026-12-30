@@ -19,6 +19,8 @@ function bout(overrides: Partial<BoutOut>): BoutOut {
     exclusion_reason: null,
     corrected: false,
     original_task: null,
+    runner_up: null,
+    checked: false,
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { IDLE_TIMEOUT_MS, useIdleTimeout } from "./idleTimeout";
+import { IDLE_TIMEOUT_MS, IDLE_WARNING_MS, useIdleTimeout } from "./idleTimeout";
 
 describe("useIdleTimeout (A5)", () => {
   beforeEach(() => {
@@ -65,5 +65,31 @@ describe("useIdleTimeout (A5)", () => {
       vi.advanceTimersByTime(IDLE_TIMEOUT_MS * 2);
     });
     expect(onTimeout).not.toHaveBeenCalled();
+  });
+
+  it("counts down the last two minutes, and any activity cancels it", () => {
+    const { result } = renderHook(() => useIdleTimeout(true, vi.fn()));
+    act(() => {
+      vi.advanceTimersByTime(IDLE_TIMEOUT_MS - IDLE_WARNING_MS - 1000);
+    });
+    expect(result.current).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(31_000);
+    });
+    expect(result.current).toBe(90);
+    act(() => {
+      window.dispatchEvent(new Event("keydown"));
+    });
+    expect(result.current).toBeNull();
+  });
+
+  it("does not let the first movement after a long sleep revive the session", () => {
+    const onTimeout = vi.fn();
+    renderHook(() => useIdleTimeout(true, onTimeout));
+    act(() => {
+      vi.setSystemTime(Date.now() + IDLE_TIMEOUT_MS * 2);
+      window.dispatchEvent(new Event("mousemove"));
+    });
+    expect(onTimeout).toHaveBeenCalledTimes(1);
   });
 });

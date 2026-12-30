@@ -1,9 +1,8 @@
 /**
  * One participant: the record itself, plus edit (PATCH) and delete (DELETE) -- the two
  * frozen-surface routes (§10) that had backend support but no screen. Editing reuses the same
- * field set as registration (`ParticipantsPage`'s create form); delete asks for confirmation
- * once via the platform's own dialog, since undoing a wrong participant delete isn't possible
- * from here and a silent one-click delete would be a bad trade for that.
+ * field set as registration (`ParticipantsPage`'s create form); delete asks first, naming the
+ * participant and what goes with them, since it cannot be undone from here.
  */
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -19,14 +18,17 @@ import {
   type Sex,
 } from "../lib/api";
 import { CalibrationStatusBadge } from "./CalibrationPage";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SessionStatusChip } from "../components/SessionStatusChip";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
 import { TASKS, TASK_LABEL } from "../lib/tasks";
+import { usePageTitle } from "../lib/pageTitle";
 
 export function ParticipantDetailPage() {
   const { participantId } = useParams<{ participantId: string }>();
   const navigate = useNavigate();
   const [participant, setParticipant] = useState<Participant | null>(null);
+  usePageTitle(participant ? `Participant ${participant.code}` : "Participant");
   const [error, setError] = useState<string | null>(null);
   const [calibration, setCalibration] = useState<CalibrationOut | null>(null);
   const [neverCalibrated, setNeverCalibrated] = useState(false);
@@ -42,6 +44,7 @@ export function ParticipantDetailPage() {
   const [saving, setSaving] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [askingDelete, setAskingDelete] = useState(false);
 
   useEffect(() => {
     if (!participantId) return;
@@ -106,7 +109,7 @@ export function ParticipantDetailPage() {
 
   async function handleDelete() {
     if (!participantId) return;
-    if (!window.confirm("Delete this participant? This cannot be undone.")) return;
+    setAskingDelete(false);
     setDeleteError(null);
     setDeleting(true);
     try {
@@ -133,7 +136,7 @@ export function ParticipantDetailPage() {
       {!participant && !error && <p className="muted">Loading…</p>}
       {participant && !editing && (
         <section className="card">
-          <h2 className="card__title">{participant.code}</h2>
+          <h1 className="card__title">{participant.code}</h1>
           <p className="muted">
             {describeParticipant(participant)}
           </p>
@@ -171,7 +174,7 @@ export function ParticipantDetailPage() {
           </div>
           {sessions.length > 0 && (
             <>
-              <h3 className="card__section">Recordings</h3>
+              <h2 className="card__section">Recordings</h2>
               <table>
                 <thead>
                   <tr>
@@ -207,7 +210,7 @@ export function ParticipantDetailPage() {
             <button
               type="button"
               className="link-button link-button--danger"
-              onClick={() => void handleDelete()}
+              onClick={() => setAskingDelete(true)}
               disabled={deleting}
             >
               {deleting ? "Deleting…" : "Delete"}
@@ -220,9 +223,26 @@ export function ParticipantDetailPage() {
           )}
         </section>
       )}
+      {participant && askingDelete && (
+        <ConfirmDialog
+          title={`Delete ${participant.code}?`}
+          confirmLabel={`Delete ${participant.code}`}
+          cancelLabel="Keep this participant"
+          danger
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setAskingDelete(false)}
+        >
+          <p>
+            {participant.code}
+            {sessions.length > 0 &&
+              `, with ${sessions.length === 1 ? "1 recording" : `${sessions.length} recordings`},`}{" "}
+            will no longer be reachable. You cannot undo this from the app.
+          </p>
+        </ConfirmDialog>
+      )}
       {participant && editing && (
         <section className="card">
-          <h2 className="card__title">Edit {participant.code}</h2>
+          <h1 className="card__title">Edit {participant.code}</h1>
           <form onSubmit={(event) => void handleSave(event)}>
             <label htmlFor="edit-code">Code</label>
             <input id="edit-code" required value={code} onChange={(e) => setCode(e.target.value)} />

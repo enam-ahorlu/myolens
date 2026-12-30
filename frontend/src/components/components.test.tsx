@@ -13,6 +13,15 @@ describe("the intended-use banner", () => {
     expect(screen.getByText(/not a medical device/i)).toBeInTheDocument();
   });
 
+  it("says the essential without opening anything", () => {
+    // A screenshot of any page has to carry the disclaimer, so the closed line stands on its own.
+    const { container } = render(<IntendedUseBanner />);
+    const line = container.querySelector("summary");
+    expect(container.querySelector("details")).not.toHaveAttribute("open");
+    expect(line).toHaveTextContent(/not a medical device/i);
+    expect(line).toHaveTextContent(/not for diagnosis or treatment/i);
+  });
+
   it("names the population the model was developed on", () => {
     render(<IntendedUseBanner />);
     expect(screen.getByRole("note")).toHaveTextContent(/40 healthy adults/i);

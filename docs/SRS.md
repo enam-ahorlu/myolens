@@ -157,9 +157,10 @@ never-cut list.
 
 ### 2.4 Operating environment
 
-Desktop or tablet browser at 768 px width and above. **Below 768 px is out of scope by decision,
-not by omission**: the segmentation timeline is the core interaction and is unusable at phone
-width, and a gait laboratory does not review recordings on a phone.
+Desktop, tablet or phone browser at 360 px width and above. Phones were out of scope until
+December 2026, because the segmentation timeline was unusable at that width. Zoom, and a list of
+bouts that scrolls on its own, removed the reason. A wide screen remains the better place to review
+a long recording.
 
 ### 2.5 Constraints
 
@@ -389,6 +390,8 @@ laboratory protocol's task ordering, not physiology).
 | E6 | Exclude a bout as artefact, transition or unobserved | Must | Excluded from metrics, retained in the record |
 | E7 | **Approve segmentation**, an explicit gate | Must | No metric computed or shown before approval |
 | E8 | Every correction audited with before, after and actor | Must | One audit entry per operation, test-verified |
+| E9 | Undo corrections in reverse order, and bring an excluded bout back (December 2026) | Should | The earlier state returns exactly, also after a reload |
+| E10 | Mark each bout as checked (December 2026) | Should | Kept across a reload; "I checked every bout" needs all of them |
 
 E2 is the mechanism by which a 0.935 macro-F1 becomes a usable workflow. A chronological queue
 would spend the clinician's attention uniformly across bouts the model is certain about.
@@ -437,7 +440,7 @@ would be one question away from being dismantled. Logged as TD-08 with a repayme
 | I2 | Firebase ID-token verification on every route | Must | Absent, expired or wrong-audience → 401 |
 | I3 | Rate limit per user per hour, on separate buckets for segmentation, session registration and signed-URL minting | Should | Over the limit → 429; exhausting one bucket does not consume another |
 | I4 | Structured JSON logging with no participant identifiers | Must | Log inspection test |
-| I5 | Responsive 1920 → 768 px | Should | Verified at three breakpoints |
+| I5 | Responsive 1920 → 360 px | Should | No sideways page scrolling at 360 px (browser test) |
 | I6 | WCAG 2.1 AA contrast | Should | Automated check |
 | I7 | Global error boundary | Must | A forced 500 → a usable message |
 

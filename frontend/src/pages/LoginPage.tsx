@@ -5,17 +5,19 @@
  */
 
 import { type FormEvent, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { usePageTitle } from "../lib/pageTitle";
 
 export function LoginPage() {
-  const { user, signIn, configured } = useAuth();
-  const navigate = useNavigate();
+  usePageTitle("Sign in");
+  const { user, signIn, configured, timedOut, resetPassword } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   if (user) {
     const redirectTo = (location.state as { from?: string } | null)?.from ?? "/";
@@ -27,8 +29,8 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
+      // The redirect above takes over once the user is known.
       await signIn(email, password);
-      navigate("/", { replace: true });
     } catch {
       // Firebase's own error messages are written for developers ("auth/wrong-password"), not
       // clinicians -- one deliberately vague message here rather than exposing which of email
@@ -39,10 +41,37 @@ export function LoginPage() {
     }
   }
 
+  async function handleReset() {
+    setError(null);
+    setResetSent(false);
+    if (!email.trim()) {
+      setError("Enter your email above first, then choose this again.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await resetPassword(email.trim());
+      setResetSent(true);
+    } catch (err) {
+      // An unknown address gets the same answer as a known one, for the reason given above.
+      const code = (err as { code?: string }).code;
+      if (code === "auth/user-not-found") setResetSent(true);
+      else if (code === "auth/invalid-email") setError("That does not look like an email address.");
+      else setError("The reset email could not be sent. Please try again in a few minutes.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="page">
       <section className="card" style={{ maxWidth: 360, margin: "0 auto" }}>
-        <h2 className="card__title">Sign in</h2>
+        <h1 className="card__title">Sign in</h1>
+        {timedOut && (
+          <p role="status">
+            You were signed out after 30 minutes without activity. Saved changes are kept.
+          </p>
+        )}
         {!configured && (
           <p className="muted">
             Firebase is not configured for this build -- see <code>.env.example</code>.
@@ -75,8 +104,22 @@ export function LoginPage() {
             </p>
           )}
           <button type="submit" disabled={!configured || submitting}>
-            {submitting ? "Signing in…" : "Sign in"}
+            {submitting ? "One moment…" : "Sign in"}
           </button>
+          <button
+            type="button"
+            className="link-button login__reset"
+            disabled={!configured || submitting}
+            onClick={() => void handleReset()}
+          >
+            Forgot your password?
+          </button>
+          {resetSent && (
+            <p role="status">
+              If {email.trim()} has an account, an email with a link to choose a new password is on
+              its way. Check the spam folder too.
+            </p>
+          )}
         </form>
       </section>
     </div>

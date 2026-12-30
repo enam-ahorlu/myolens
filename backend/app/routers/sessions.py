@@ -13,9 +13,11 @@ step, not this one -- segmenting a recording is not the same act as trusting its
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
+from uuid import uuid4
 
 import numpy as np
 from fastapi import APIRouter, Depends, Response
@@ -38,6 +40,7 @@ from app.domain.bouts import (
     exclude_bout,
     merge_bouts,
     relabel_bout,
+    restore_bout,
     split_bout,
 )
 from app.domain.calibration import restrict_to_calibrated
@@ -94,6 +97,15 @@ class InvalidCorrection(MyoLensError):
             code=ErrorCode.VALIDATION_FAILED,
             message=message,
             details=details or [],
+        )
+
+
+class NothingToUndo(MyoLensError):
+    def __init__(self) -> None:
+        super().__init__(
+            status_code=409,
+            code=ErrorCode.VALIDATION_FAILED,
+            message="There is no correction left to undo in this recording.",
         )
 
 
@@ -182,6 +194,9 @@ class BoutOut(BaseModel):
     exclusion_reason: str | None
     corrected: bool
     original_task: str | None
+    #: The movement that came second, so a close call can name both sides.
+    runner_up: str | None
+    checked: bool
 
     @staticmethod
     def from_domain(bout: Bout) -> BoutOut:
@@ -200,7 +215,16 @@ class BoutOut(BaseModel):
             exclusion_reason=bout.exclusion_reason,
             corrected=bout.corrected,
             original_task=bout.original_task,
+            runner_up=bout.runner_up,
+            checked=bout.checked,
         )
+
+
+class UndoOut(BaseModel):
+    """The correction that undo would take back next."""
+
+    op: str
+    start_ms: float
 
 
 class SegmentationOut(BaseModel):
@@ -209,6 +233,7 @@ class SegmentationOut(BaseModel):
     flagged_count: int
     #: The tasks a bout may be relabelled to, so the client never offers one E3 would refuse.
     calibrated_tasks: list[str]
+    undo: UndoOut | None = None
 
 
 class EnvelopeOut(BaseModel):
@@ -220,12 +245,13 @@ class EnvelopeOut(BaseModel):
 
 
 class BoutCorrection(BaseModel):
-    """A single review operation (E3-E6). Exactly one operation per request -- fields not used
-    by ``op`` are ignored rather than validated, keeping the four operations' payloads simple
-    instead of forcing a discriminated-union schema onto callers for what is, in practice, four
-    small and unrelated shapes."""
+    """A single review operation (E3-E6, and marking a bout checked).
 
-    op: Literal["relabel", "split", "merge", "exclude"]
+    Exactly one operation per request -- fields not used by ``op`` are ignored rather than
+    validated, keeping the operations' payloads simple instead of forcing a discriminated-union
+    schema onto callers for what is, in practice, a handful of small and unrelated shapes."""
+
+    op: Literal["relabel", "split", "merge", "exclude", "restore", "check", "uncheck"]
     task: str | None = None  # relabel: the new task
     at_window: int | None = None  # split: absolute window index the second half starts at
     neighbor_bout_id: str | None = None  # merge: the adjacent same-label bout to merge with
@@ -235,6 +261,7 @@ class BoutCorrection(BaseModel):
 class BoutCorrectionOut(BaseModel):
     bouts: list[BoutOut]
     removed_bout_ids: list[str]
+    undo: UndoOut | None = None
 
 
 class CoContractionOut(BaseModel):
@@ -525,6 +552,7 @@ def get_session(session_id: str, user: UserDep, store: StoreDep) -> Segmentation
         bouts=[BoutOut.from_domain(b) for b in bouts],
         flagged_count=sum(1 for b in bouts if b.flagged),
         calibrated_tasks=list(_calibrated_tasks(load_active(store, session.participant_id))),
+        undo=_undo_out(_latest_correction(store, session.id)),
     )
 
 
@@ -616,6 +644,7 @@ def segment_session(
     # A repeat run replaces the earlier proposal. Its bouts, corrections included, stay in the
     # audit entry's ``before``.
     previous = store.query(COLLECTIONS.BOUTS, sessionId=session.id)
+    corrections = store.query(COLLECTIONS.CORRECTIONS, sessionId=session.id)
     _commit(
         store,
         audit.record(
@@ -628,6 +657,7 @@ def segment_session(
         ),
         [
             *(Write(COLLECTIONS.BOUTS, doc["id"], None) for doc in previous),
+            *(Write(COLLECTIONS.CORRECTIONS, doc["id"], None) for doc in corrections),
             *(_bout_write(bout) for bout in bouts),
             Write(COLLECTIONS.SESSIONS, session.id, updated.to_document()),
             Write(COLLECTIONS.ENVELOPES, session.id, trace),
@@ -674,7 +704,7 @@ def get_session_envelope(
 @router.patch(
     "/v1/sessions/{session_id}/bouts/{bout_id}",
     response_model=BoutCorrectionOut,
-    summary="Correct one bout: relabel, split, merge, or exclude (E3-E6)",
+    summary="Correct one bout: relabel, split, merge, exclude or restore, or mark it checked",
 )
 def correct_bout(
     session_id: str, bout_id: str, body: BoutCorrection, user: UserDep, store: StoreDep
@@ -687,6 +717,61 @@ def correct_bout(
 
     bout = _load_bout(store, session.id, bout_id)
 
+    if body.op in ("check", "uncheck"):
+        # A note about the review, not a change to the segmentation, so there is nothing to undo.
+        updated = replace(bout, checked=body.op == "check")
+        entry = audit.record(
+            actor=user.uid,
+            action=f"bout.{body.op}",
+            target_type="bout",
+            target_id=bout.id,
+            before={"checked": bout.checked},
+            after={"checked": updated.checked},
+        )
+        _commit(store, entry, [_bout_write(updated)])
+        latest = _latest_correction(store, session.id)
+        return BoutCorrectionOut(
+            bouts=[BoutOut.from_domain(updated)], removed_bout_ids=[], undo=_undo_out(latest)
+        )
+
+    if body.op == "split":
+        if body.at_window is None:
+            raise InvalidCorrection("split requires 'at_window'")
+        try:
+            first, second = split_bout(bout, body.at_window)
+        except ValueError as exc:
+            raise InvalidCorrection(str(exc)) from exc
+        return _correct(
+            store,
+            user,
+            op="split",
+            old=[bout],
+            new=[first, second],
+            before=bout.to_document(),
+            after={"first": first.to_document(), "second": second.to_document()},
+        )
+
+    if body.op == "merge":
+        if body.neighbor_bout_id is None:
+            raise InvalidCorrection("merge requires 'neighbor_bout_id'")
+        neighbor = _load_bout(store, session.id, body.neighbor_bout_id)
+        earlier, later = (
+            (bout, neighbor) if bout.start_window < neighbor.start_window else (neighbor, bout)
+        )
+        try:
+            merged = merge_bouts(earlier, later)
+        except ValueError as exc:
+            raise InvalidCorrection(str(exc)) from exc
+        return _correct(
+            store,
+            user,
+            op="merge",
+            old=[earlier, later],
+            new=[merged],
+            before={"earlier": earlier.to_document(), "later": later.to_document()},
+            after=merged.to_document(),
+        )
+
     if body.op == "relabel":
         if body.task is None:
             raise InvalidCorrection("relabel requires 'task'")
@@ -697,87 +782,124 @@ def correct_bout(
                 details=[{"task": body.task, "calibrated_tasks": list(calibrated)}],
             )
         updated = relabel_bout(bout, body.task)
-        _commit(
-            store,
-            audit.record(
-                actor=user.uid,
-                action="bout.relabel",
-                target_type="bout",
-                target_id=bout.id,
-                before=bout.to_document(),
-                after=updated.to_document(),
-            ),
-            [_bout_write(updated)],
-        )
-        return BoutCorrectionOut(bouts=[BoutOut.from_domain(updated)], removed_bout_ids=[])
-
-    if body.op == "exclude":
+    elif body.op == "exclude":
         if body.reason is None:
             raise InvalidCorrection("exclude requires 'reason'")
         updated = exclude_bout(bout, ExclusionReason(body.reason))
-        _commit(
-            store,
-            audit.record(
-                actor=user.uid,
-                action="bout.exclude",
-                target_type="bout",
-                target_id=bout.id,
-                before=bout.to_document(),
-                after=updated.to_document(),
-            ),
-            [_bout_write(updated)],
-        )
-        return BoutCorrectionOut(bouts=[BoutOut.from_domain(updated)], removed_bout_ids=[])
-
-    if body.op == "split":
-        if body.at_window is None:
-            raise InvalidCorrection("split requires 'at_window'")
-        try:
-            first, second = split_bout(bout, body.at_window)
-        except ValueError as exc:
-            raise InvalidCorrection(str(exc)) from exc
-        _commit(
-            store,
-            audit.record(
-                actor=user.uid,
-                action="bout.split",
-                target_type="bout",
-                target_id=bout.id,
-                before=bout.to_document(),
-                after={"first": first.to_document(), "second": second.to_document()},
-            ),
-            [_bout_write(first), _bout_write(second)],
-        )
-        return BoutCorrectionOut(
-            bouts=[BoutOut.from_domain(first), BoutOut.from_domain(second)], removed_bout_ids=[]
-        )
-
-    # op == "merge"
-    if body.neighbor_bout_id is None:
-        raise InvalidCorrection("merge requires 'neighbor_bout_id'")
-    neighbor = _load_bout(store, session.id, body.neighbor_bout_id)
-    earlier, later = (
-        (bout, neighbor) if bout.start_window < neighbor.start_window else (neighbor, bout)
+    else:
+        updated = restore_bout(bout)
+    return _correct(
+        store,
+        user,
+        op=body.op,
+        old=[bout],
+        new=[updated],
+        before=bout.to_document(),
+        after=updated.to_document(),
     )
-    try:
-        merged = merge_bouts(earlier, later)
-    except ValueError as exc:
-        raise InvalidCorrection(str(exc)) from exc
 
-    removed_id = later.id if merged.id == earlier.id else earlier.id
+
+def _correct(
+    store: DocumentStore,
+    user: CurrentUser,
+    *,
+    op: str,
+    old: list[Bout],
+    new: list[Bout],
+    before: dict,
+    after: dict,
+) -> BoutCorrectionOut:
+    """Replace ``old`` with ``new``, with an audit entry and a record that undo can restore."""
+    kept = {bout.id for bout in new}
+    removed = [bout.id for bout in old if bout.id not in kept]
+    correction = {
+        "id": str(uuid4()),
+        "sessionId": old[0].session_id,
+        "op": op,
+        "startMs": old[0].start_ms,
+        "createdAt": datetime.now(UTC).isoformat(timespec="microseconds"),
+        "before": [bout.to_document() for bout in old],
+        "after": [bout.id for bout in new],
+    }
+    entry = audit.record(
+        actor=user.uid,
+        action=f"bout.{op}",
+        target_type="bout",
+        target_id=new[0].id,
+        before=before,
+        after=after,
+    )
     _commit(
         store,
-        audit.record(
-            actor=user.uid,
-            action="bout.merge",
-            target_type="bout",
-            target_id=merged.id,
-            before={"earlier": earlier.to_document(), "later": later.to_document()},
-            after=merged.to_document(),
-        ),
-        [_bout_write(merged), Write(COLLECTIONS.BOUTS, removed_id, None)],
+        entry,
+        [
+            *(_bout_write(bout) for bout in new),
+            *(Write(COLLECTIONS.BOUTS, bout_id, None) for bout_id in removed),
+            Write(COLLECTIONS.CORRECTIONS, correction["id"], correction),
+        ],
     )
-    return BoutCorrectionOut(bouts=[BoutOut.from_domain(merged)], removed_bout_ids=[removed_id])
+    return BoutCorrectionOut(
+        bouts=[BoutOut.from_domain(bout) for bout in new],
+        removed_bout_ids=removed,
+        undo=_undo_out(correction),
+    )
+
+
+def _latest_correction(store: DocumentStore, session_id: str) -> dict | None:
+    corrections = store.query(COLLECTIONS.CORRECTIONS, sessionId=session_id)
+    return max(corrections, key=lambda c: c["createdAt"], default=None)
+
+
+def _undo_out(correction: dict | None) -> UndoOut | None:
+    if correction is None:
+        return None
+    return UndoOut(op=correction["op"], start_ms=correction["startMs"])
+
+
+@router.post(
+    "/v1/sessions/{session_id}/undo",
+    response_model=BoutCorrectionOut,
+    summary="Take back the latest correction (relabel, split, merge, exclude or restore)",
+)
+def undo_correction(session_id: str, user: UserDep, store: StoreDep) -> BoutCorrectionOut:
+    """Corrections come back strictly in reverse order, so the bouts a correction replaced can
+    always be put back without colliding with a later one."""
+    session = _load_session(store, user, session_id)
+    if session.status == SessionStatus.UPLOADED:
+        raise SegmentationNotReady(session.id)
+    if session.status == SessionStatus.APPROVED:
+        raise SegmentationLocked(session.id)
+
+    correction = _latest_correction(store, session.id)
+    if correction is None:
+        raise NothingToUndo()
+
+    restored = [Bout.from_document(doc) for doc in correction["before"]]
+    back = {bout.id for bout in restored}
+    removed = [bout_id for bout_id in correction["after"] if bout_id not in back]
+    replaced = [store.get(COLLECTIONS.BOUTS, bout_id) for bout_id in correction["after"]]
+    entry = audit.record(
+        actor=user.uid,
+        action="bout.undo",
+        target_type="bout",
+        target_id=restored[0].id,
+        before={"op": correction["op"], "bouts": [doc for doc in replaced if doc is not None]},
+        after={"bouts": correction["before"]},
+    )
+    _commit(
+        store,
+        entry,
+        [
+            *(_bout_write(bout) for bout in restored),
+            *(Write(COLLECTIONS.BOUTS, bout_id, None) for bout_id in removed),
+            Write(COLLECTIONS.CORRECTIONS, correction["id"], None),
+        ],
+    )
+    return BoutCorrectionOut(
+        bouts=[BoutOut.from_domain(bout) for bout in restored],
+        removed_bout_ids=removed,
+        undo=_undo_out(_latest_correction(store, session.id)),
+    )
 
 
 @router.post(

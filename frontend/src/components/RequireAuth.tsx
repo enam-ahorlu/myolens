@@ -7,17 +7,18 @@
  */
 
 import type { ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading, configured } = useAuth();
+  const { pathname } = useLocation();
 
   if (!configured) {
     return (
       <div className="page">
         <section className="card">
-          <h2 className="card__title">Firebase is not configured</h2>
+          <h1 className="card__title">Firebase is not configured</h1>
           <p className="muted">
             Copy <code>.env.example</code> to <code>.env.local</code> and fill in the{" "}
             <code>VITE_FIREBASE_*</code> values from the Firebase console (Project settings &gt;
@@ -37,7 +38,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: pathname }} />;
   }
 
   return <>{children}</>;

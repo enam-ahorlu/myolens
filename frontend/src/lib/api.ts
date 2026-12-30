@@ -221,6 +221,16 @@ export interface BoutOut {
   exclusion_reason: string | null;
   corrected: boolean;
   original_task: string | null;
+  /** The movement that came second. `null` on recordings segmented before it was kept. */
+  runner_up: string | null;
+  /** A reviewer marked this bout as checked, or decided its movement by relabelling it. */
+  checked: boolean;
+}
+
+/** The correction that undo would take back next. */
+export interface UndoOut {
+  op: string;
+  start_ms: number;
 }
 
 export interface SegmentationOut {
@@ -228,6 +238,7 @@ export interface SegmentationOut {
   bouts: BoutOut[];
   flagged_count: number;
   calibrated_tasks: string[];
+  undo: UndoOut | null;
 }
 
 /** Peak muscle activity per time bin, as a percentage of calibration. A channel is `null` when its
@@ -246,11 +257,15 @@ export type BoutCorrection =
   | { op: "relabel"; task: string }
   | { op: "split"; at_window: number }
   | { op: "merge"; neighbor_bout_id: string }
-  | { op: "exclude"; reason: ExclusionReason };
+  | { op: "exclude"; reason: ExclusionReason }
+  | { op: "restore" }
+  | { op: "check" }
+  | { op: "uncheck" };
 
 export interface BoutCorrectionOut {
   bouts: BoutOut[];
   removed_bout_ids: string[];
+  undo: UndoOut | null;
 }
 
 // ---- Results: metrics (F1), export (G1) ----------------------------------------------------
@@ -445,6 +460,9 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(correction),
     }),
+
+  undoCorrection: (sessionId: string) =>
+    request<BoutCorrectionOut>(`/v1/sessions/${sessionId}/undo`, { method: "POST" }),
 
   approveSession: (sessionId: string, allChecked: boolean) =>
     request<SessionOut>(`/v1/sessions/${sessionId}/approve`, {

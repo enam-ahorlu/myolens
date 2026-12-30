@@ -11,20 +11,22 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api, type AffectedSide, type AgeBand, type Participant, type Sex } from "../lib/api";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
+import { usePageTitle } from "../lib/pageTitle";
 
 /** Below this many participants the whole list is visible at once, and a search box is clutter. */
 const SEARCH_FROM = 6;
 
 export function ParticipantsPage() {
+  usePageTitle("Participants");
   const [participants, setParticipants] = useState<Participant[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
 
   const [code, setCode] = useState("");
-  const [ageBand, setAgeBand] = useState<AgeBand>("30_44");
-  const [sex, setSex] = useState<Sex>("undisclosed");
-  const [side, setSide] = useState<AffectedSide>("none");
+  const [ageBand, setAgeBand] = useState<AgeBand | "">("");
+  const [sex, setSex] = useState<Sex | "">("");
+  const [side, setSide] = useState<AffectedSide | "">("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -44,11 +46,16 @@ export function ParticipantsPage() {
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
+    // The form marks these as required. This is for the type checker.
+    if (!ageBand || !sex || !side) return;
     setFormError(null);
     setSubmitting(true);
     try {
       await api.createParticipant({ code, age_band: ageBand, sex, affected_side: side, notes });
       setCode("");
+      setAgeBand("");
+      setSex("");
+      setSide("");
       setNotes("");
       await refresh();
     } catch (err) {
@@ -64,6 +71,7 @@ export function ParticipantsPage() {
 
   return (
     <div className="page page--split">
+      <h1 className="page__title">Participants</h1>
       <section className="card">
         <h2 className="card__title">My participants</h2>
         {loadError && (
@@ -111,7 +119,15 @@ export function ParticipantsPage() {
             onChange={(e) => setCode(e.target.value)}
           />
           <label htmlFor="age-band">Age band</label>
-          <select id="age-band" value={ageBand} onChange={(e) => setAgeBand(e.target.value as AgeBand)}>
+          <select
+            id="age-band"
+            required
+            value={ageBand}
+            onChange={(e) => setAgeBand(e.target.value as AgeBand)}
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
             {AGE_BANDS.map((band) => (
               <option key={band} value={band}>
                 {formatBand(band)}
@@ -119,7 +135,10 @@ export function ParticipantsPage() {
             ))}
           </select>
           <label htmlFor="sex">Sex</label>
-          <select id="sex" value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
+          <select id="sex" required value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
+            <option value="" disabled>
+              Choose…
+            </option>
             {SEXES.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -127,14 +146,22 @@ export function ParticipantsPage() {
             ))}
           </select>
           <label htmlFor="side">Affected side</label>
-          <select id="side" value={side} onChange={(e) => setSide(e.target.value as AffectedSide)}>
+          <select
+            id="side"
+            required
+            value={side}
+            onChange={(e) => setSide(e.target.value as AffectedSide)}
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
             {SIDES.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
           </select>
-          <label htmlFor="notes">Notes</label>
+          <label htmlFor="notes">Notes (optional)</label>
           <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           {formError && (
             <p role="alert">

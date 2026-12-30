@@ -6,8 +6,8 @@
  * and no prop to hide it.
  *
  * The reason is simple: a reader who screenshots any single screen of this system and sends it
- * to a colleague sends the disclaimer with it. That is the cheapest available answer to the
- * regulatory question, and it costs about thirty pixels.
+ * to a colleague sends the disclaimer with it. So the line that is always visible has to stand on
+ * its own, and the rest is one click away under "Full notice".
  *
  * A test asserts the absence of a dismiss control, so a future "improvement" that adds one
  * fails the build rather than passing review.
@@ -34,13 +34,18 @@ export function IntendedUseBanner() {
         <path d="M8 6v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         <circle cx="8" cy="12" r="0.85" fill="currentColor" />
       </svg>
-      <p className="intended-use__text">
-        <strong>Not a medical device.</strong> MyoLens proposes a segmentation for a clinician to
-        review and correct. It is not for diagnosis, treatment, or clinical decision-making. The
-        model was developed on 40 healthy adults and has not been validated on any clinical
-        population. Amplitudes are normalised to this participant&rsquo;s own calibration
-        (%CAL) and are not comparable across sessions.
-      </p>
+      <details className="intended-use__text">
+        <summary>
+          <strong>Not a medical device.</strong> Not for diagnosis or treatment. Developed on
+          healthy adults only. <span className="intended-use__more">Full notice</span>
+        </summary>
+        <p>
+          MyoLens proposes a segmentation for a clinician to review and correct. It is not for
+          diagnosis, treatment, or clinical decision-making. The model was developed on 40 healthy
+          adults and has not been validated on any clinical population. Amplitudes are normalised to
+          this participant&rsquo;s own calibration (%CAL) and are not comparable across sessions.
+        </p>
+      </details>
     </div>
   );
 }
