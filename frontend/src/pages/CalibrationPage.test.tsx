@@ -15,6 +15,7 @@ vi.mock("../lib/api", async () => {
     ...actual,
     api: {
       getActiveCalibration: (id: string) => getActiveCalibration(id),
+      getParticipant: () => Promise.resolve({ id: "p1", code: "P-014" }),
       contentTypeFor: (fileName: string) =>
         /\.gz$/i.test(fileName) ? "application/gzip" : "text/csv",
       signUpload: (kind: string, id: string, contentType: string) =>

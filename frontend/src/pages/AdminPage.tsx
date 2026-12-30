@@ -50,14 +50,14 @@ export function AdminPage() {
 
   return (
     <div className="page">
-      <h2 className="card__title">Administration</h2>
+      <h2 className="page__title">Administration</h2>
       <p className="muted">
         Every account and its role. A role change takes effect the next time that clinician's
         session token refreshes, not immediately (A4).
       </p>
 
       {error && (
-        <p role="alert" className="muted">
+        <p role="alert">
           {error}
         </p>
       )}

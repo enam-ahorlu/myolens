@@ -28,6 +28,24 @@ body {
   outline-offset: 2px;
 }
 
+a {
+  color: var(--brand-primary);
+}
+
+a:hover {
+  color: var(--brand-hover);
+}
+
+/* A failure has to look like one. It was set in the same grey as the hints around it. */
+[role="alert"] {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-flag-tint);
+  border: 1px solid var(--status-flag);
+  border-radius: var(--radius-md);
+  color: var(--status-flag);
+}
+
 /* ---- intended-use banner ------------------------------------------------------------------ */
 .intended-use {
   display: flex;
@@ -174,6 +192,35 @@ body {
   font-weight: var(--weight-semibold);
 }
 
+.card__section {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.card__actions {
+  margin-top: var(--space-5);
+}
+
+.page__title {
+  margin: 0;
+  font-size: var(--text-heading-m);
+  font-weight: var(--weight-semibold);
+}
+
+.crumb {
+  margin: 0;
+}
+
+.participant__calibration {
+  margin: var(--space-4) 0 var(--space-5);
+  gap: var(--space-3) var(--space-5);
+}
+
+.participant__calibration .muted {
+  margin: 0;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -236,8 +283,13 @@ form textarea {
   resize: vertical;
 }
 
-form button {
+form button:not(.link-button) {
   margin-top: var(--space-5);
+}
+
+form button:not(.link-button),
+.button {
+  display: inline-block;
   padding: var(--space-3) var(--space-5);
   border: none;
   border-radius: var(--radius-md);
@@ -247,15 +299,105 @@ form button {
   font-weight: var(--weight-semibold);
   cursor: pointer;
   width: fit-content;
+  text-decoration: none;
 }
 
-form button:hover:not(:disabled) {
+form button:not(.link-button):hover:not(:disabled),
+.button:hover:not(:disabled) {
   background: var(--brand-hover);
+  color: var(--text-on-fill);
 }
 
-form button:disabled {
+form button:not(.link-button):disabled,
+.button:disabled {
   background: var(--border-strong);
   cursor: not-allowed;
+}
+
+.card > .button {
+  margin-top: var(--space-4);
+}
+
+.button.button--secondary {
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+  box-shadow: inset 0 0 0 1px var(--brand-primary);
+}
+
+.button.button--secondary:hover:not(:disabled) {
+  background: var(--brand-subtle);
+  color: var(--brand-hover);
+}
+
+fieldset {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+legend {
+  padding: 0 var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.field label,
+.review-order label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}
+
+.field input {
+  font: inherit;
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+/* The compact controls inside tables and toolbars, which no form rule reaches. */
+td select,
+td input,
+.review-order select {
+  font: inherit;
+  font-size: var(--text-small);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* A choice between views of the same data. */
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.segmented button {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.segmented button + button {
+  border-left: none;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--brand-primary);
+  color: var(--text-on-fill);
 }
 
 /* ---- plain button (not inside a form) -------------------------------------------------------- */
@@ -266,6 +408,15 @@ button.link-button {
   font: inherit;
   cursor: pointer;
   padding: 0;
+}
+
+button.link-button:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+button.link-button--danger {
+  color: var(--status-flag);
 }
 
 /* ---- labelled data lists (participants, the model card's montage/failure-mode lists, etc.) --- */
@@ -289,6 +440,88 @@ ul[aria-label] li {
    not actually been made. If motion is ever introduced -- a loading shimmer, an expanding panel,
    a scroll-into-view on the timeline -- it belongs behind one, and this note is the reminder.
    ------------------------------------------------------------------------------------------- */
+
+/* ---- the review panel: timeline and signals on one time axis ---------------------------------
+   Each row is a label column and a time column, so a moment lines up from top to bottom. */
+.time-row {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  column-gap: var(--space-3);
+  align-items: center;
+}
+
+.time-row__label {
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.time-row__empty {
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+}
+
+.time-axis,
+.timeline-codes {
+  position: relative;
+  height: var(--space-5);
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+}
+
+.time-axis span {
+  position: absolute;
+  padding-left: var(--space-1);
+  border-left: 1px solid var(--border-strong);
+}
+
+.timeline-codes {
+  margin-bottom: var(--space-2);
+}
+
+.timeline-codes span {
+  position: absolute;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.review-panel {
+  padding: var(--space-3) 0;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+/* Correcting a bout means looking at its signal, so the panel stays while the table scrolls. On a
+   short window it would leave no room for the table, so there it scrolls away. */
+@media (min-height: 700px) {
+  .review-panel {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .bout-row {
+    scroll-margin-top: var(--review-panel-height);
+  }
+}
+
+.bout-row {
+  scroll-margin-bottom: var(--space-6);
+}
+
+.bout-row--active {
+  background: var(--bg-canvas);
+  box-shadow: inset 3px 0 0 var(--brand-primary);
+}
+
+.review-order {
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.review-order .muted {
+  margin: 0;
+}
 
 /* ---- segmentation timeline (E1: bouts coloured by task, confidence as opacity, flags marked) - */
 .timeline-track {
@@ -339,8 +572,31 @@ ul[aria-label] li {
   );
 }
 
+.timeline-bout__hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.timeline-bout--active {
+  box-shadow: inset 0 0 0 2px var(--text-primary);
+}
+
 .timeline-legend {
-  margin-top: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-3) 0;
+  font-size: var(--text-small);
+}
+
+.timeline-legend .muted {
+  margin: 0;
 }
 
 .timeline-legend__flag {
@@ -351,28 +607,23 @@ ul[aria-label] li {
   vertical-align: middle;
 }
 
-/* ---- muscle signals under the timeline. The label sits above its plot rather than beside it, so
-   the plot spans the same width as the timeline and the two share one time axis. ------------- */
+/* ---- muscle signals under the timeline ------------------------------------------------------- */
 .traces {
-  margin: var(--space-4) 0;
-}
-
-.traces__row {
-  margin-top: var(--space-2);
-}
-
-.traces__label {
-  display: block;
-  font-size: var(--text-label);
-  color: var(--text-secondary);
+  margin: 0;
 }
 
 .traces__plot {
   display: block;
   width: 100%;
-  height: var(--space-7);
-  background: var(--bg-surface);
+  height: var(--trace-height);
   border-bottom: 1px solid var(--border-default);
+  cursor: crosshair;
+}
+
+.traces__picked {
+  stroke: var(--text-primary);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
 }
 
 .traces__area {

@@ -35,6 +35,26 @@ export function splitWindow(bout: BoutOut, seconds: number): number {
   return Math.min(Math.max(nearest, bout.start_window + 1), bout.end_window - 1);
 }
 
+/** The split time to offer: the time picked on the signals if it falls in this bout, or its middle. */
+export function suggestedSplit(bout: BoutOut, pickedMs: number | null): number {
+  if (pickedMs == null || boutAt([bout], pickedMs) === null) return midpointSeconds(bout);
+  return (splitWindow(bout, pickedMs / 1000) * STEP_MS) / 1000;
+}
+
+/** The bout at a point in time. Neighbours overlap by part of a window, so the later start wins. */
+export function boutAt(bouts: BoutOut[], ms: number): BoutOut | null {
+  return bouts
+    .filter((b) => b.start_ms <= ms && ms <= b.end_ms)
+    .reduce<BoutOut | null>((best, b) => (best && best.start_ms > b.start_ms ? best : b), null);
+}
+
+/** Whole-second marks for the time axis, at most about ten of them. */
+export function axisTicks(durationMs: number): number[] {
+  const seconds = durationMs / 1000;
+  const step = [1, 2, 5, 10, 15, 30, 60, 120].find((s) => seconds / s <= 10) ?? 300;
+  return Array.from({ length: Math.floor(seconds / step) + 1 }, (_, i) => i * step);
+}
+
 /** The middle of the bout, in seconds: the split point offered first. */
 export function midpointSeconds(bout: BoutOut): number {
   return (Math.floor((bout.start_window + bout.end_window) / 2) * STEP_MS) / 1000;

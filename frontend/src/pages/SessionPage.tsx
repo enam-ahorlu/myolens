@@ -16,8 +16,8 @@
  * into the full bout list locally rather than re-fetching the lot for a one-bout change.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   UPLOAD_ACCEPT,
@@ -30,10 +30,12 @@ import {
 } from "../lib/api";
 import { BoutRow, type ReviewOp } from "../components/BoutRow";
 import { SessionResults } from "../components/SessionResults";
-import { SessionTimeline } from "../components/SessionTimeline";
+import { ParticipantCrumb } from "../components/ParticipantCrumb";
+import { SessionTimeline, TimelineLegend } from "../components/SessionTimeline";
 import { SignalWarnings } from "../components/SignalWarnings";
+import { SessionStatusChip } from "../components/SessionStatusChip";
 import { SignalTraces } from "../components/SignalTraces";
-import { applyReviewOrder } from "../lib/review";
+import { applyReviewOrder, boutAt } from "../lib/review";
 import { TASKS, TASK_LABEL, isTask, type Task } from "../lib/tasks";
 
 type Phase = "idle" | "signing" | "uploading" | "registering" | "segmenting" | "approving";
@@ -53,10 +55,17 @@ export function SessionPage() {
   const [useChecked, setUseChecked] = useState(true);
   const [allChecked, setAllChecked] = useState(false);
   const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
+  const [pickedMs, setPickedMs] = useState<number | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ boutId: string; count: number } | null>(null);
+  const [inTimeOrder, setInTimeOrder] = useState(false);
+  const navigate = useNavigate();
+  // The recording this page already holds, so moving to its own address does not fetch it again.
+  const loadedId = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const applySegmentation = useCallback((result: SegmentationOut) => {
+    loadedId.current = result.session.id;
     setSession(result.session);
     setBouts(applyReviewOrder(result.bouts));
     setFlaggedCount(result.flagged_count);
@@ -68,7 +77,7 @@ export function SessionPage() {
   // upload screen and this effect does nothing there. The fetched shape is exactly what
   // `segmentSession` returns, so an hour-old session and a just-segmented one are the same state.
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId || loadedId.current === sessionId) return;
     let cancelled = false;
     setError(null);
     api
@@ -105,8 +114,11 @@ export function SessionPage() {
 
       setPhase("registering");
       const created = await api.createSession(participantId, signed.object_name);
+      loadedId.current = created.id;
       setSession(created);
       setFile(null);
+      // Give the recording its own address at once, so a refresh reopens it instead of losing it.
+      navigate(`/participants/${participantId}/session/${created.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Session upload failed. Please try again.");
     } finally {
@@ -184,18 +196,33 @@ export function SessionPage() {
     }
   }
 
+  function selectBout(boutId: string) {
+    setActiveBoutId(boutId);
+    setFocusRequest((prev) => ({ boutId, count: (prev?.count ?? 0) + 1 }));
+  }
+
+  function handlePick(ms: number) {
+    setPickedMs(ms);
+    const bout = boutAt(bouts, ms);
+    if (bout) selectBout(bout.id);
+  }
+
+  const shownBouts = inTimeOrder ? [...bouts].sort((a, b) => a.start_ms - b.start_ms) : bouts;
+  const recordedAt = session?.created_at ? new Date(session.created_at).toLocaleString() : null;
+  const limitedTo =
+    session?.performed_tasks && session.performed_tasks.length < TASKS.length
+      ? session.performed_tasks
+      : null;
   const locked = session?.status === "approved";
   const timelineEndMs = Math.max(0, ...bouts.map((b) => b.end_ms));
 
   return (
     <div className="page">
-      <p>
-        {participantId && <Link to={`/participants/${participantId}`}>&larr; Participant</Link>}
-      </p>
-      <h2 className="card__title">Session</h2>
+      {participantId && <ParticipantCrumb participantId={participantId} />}
+      <h2 className="page__title">{recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}</h2>
 
       {error && (
-        <p role="alert" className="muted">
+        <p role="alert">
           {error}
         </p>
       )}
@@ -234,13 +261,17 @@ export function SessionPage() {
 
       {session && (
         <section className="card">
-          <h3 className="card__title">Session {session.id}</h3>
+          <div className="row">
+            <SessionStatusChip status={session.status} />
+            <span>
+              {session.duration_seconds.toFixed(1)}s
+              {limitedTo &&
+                ` · limited to: ${limitedTo.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
+            </span>
+          </div>
           <p className="muted">
-            {session.duration_seconds.toFixed(1)}s · {session.sample_count} samples · status:{" "}
-            {session.status}
+            Session {session.id} · {session.sample_count} samples
             {session.window_count != null && ` · ${session.window_count} windows`}
-            {session.performed_tasks &&
-              ` · limited to: ${session.performed_tasks.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
           </p>
           <SignalWarnings warnings={session.signal_warnings} />
           {session.learned_from > 0 && (
@@ -253,6 +284,7 @@ export function SessionPage() {
             <>
               <button
                 type="button"
+                className="button button--secondary"
                 onClick={() => void handleSegment(session.performed_tasks ?? performed, false)}
                 disabled={busy}
               >
@@ -295,6 +327,7 @@ export function SessionPage() {
               </label>
               <button
                 type="button"
+                className="button"
                 onClick={() => void handleSegment(performed, useChecked)}
                 disabled={busy || performed.length === 0}
               >
@@ -308,25 +341,42 @@ export function SessionPage() {
       {bouts.length > 0 && (
         <section className="card">
           <h3 className="card__title">
-            {locked ? "Approved segmentation" : "Segmentation result -- review"}
+            {locked ? "Approved segmentation" : "Review the segmentation"}
           </h3>
           <p className="muted">
             {bouts.length} bout{bouts.length === 1 ? "" : "s"} · {flaggedCount} flagged for review
             {locked && " · locked, no further corrections"}
           </p>
-          <SessionTimeline bouts={bouts} />
-          {session && (
-            <SignalTraces
-              sessionId={session.id}
-              durationMs={timelineEndMs}
-              activeBout={bouts.find((b) => b.id === activeBoutId) ?? null}
-            />
-          )}
-          {!locked && bouts.length > 1 && (
-            <p className="muted" role="note">
-              Sorted least-certain first, so the bouts most worth a second look come before the
-              ones the model is already confident about.
-            </p>
+          <TimelineLegend />
+          <div className="review-panel">
+            <SessionTimeline bouts={bouts} activeBoutId={activeBoutId} onSelect={selectBout} />
+            {session && (
+              <SignalTraces
+                sessionId={session.id}
+                durationMs={timelineEndMs}
+                activeBout={bouts.find((b) => b.id === activeBoutId) ?? null}
+                pickedMs={pickedMs}
+                onPick={handlePick}
+              />
+            )}
+          </div>
+          {bouts.length > 1 && (
+            <div className="row review-order">
+              <label htmlFor="bout-order">Order</label>
+              <select
+                id="bout-order"
+                value={inTimeOrder ? "time" : "certainty"}
+                onChange={(event) => setInTimeOrder(event.target.value === "time")}
+              >
+                <option value="certainty">Least certain first</option>
+                <option value="time">As recorded</option>
+              </select>
+              {!locked && !inTimeOrder && (
+                <span className="muted" role="note">
+                  Sorted least-certain first, so the bouts most worth a second look come first.
+                </span>
+              )}
+            </div>
           )}
           <table>
             <thead>
@@ -337,11 +387,11 @@ export function SessionPage() {
                 <th>Windows</th>
                 <th>Confidence</th>
                 <th>Status</th>
-                <th>Correct</th>
+                {!locked && <th>Correct</th>}
               </tr>
             </thead>
             <tbody>
-              {bouts.map((bout) => (
+              {shownBouts.map((bout) => (
                 <BoutRow
                   key={bout.id}
                   bout={bout}
@@ -349,6 +399,9 @@ export function SessionPage() {
                   calibratedTasks={calibratedTasks}
                   locked={locked}
                   onActivate={setActiveBoutId}
+                  active={bout.id === activeBoutId}
+                  pickedMs={pickedMs}
+                  focusRequest={focusRequest?.boutId === bout.id ? focusRequest.count : null}
                   onCorrect={(boutId, op, value) => void handleCorrect(boutId, op, value)}
                 />
               ))}
@@ -356,8 +409,8 @@ export function SessionPage() {
           </table>
           {!locked && (
             <p className="muted">
-              Relabel offers the tasks this participant is calibrated for. Split takes a time in
-              seconds. Merge joins two touching bouts of the same task. Approving locks the
+              Relabel offers the tasks this participant is calibrated for. Split takes a
+              time in seconds, or click the signals above where the movement changes. Merge joins two touching bouts of the same task. Approving locks the
               segmentation, with no further corrections after that.
             </p>
           )}
@@ -381,7 +434,18 @@ export function SessionPage() {
                 Tick this only if it is true. After five such recordings, MyoLens learns from them
                 to label this participant&rsquo;s next ones. You can approve without it.
               </p>
-              <button type="button" onClick={() => void handleApprove()} disabled={busy}>
+              {flaggedCount > 0 && (
+                <p className="muted">
+                  {flaggedCount === 1 ? "1 bout is" : `${flaggedCount} bouts are`} still flagged.
+                  Approving accepts {flaggedCount === 1 ? "it" : "them"} as shown.
+                </p>
+              )}
+              <button
+                type="button"
+                className="button"
+                onClick={() => void handleApprove()}
+                disabled={busy}
+              >
                 {phase === "approving" ? "Approving…" : "Approve segmentation"}
               </button>
             </>
