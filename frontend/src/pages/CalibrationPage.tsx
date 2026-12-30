@@ -11,8 +11,9 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ApiError, UPLOAD_ACCEPT, api, type CalibrationOut } from "../lib/api";
+import { ParticipantCrumb } from "../components/ParticipantCrumb";
 import { PlacementGuide } from "../components/PlacementGuide";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { StatusChip, type StatusTone } from "../components/StatusChip";
@@ -105,13 +106,11 @@ export function CalibrationPage() {
 
   return (
     <div className="page">
-      <p>
-        {participantId && <Link to={`/participants/${participantId}`}>&larr; Participant</Link>}
-      </p>
-      <h2 className="card__title">Calibration</h2>
+      {participantId && <ParticipantCrumb participantId={participantId} />}
+      <h2 className="page__title">Calibration</h2>
 
       {loadError && (
-        <p role="alert" className="muted">
+        <p role="alert">
           {loadError}
         </p>
       )}
@@ -179,7 +178,7 @@ export function CalibrationPage() {
             disabled={busy}
           />
           {submitError && (
-            <p role="alert" className="muted">
+            <p role="alert">
               {submitError}
             </p>
           )}

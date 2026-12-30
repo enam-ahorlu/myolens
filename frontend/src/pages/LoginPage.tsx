@@ -70,7 +70,7 @@ export function LoginPage() {
             disabled={!configured}
           />
           {error && (
-            <p role="alert" className="muted">
+            <p role="alert">
               {error}
             </p>
           )}

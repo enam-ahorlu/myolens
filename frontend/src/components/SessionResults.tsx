@@ -3,6 +3,13 @@ import { ApiError, api, type SessionMetricsOut } from "../lib/api";
 import { TASK_LABEL, isTask } from "../lib/tasks";
 import { TaskBadge } from "./TaskBadge";
 
+const MEASURES = {
+  amp_mean: "Mean amplitude (%CAL)",
+  amp_peak: "Peak amplitude (%CAL)",
+  duty_cycle: "Duty cycle (%)",
+} as const;
+type Measure = keyof typeof MEASURES;
+
 function fmt(value: number | null, decimals = 1): string {
   return value == null ? "—" : value.toFixed(decimals);
 }
@@ -13,11 +20,15 @@ function fmtCci(cci: SessionMetricsOut["tasks"][number]["cci_knee"]): string {
 }
 
 /** Results: the §3.3 metric set (F1) plus the PDF export (G1) -- reachable only once a session
- * is approved, since approval is the explicit gate before any metric exists (E7). */
+ * is approved, since approval is the explicit gate before any metric exists (E7).
+ *
+ * One table across movements, because the question asked of these numbers is how a muscle differs
+ * between them. One card per movement made the reader carry figures from one table to the next. */
 export function SessionResults({ sessionId }: { sessionId: string }) {
   const [metrics, setMetrics] = useState<SessionMetricsOut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [measure, setMeasure] = useState<Measure>("amp_mean");
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +69,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
     <section className="card">
       <h3 className="card__title">Results</h3>
       {error && (
-        <p role="alert" className="muted">
+        <p role="alert">
           {error}
         </p>
       )}
@@ -70,68 +81,83 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
             {metrics.tasks.length} task{metrics.tasks.length === 1 ? "" : "s"} with approved data
           </p>
           {metrics.tasks.length === 0 && (
-            <p className="muted">No task had any non-excluded bout -- nothing to report.</p>
+            <p className="muted">No task had any non-excluded bout, so there is nothing to report.</p>
           )}
-          {metrics.tasks.map((task) => (
-            <div key={task.task} className="card" style={{ marginTop: "var(--space-4)" }}>
-              <h4 style={{ margin: 0 }}>
-                {/* Abbreviated, because the full label follows it. An unabbreviated badge renders
-                    the label itself, so this heading read "Sit to stand Sit to stand" on every
-                    task card. The badge carries the colour and the code; the span carries the
-                    words -- the same pairing the bout table uses. */}
-                {isTask(task.task) ? <TaskBadge task={task.task} abbreviated /> : task.task}
-                {isTask(task.task) && <span className="muted"> {TASK_LABEL[task.task]}</span>}
-              </h4>
-              <table>
-                <tbody>
-                  <tr>
-                    <th>Bouts</th>
-                    <td>
-                      {task.bout_count} · {fmt(task.bout_duration_total_s, 1)}s total
-                    </td>
-                  </tr>
-                  <tr>
-                    <th>Model confidence (pre-correction)</th>
-                    <td>{fmt(task.model_confidence_mean * 100, 0)}%</td>
-                  </tr>
-                  <tr>
-                    <th>Correction rate</th>
-                    <td>{fmt(task.correction_rate_pct, 1)}%</td>
-                  </tr>
-                  <tr>
-                    <th>CCI (knee)</th>
-                    <td>{fmtCci(task.cci_knee)}</td>
-                  </tr>
-                  <tr>
-                    <th>CCI (ankle)</th>
-                    <td>{fmtCci(task.cci_ankle)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <table>
+          {metrics.tasks.length > 0 && (
+            <>
+              <table aria-label="Summary by movement">
                 <thead>
                   <tr>
-                    <th>Channel</th>
-                    <th>Amp mean (%CAL)</th>
-                    <th>Amp peak (%CAL)</th>
-                    <th>Duty cycle (%)</th>
+                    <th>Movement</th>
+                    <th>Bouts</th>
+                    <th>Total time</th>
+                    <th>Model confidence (pre-correction)</th>
+                    <th>Correction rate</th>
+                    <th>CCI (knee)</th>
+                    <th>CCI (ankle)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {metrics.tasks.map((task) => (
+                    <tr key={task.task}>
+                      <th scope="row">
+                        {/* Abbreviated: an unabbreviated badge repeats the label beside it. */}
+                        {isTask(task.task) ? <TaskBadge task={task.task} abbreviated /> : task.task}
+                        {isTask(task.task) && ` ${TASK_LABEL[task.task]}`}
+                      </th>
+                      <td>{task.bout_count}</td>
+                      <td>{fmt(task.bout_duration_total_s, 1)}s</td>
+                      <td>{fmt(task.model_confidence_mean * 100, 0)}%</td>
+                      <td>{fmt(task.correction_rate_pct, 1)}%</td>
+                      <td>{fmtCci(task.cci_knee)}</td>
+                      <td>{fmtCci(task.cci_ankle)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <h4 className="card__section">Each muscle, across movements</h4>
+              <div className="segmented" role="group" aria-label="Measure">
+                {(Object.keys(MEASURES) as Measure[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={key === measure}
+                    onClick={() => setMeasure(key)}
+                  >
+                    {MEASURES[key]}
+                  </button>
+                ))}
+              </div>
+              <table aria-label={`${MEASURES[measure]} by muscle and movement`}>
+                <thead>
+                  <tr>
+                    <th>Muscle</th>
+                    {metrics.tasks.map((task) => (
+                      <th key={task.task}>
+                        {isTask(task.task) ? TASK_LABEL[task.task] : task.task}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {metrics.channels.map((channel, index) => (
                     <tr key={channel}>
-                      <td>{channel}</td>
-                      <td>{fmt(task.amp_mean[index])}</td>
-                      <td>{fmt(task.amp_peak[index])}</td>
-                      <td>{fmt(task.duty_cycle[index])}</td>
+                      <th scope="row">{channel.replace(/^sEMG: /, "")}</th>
+                      {metrics.tasks.map((task) => (
+                        <td key={task.task}>{fmt(task[measure][index])}</td>
+                      ))}
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-          ))}
+            </>
+          )}
           <p>
-            <button type="button" onClick={() => void handleExport()} disabled={exporting}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => void handleExport()} disabled={exporting}>
               {exporting ? "Preparing PDF…" : "Download PDF report"}
             </button>
           </p>

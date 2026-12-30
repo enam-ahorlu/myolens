@@ -28,10 +28,10 @@ export function ModelCardPage() {
 
   return (
     <div className="page">
-      <h2 className="card__title">Model card</h2>
+      <h2 className="page__title">Model card</h2>
 
       {error && (
-        <p role="alert" className="muted">
+        <p role="alert">
           {error}
         </p>
       )}

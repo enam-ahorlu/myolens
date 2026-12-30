@@ -10,18 +10,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api, type AffectedSide, type AgeBand, type Participant, type Sex } from "../lib/api";
+import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
 
-const AGE_BANDS: AgeBand[] = ["under_18", "18_29", "30_44", "45_59", "60_74", "75_plus"];
-const SEXES: Sex[] = ["female", "male", "other", "undisclosed"];
-const SIDES: AffectedSide[] = ["left", "right", "bilateral", "none"];
-
-function formatBand(band: AgeBand): string {
-  return band.replace("_", "-").replace("under-18", "under 18").replace("75-plus", "75+");
-}
+/** Below this many participants the whole list is visible at once, and a search box is clutter. */
+const SEARCH_FROM = 6;
 
 export function ParticipantsPage() {
   const [participants, setParticipants] = useState<Participant[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState("");
 
   const [code, setCode] = useState("");
   const [ageBand, setAgeBand] = useState<AgeBand>("30_44");
@@ -60,8 +58,47 @@ export function ParticipantsPage() {
     }
   }
 
+  const shown = (participants ?? []).filter((p) =>
+    p.code.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
   return (
     <div className="page page--split">
+      <section className="card">
+        <h2 className="card__title">My participants</h2>
+        {loadError && (
+          <p role="alert">
+            {loadError}
+          </p>
+        )}
+        {participants === null && !loadError && <p className="muted">Loading…</p>}
+        {participants?.length === 0 && <p className="muted">No participants registered yet.</p>}
+        {participants && participants.length >= SEARCH_FROM && (
+          <div className="field">
+            <label htmlFor="participant-search">Find by code</label>
+            <input
+              id="participant-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        )}
+        {participants && participants.length > 0 && shown.length === 0 && (
+          <p className="muted">No participant code contains &ldquo;{search.trim()}&rdquo;.</p>
+        )}
+        {shown.length > 0 && (
+          <ul aria-label="Participants">
+            {shown.map((p) => (
+              <li key={p.id}>
+                <Link to={`/participants/${p.id}`}>{p.code}</Link>{" "}
+                <span className="muted">{describeParticipant(p)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="card">
         <h2 className="card__title">Register a participant</h2>
         <form onSubmit={handleCreate}>
@@ -69,7 +106,7 @@ export function ParticipantsPage() {
           <input
             id="code"
             required
-            placeholder="e.g. P-014 -- pseudonymous, never a name"
+            placeholder="e.g. P-014, never a name"
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
@@ -100,7 +137,7 @@ export function ParticipantsPage() {
           <label htmlFor="notes">Notes</label>
           <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           {formError && (
-            <p role="alert" className="muted">
+            <p role="alert">
               {formError}
             </p>
           )}
@@ -108,30 +145,6 @@ export function ParticipantsPage() {
             {submitting ? "Registering…" : "Register participant"}
           </button>
         </form>
-      </section>
-
-      <section className="card">
-        <h2 className="card__title">My participants</h2>
-        {loadError && (
-          <p role="alert" className="muted">
-            {loadError}
-          </p>
-        )}
-        {participants === null && !loadError && <p className="muted">Loading…</p>}
-        {participants?.length === 0 && <p className="muted">No participants registered yet.</p>}
-        {participants && participants.length > 0 && (
-          <ul aria-label="Participants">
-            {participants.map((p) => (
-              <li key={p.id}>
-                <Link to={`/participants/${p.id}`}>{p.code}</Link>{" "}
-                <span className="muted">
-                  {formatBand(p.age_band)} · {p.sex} · {p.affected_side}
-                  {p.difficulty_band ? ` · ${p.difficulty_band} difficulty` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
     </div>
   );

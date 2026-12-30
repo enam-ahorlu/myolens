@@ -12,11 +12,9 @@
  * information to a non-sighted reader was false. It is a list, because that is what it is: an
  * ordered set of bouts. Each segment is a `listitem` carrying its own accessible name.
  *
- * There is deliberately **no keyboard handling**, and that is not an omission. The segments have
- * no behaviour -- no click handler, no selection, nothing to activate. WCAG 2.1.1 governs
- * *functionality*, and adding `tabIndex` to a non-interactive `div` would manufacture forty tab
- * stops that do nothing, which is worse for a keyboard user than none. Every action lives in the
- * table, which is reachable and operable in the ordinary way.
+ * Clicking a segment finds its row in the table. The buttons are kept out of the tab order on
+ * purpose: focusing a row already highlights its bout, so forty more tab stops ahead of the table
+ * would give a keyboard user nothing new.
  *
  * Bounded by bout count, not window count: even a 10-minute, 4800-window session produces on
  * the order of tens of bouts (D6/D7 merge adjacent same-label windows first), so this renders a
@@ -25,20 +23,35 @@
 
 import type { BoutOut } from "../lib/api";
 import { flagText } from "../lib/review";
-import { TASK_COLOUR_VAR, TASK_LABEL, confidenceOpacity, isTask } from "../lib/tasks";
+import { TASKS, TASK_COLOUR_VAR, TASK_LABEL, confidenceOpacity, isTask } from "../lib/tasks";
+import { TaskBadge } from "./TaskBadge";
+
+/** Segments narrower than this share of the recording have no room for their task code. */
+const MIN_LABEL_PCT = 4;
 
 function fmtSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-export function SessionTimeline({ bouts }: { bouts: BoutOut[] }) {
+export function SessionTimeline({
+  bouts: unordered,
+  activeBoutId = null,
+  onSelect,
+}: {
+  bouts: BoutOut[];
+  activeBoutId?: string | null;
+  onSelect?: (boutId: string) => void;
+}) {
+  // The table's order is by certainty; a timeline read aloud should follow the recording.
+  const bouts = [...unordered].sort((a, b) => a.start_ms - b.start_ms);
   if (bouts.length === 0) return null;
 
   const durationMs = Math.max(...bouts.map((b) => b.end_ms));
   if (durationMs <= 0) return null;
 
   return (
-    <div>
+    <div className="time-row">
+      <span className="time-row__label">movement</span>
       <ol className="timeline-track" aria-label="Segmentation timeline, in recording order">
         {bouts.map((bout) => {
           const leftPct = (bout.start_ms / durationMs) * 100;
@@ -53,7 +66,7 @@ export function SessionTimeline({ bouts }: { bouts: BoutOut[] }) {
           return (
             <li
               key={bout.id}
-              className={`timeline-bout${bout.flagged && !bout.excluded ? " timeline-bout--flagged" : ""}${bout.excluded ? " timeline-bout--excluded" : ""}`}
+              className={`timeline-bout${bout.flagged && !bout.excluded ? " timeline-bout--flagged" : ""}${bout.excluded ? " timeline-bout--excluded" : ""}${bout.id === activeBoutId ? " timeline-bout--active" : ""}`}
               title={title}
               aria-label={title}
               style={{
@@ -62,15 +75,54 @@ export function SessionTimeline({ bouts }: { bouts: BoutOut[] }) {
                 backgroundColor: isTask(bout.task) ? TASK_COLOUR_VAR[bout.task] : "var(--border-strong)",
                 opacity: bout.excluded ? undefined : confidenceOpacity(bout.mean_confidence),
               }}
-            />
+            >
+              {onSelect && (
+                <button
+                  type="button"
+                  className="timeline-bout__hit"
+                  tabIndex={-1}
+                  aria-label={`Find in table: ${title}`}
+                  onClick={() => onSelect(bout.id)}
+                />
+              )}
+            </li>
           );
         })}
       </ol>
-      <p className="muted timeline-legend">
-        Colour = task &middot; fainter = less certain &middot;{" "}
+      {/* Under the blocks, not on them: a faint block does not give white text enough contrast. */}
+      <span />
+      <div className="timeline-codes" aria-hidden="true">
+        {bouts.map((bout) => {
+          const widthPct = ((bout.end_ms - bout.start_ms) / durationMs) * 100;
+          return (
+            widthPct >= MIN_LABEL_PCT && (
+              <span
+                key={bout.id}
+                style={{ left: `${(bout.start_ms / durationMs) * 100}%`, width: `${widthPct}%` }}
+              >
+                {bout.excluded ? "excluded" : bout.task}
+              </span>
+            )
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function TimelineLegend() {
+  return (
+    <div className="timeline-legend">
+      {TASKS.map((task) => (
+        <span key={task} className="timeline-legend__task">
+          <TaskBadge task={task} abbreviated /> {TASK_LABEL[task]}
+        </span>
+      ))}
+      <span className="muted">
+        Fainter = less certain &middot;{" "}
         <span className="timeline-legend__flag" aria-hidden="true" /> marked = flagged for review
         &middot; hatched = excluded
-      </p>
+      </span>
     </div>
   );
 }

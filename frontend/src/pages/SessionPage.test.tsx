@@ -14,6 +14,7 @@ const getSessionMetrics = vi.fn();
 const exportSession = vi.fn();
 const getSession = vi.fn();
 const getSessionEnvelope = vi.fn();
+const getParticipant = vi.fn();
 
 vi.mock("../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../lib/api")>("../lib/api");
@@ -37,6 +38,7 @@ vi.mock("../lib/api", async () => {
       exportSession: (sessionId: string) => exportSession(sessionId),
       getSession: (sessionId: string) => getSession(sessionId),
       getSessionEnvelope: (sessionId: string) => getSessionEnvelope(sessionId),
+      getParticipant: (id: string) => getParticipant(id),
     },
   };
 });
@@ -46,6 +48,7 @@ function renderPage() {
     <MemoryRouter initialEntries={["/participants/p1/session"]}>
       <Routes>
         <Route path="/participants/:participantId/session" element={<SessionPage />} />
+        <Route path="/participants/:participantId/session/:sessionId" element={<SessionPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -135,6 +138,8 @@ async function getToReview() {
 }
 
 beforeEach(() => {
+  getParticipant.mockReset();
+  getParticipant.mockResolvedValue({ id: "p1", code: "P-014" });
   getSessionEnvelope.mockReset();
   getSessionEnvelope.mockResolvedValue({
     session_id: "s1",
@@ -409,6 +414,41 @@ describe("SessionPage", () => {
     expect(document.querySelector(".traces__active")).not.toBeNull();
   });
 
+  it("names the participant, so a reviewer can see whose recording this is", async () => {
+    await getToReview();
+    expect(await screen.findByRole("link", { name: /participant P-014/i })).toBeInTheDocument();
+  });
+
+  it("gives a new recording its own address, without fetching what it already has", async () => {
+    getSession.mockReset();
+    await getToReview();
+    // The upload form belongs to the bare address only, so its absence shows the page moved.
+    expect(screen.queryByLabelText(/session recording csv/i)).not.toBeInTheDocument();
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("finds a bout from the timeline, and offers the clicked time as the split point", async () => {
+    await getToReview();
+    fireEvent.click(document.querySelector(".timeline-bout__hit") as HTMLElement);
+    const row = screen.getByLabelText("Bout b1");
+    expect(row).toHaveClass("bout-row--active");
+    expect(screen.getByLabelText("Action for bout b1")).toHaveFocus();
+
+    fireEvent.change(within(row).getByLabelText(/action for bout/i), { target: { value: "split" } });
+    const plot = await screen.findByRole("img", { name: /soleus/i });
+    vi.spyOn(plot, "getBoundingClientRect").mockReturnValue({ left: 0, width: 3200 } as DOMRect);
+    fireEvent.click(plot, { clientX: 640 });
+    // 0.64 s is nearest to the window that starts at 0.625 s.
+    expect(within(row).getByLabelText(/split time/i)).toHaveValue(0.625);
+  });
+
+  it("can list the bouts as recorded", async () => {
+    await getToReview();
+    fireEvent.change(screen.getByLabelText("Order"), { target: { value: "time" } });
+    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-label"));
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["Bout b1", "Bout b2"]);
+  });
+
   it("excludes a bout and removes its review controls", async () => {
     await getToReview();
 
@@ -526,9 +566,14 @@ describe("SessionPage", () => {
     expect(screen.getByText(/— \(0\/8 windows\)/)).toBeInTheDocument();
 
     // Found on the deployed app: an unabbreviated TaskBadge renders the label itself, and the
-    // heading printed the label again beside it -- "Level walking Level walking" on every card.
-    const heading = screen.getByRole("heading", { level: 4 });
-    expect(heading.textContent).toBe("WAK Level walking");
+    // label was printed again beside it -- "Level walking Level walking".
+    const summary = screen.getByRole("table", { name: /summary by movement/i });
+    expect(within(summary).getByRole("rowheader").textContent).toBe("WAK Level walking");
+    // A muscle with no usable calibration stays a dash, and the measure can be switched.
+    const muscle = () => screen.getByRole("row", { name: /^ch3/ });
+    expect(muscle()).toHaveTextContent("ch3—");
+    fireEvent.click(screen.getByRole("button", { name: /duty cycle/i }));
+    expect(screen.getByRole("row", { name: /^ch1/ })).toHaveTextContent("ch130.0");
   });
 
   it("downloads the PDF export via a blob URL", async () => {
