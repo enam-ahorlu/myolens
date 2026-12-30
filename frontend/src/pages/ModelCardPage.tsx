@@ -11,8 +11,10 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, api, type ModelCard } from "../lib/api";
+import { usePageTitle } from "../lib/pageTitle";
 
 export function ModelCardPage() {
+  usePageTitle("Model card");
   const [card, setCard] = useState<ModelCard | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +30,7 @@ export function ModelCardPage() {
 
   return (
     <div className="page">
-      <h2 className="page__title">Model card</h2>
+      <h1 className="page__title">Model card</h1>
 
       {error && (
         <p role="alert">
@@ -40,14 +42,14 @@ export function ModelCardPage() {
       {card && (
         <>
           <section className="card">
-            <h3 className="card__title">Intended use</h3>
+            <h2 className="card__title">Intended use</h2>
             {card.intended_use.split("\n\n").map((paragraph, i) => (
               <p key={i}>{paragraph}</p>
             ))}
           </section>
 
           <section className="card">
-            <h3 className="card__title">Active model</h3>
+            <h2 className="card__title">Active model</h2>
             <p className="muted">
               {card.active_predictor} &middot; {card.active_version}
             </p>
@@ -57,7 +59,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h3 className="card__title">Accuracy: leave-one-subject-out, 40 subjects</h3>
+            <h2 className="card__title">Accuracy: leave-one-subject-out, 40 subjects</h2>
             <table>
               <thead>
                 <tr>
@@ -88,7 +90,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h3 className="card__title">Held-out check: 3 subjects, indicative only</h3>
+            <h2 className="card__title">Held-out check: 3 subjects, indicative only</h2>
             <table>
               <thead>
                 <tr>
@@ -118,7 +120,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h3 className="card__title">Held-out validation</h3>
+            <h2 className="card__title">Held-out validation</h2>
             <p className="muted">
               {card.held_out_validation.training_subjects_n} training subjects, held out subjects{" "}
               {card.held_out_validation.holdout_subjects.join(", ")} &middot;{" "}
@@ -128,7 +130,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h3 className="card__title">Training protocol</h3>
+            <h2 className="card__title">Training protocol</h2>
             <p className="muted">
               Prepared {new Date(card.training_protocol.created_utc).toLocaleDateString()} &middot;{" "}
               {card.training_protocol.window_ms} ms window, {card.training_protocol.step_ms} ms
@@ -140,7 +142,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h3 className="card__title">Montage &amp; classes</h3>
+            <h2 className="card__title">Montage &amp; classes</h2>
             <p className="muted">Contract version {card.montage_contract_version}</p>
             <ul aria-label="Montage channels">
               {card.montage_channels.map((channel) => (
@@ -151,7 +153,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h3 className="card__title">Known failure modes</h3>
+            <h2 className="card__title">Known failure modes</h2>
             <ul aria-label="Failure modes">
               {card.failure_modes.map((mode, i) => (
                 <li key={i}>{mode}</li>

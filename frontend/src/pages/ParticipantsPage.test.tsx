@@ -64,6 +64,17 @@ describe("ParticipantsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/sign in required/i);
   });
 
+  it("asks for every choice instead of assuming one", async () => {
+    listParticipants.mockResolvedValue([]);
+    renderPage();
+    await screen.findByText(/no participants registered yet/i);
+    for (const name of [/age band/i, /sex/i, /affected side/i]) {
+      const field = screen.getByLabelText(name);
+      expect(field).toBeRequired();
+      expect(field).toHaveDisplayValue("Choose…");
+    }
+  });
+
   it("registers a participant and refreshes the list", async () => {
     listParticipants.mockResolvedValueOnce([]).mockResolvedValueOnce([
       {
@@ -83,10 +94,13 @@ describe("ParticipantsPage", () => {
     await screen.findByText(/no participants registered yet/i);
 
     fireEvent.change(screen.getByLabelText(/code/i), { target: { value: "P-002" } });
+    fireEvent.change(screen.getByLabelText(/age band/i), { target: { value: "18_29" } });
+    fireEvent.change(screen.getByLabelText(/sex/i), { target: { value: "male" } });
+    fireEvent.change(screen.getByLabelText(/affected side/i), { target: { value: "right" } });
     fireEvent.click(screen.getByRole("button", { name: /register participant/i }));
 
     await waitFor(() => expect(createParticipant).toHaveBeenCalledWith(
-      expect.objectContaining({ code: "P-002" }),
+      expect.objectContaining({ code: "P-002", age_band: "18_29", sex: "male", affected_side: "right" }),
     ));
     expect(await screen.findByText("P-002")).toBeInTheDocument();
   });
@@ -101,6 +115,9 @@ describe("ParticipantsPage", () => {
     await screen.findByText(/no participants registered yet/i);
 
     fireEvent.change(screen.getByLabelText(/code/i), { target: { value: "x" } });
+    fireEvent.change(screen.getByLabelText(/age band/i), { target: { value: "18_29" } });
+    fireEvent.change(screen.getByLabelText(/sex/i), { target: { value: "male" } });
+    fireEvent.change(screen.getByLabelText(/affected side/i), { target: { value: "right" } });
     fireEvent.click(screen.getByRole("button", { name: /register participant/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/2-32 characters/);

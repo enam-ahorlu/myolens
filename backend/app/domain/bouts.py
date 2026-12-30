@@ -58,6 +58,11 @@ class Bout:
     #: from", or a chain of corrections would silently erase the model's own proposal.
     corrected: bool = False
     original_task: str | None = None
+    #: The movement that came second when the model labelled this bout, so a "close call" flag can
+    #: name both sides. ``None`` when nothing else was possible, or on bouts made before this field.
+    runner_up: str | None = None
+    #: A reviewer marked this bout as looked at, or decided its task by relabelling it.
+    checked: bool = False
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -76,6 +81,8 @@ class Bout:
             "exclusionReason": self.exclusion_reason,
             "corrected": self.corrected,
             "originalTask": self.original_task,
+            "runnerUp": self.runner_up,
+            "checked": self.checked,
         }
 
     @staticmethod
@@ -96,6 +103,9 @@ class Bout:
             exclusion_reason=doc.get("exclusionReason"),
             corrected=doc.get("corrected", False),
             original_task=doc.get("originalTask"),
+            runner_up=doc.get("runnerUp"),
+            # Relabelling meant a look at the bout before this field existed as well.
+            checked=doc.get("checked", doc.get("corrected", False)),
         )
 
 
@@ -134,6 +144,9 @@ def build_bouts(
         mean_confidence = float(winning.mean())
         own = averaged[start:end, label_indices[start]]
         runner_up = np.delete(averaged[start:end], label_indices[start], axis=1).max(axis=1)
+        others = averaged[start:end].mean(axis=0)
+        others[label_indices[start]] = 0.0
+        second = int(others.argmax())
         reasons = ["narrow_lead"] if float((own - runner_up).mean()) < review_lead else []
 
         start_ms, _ = window_time_ms(start)
@@ -152,6 +165,7 @@ def build_bouts(
                 mean_confidence=mean_confidence,
                 flagged=bool(reasons),
                 flag_reasons=tuple(reasons),
+                runner_up=CLASSES[second] if others[second] > 0 else None,
             )
         )
     return bouts
@@ -171,6 +185,7 @@ def relabel_bout(bout: Bout, new_task: str) -> Bout:
         task=new_task,
         corrected=True,
         original_task=bout.original_task or bout.task,
+        checked=True,
     )
 
 
@@ -178,6 +193,11 @@ def exclude_bout(bout: Bout, reason: ExclusionReason) -> Bout:
     """E6: exclude a bout from metrics without deleting it -- the record is retained, the
     exclusion (and its reason) is what F1's metric computation checks."""
     return replace(bout, excluded=True, exclusion_reason=reason.value)
+
+
+def restore_bout(bout: Bout) -> Bout:
+    """Bring an excluded bout back into the review, and so into the metrics."""
+    return replace(bout, excluded=False, exclusion_reason=None)
 
 
 def split_bout(bout: Bout, at_window: int) -> tuple[Bout, Bout]:
@@ -188,6 +208,7 @@ def split_bout(bout: Bout, at_window: int) -> tuple[Bout, Bout]:
     The per-window probabilities the parent bout's ``mean_confidence``/``flag_reasons`` were
     computed from are not persisted, so both halves inherit them unchanged from the parent
     rather than being recomputed -- an approximation, stated here rather than left implicit.
+    Neither half counts as checked: a split says one of them is about to change.
     """
     if not (bout.start_window < at_window < bout.end_window):
         raise ValueError(
@@ -204,6 +225,7 @@ def split_bout(bout: Bout, at_window: int) -> tuple[Bout, Bout]:
         end_window=at_window,
         end_ms=first_end_ms,
         window_count=at_window - bout.start_window,
+        checked=False,
     )
     second = replace(
         bout,
@@ -212,6 +234,7 @@ def split_bout(bout: Bout, at_window: int) -> tuple[Bout, Bout]:
         start_ms=split_start_ms,
         end_ms=end_ms,
         window_count=bout.end_window - at_window,
+        checked=False,
     )
     return first, second
 
@@ -252,4 +275,6 @@ def merge_bouts(earlier: Bout, later: Bout) -> Bout:
         flag_reasons=reasons,
         corrected=earlier.corrected or later.corrected,
         original_task=earlier.original_task or later.original_task,
+        runner_up=earlier.runner_up or later.runner_up,
+        checked=earlier.checked and later.checked,
     )

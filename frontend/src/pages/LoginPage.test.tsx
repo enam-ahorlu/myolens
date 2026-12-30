@@ -50,4 +50,20 @@ describe("LoginPage", () => {
     renderPage();
     expect(screen.queryByRole("button", { name: /sign in/i })).not.toBeInTheDocument();
   });
+
+  it("sends a reset link, without saying whether the address has an account", async () => {
+    const resetPassword = vi.fn().mockRejectedValueOnce({ code: "auth/user-not-found" });
+    mockUseAuth.mockReturnValue({ user: null, signIn: vi.fn(), resetPassword, configured: true });
+    renderPage();
+    const forgot = screen.getByRole("button", { name: /forgot your password/i });
+
+    fireEvent.click(forgot);
+    expect(screen.getByRole("alert")).toHaveTextContent(/enter your email/i);
+    expect(resetPassword).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "c@example.com" } });
+    fireEvent.click(forgot);
+    expect(await screen.findByRole("status")).toHaveTextContent(/if c@example.com has an account/i);
+    expect(resetPassword).toHaveBeenCalledWith("c@example.com");
+  });
 });

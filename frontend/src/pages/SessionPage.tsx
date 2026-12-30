@@ -22,21 +22,42 @@ import {
   ApiError,
   UPLOAD_ACCEPT,
   api,
+  type BoutCorrection,
   type BoutCorrectionOut,
   type BoutOut,
-  type ExclusionReason,
   type SegmentationOut,
   type SessionOut,
+  type UndoOut,
 } from "../lib/api";
-import { BoutRow, type ReviewOp } from "../components/BoutRow";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import type { SaveState } from "../components/CorrectionPanel";
+import { ReviewWorkspace } from "../components/ReviewWorkspace";
 import { SessionResults } from "../components/SessionResults";
 import { ParticipantCrumb } from "../components/ParticipantCrumb";
-import { SessionTimeline, TimelineLegend } from "../components/SessionTimeline";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { SessionStatusChip } from "../components/SessionStatusChip";
-import { SignalTraces } from "../components/SignalTraces";
-import { applyReviewOrder, boutAt } from "../lib/review";
+import { usePageTitle } from "../lib/pageTitle";
+import { applyReviewOrder, isUnchecked, taskName } from "../lib/review";
 import { TASKS, TASK_LABEL, isTask, type Task } from "../lib/tasks";
+
+/** What the reviewer is told once a change is saved. */
+function describe(bout: BoutOut, correction: BoutCorrection): string {
+  const at = `${(bout.start_ms / 1000).toFixed(2)} s`;
+  switch (correction.op) {
+    case "relabel":
+      return `Saved. The bout at ${at} is now ${taskName(correction.task).toLowerCase()}.`;
+    case "split":
+      return `Saved. The bout at ${at} is now two.`;
+    case "merge":
+      return `Saved. The bout at ${at} is merged.`;
+    case "exclude":
+      return `Saved. The bout at ${at} is excluded as ${correction.reason}.`;
+    case "restore":
+      return `Saved. The bout at ${at} is back.`;
+    default:
+      return "Saved.";
+  }
+}
 
 type Phase = "idle" | "signing" | "uploading" | "registering" | "segmenting" | "approving";
 
@@ -49,15 +70,16 @@ export function SessionPage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [session, setSession] = useState<SessionOut | null>(null);
   const [bouts, setBouts] = useState<BoutOut[]>([]);
-  const [flaggedCount, setFlaggedCount] = useState(0);
+  const [undo, setUndo] = useState<UndoOut | null>(null);
+  const [save, setSave] = useState<SaveState>({ state: "idle", text: "" });
+  const [asking, setAsking] = useState<"approve" | "rerun" | null>(null);
+  // Changes go to the server one at a time, in the order they were made.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const correcting = useRef(false);
   const [calibratedTasks, setCalibratedTasks] = useState<string[]>([]);
   const [performed, setPerformed] = useState<Task[]>([...TASKS]);
   const [useChecked, setUseChecked] = useState(true);
   const [allChecked, setAllChecked] = useState(false);
-  const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
-  const [pickedMs, setPickedMs] = useState<number | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{ boutId: string; count: number } | null>(null);
-  const [inTimeOrder, setInTimeOrder] = useState(false);
   const navigate = useNavigate();
   // The recording this page already holds, so moving to its own address does not fetch it again.
   const loadedId = useRef<string | null>(null);
@@ -68,7 +90,8 @@ export function SessionPage() {
     loadedId.current = result.session.id;
     setSession(result.session);
     setBouts(applyReviewOrder(result.bouts));
-    setFlaggedCount(result.flagged_count);
+    setUndo(result.undo ?? null);
+    setSave({ state: "idle", text: "" });
     setCalibratedTasks(result.calibrated_tasks);
   }, []);
 
@@ -134,10 +157,9 @@ export function SessionPage() {
         if (index >= 0) kept[index] = updated;
         else kept.push(updated);
       }
-      const sorted = applyReviewOrder(kept);
-      setFlaggedCount(sorted.filter((b) => b.flagged && !b.excluded).length);
-      return sorted;
+      return applyReviewOrder(kept);
     });
+    setUndo(result.undo ?? null);
   }
 
   async function handleSegment(tasks: string[], withChecked: boolean) {
@@ -158,35 +180,72 @@ export function SessionPage() {
     }
   }
 
-  async function handleCorrect(boutId: string, op: ReviewOp, value: string) {
-    if (!session) return;
-    setError(null);
+  function enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const result = queue.current.then(work);
+    queue.current = result.catch(() => undefined);
+    return result;
+  }
+
+  /** Save one change to the bouts. A second press while it is on its way does nothing. */
+  async function saveChange(work: () => Promise<BoutCorrectionOut>, done: string) {
+    if (correcting.current) return null;
+    correcting.current = true;
     setNotice(null);
+    setSave({ state: "saving", text: "Saving…" });
     try {
-      const result = await api.correctBout(
-        session.id,
-        boutId,
-        op === "relabel"
-          ? { op, task: value }
-          : op === "split"
-            ? { op, at_window: Number(value) }
-            : op === "merge"
-              ? { op, neighbor_bout_id: value }
-              : { op, reason: value as ExclusionReason },
-      );
+      const result = await enqueue(work);
       applyCorrection(result);
+      setSave({ state: "saved", text: done });
+      return result;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "That correction failed. Please try again.");
+      const why = err instanceof ApiError ? err.message : "Please try again.";
+      setSave({ state: "failed", text: `Not saved. ${why}` });
+      return null;
+    } finally {
+      correcting.current = false;
     }
+  }
+
+  async function handleCorrect(bout: BoutOut, correction: BoutCorrection) {
+    if (!session) return null;
+    if (correction.op !== "check" && correction.op !== "uncheck") {
+      return saveChange(
+        () => api.correctBout(session.id, bout.id, correction),
+        describe(bout, correction),
+      );
+    }
+    // Shown at once, because a reviewer working down the list should never wait for a tick.
+    if (correcting.current) return null;
+    const mark = (checked: boolean) =>
+      setBouts((prev) => prev.map((b) => (b.id === bout.id ? { ...b, checked } : b)));
+    mark(correction.op === "check");
+    try {
+      await enqueue(() => api.correctBout(session.id, bout.id, correction));
+    } catch (err) {
+      mark(bout.checked);
+      const why = err instanceof ApiError ? err.message : "Please try again.";
+      setSave({
+        state: "failed",
+        text: `The mark on the bout at ${(bout.start_ms / 1000).toFixed(2)} s was not saved. ${why}`,
+      });
+    }
+    return null;
+  }
+
+  async function handleUndo() {
+    if (!session || !undo) return null;
+    return saveChange(() => api.undoCorrection(session.id), `Undone: ${undo.op}.`);
   }
 
   async function handleApprove() {
     if (!session) return;
+    setAsking(null);
     setError(null);
     setNotice(null);
     try {
       setPhase("approving");
-      const updated = await api.approveSession(session.id, allChecked);
+      await queue.current;
+      const updated = await api.approveSession(session.id, allChecked && unchecked === 0);
       setSession(updated);
       setNotice("Segmentation approved. Metrics and export can now be computed.");
     } catch (err) {
@@ -196,30 +255,20 @@ export function SessionPage() {
     }
   }
 
-  function selectBout(boutId: string) {
-    setActiveBoutId(boutId);
-    setFocusRequest((prev) => ({ boutId, count: (prev?.count ?? 0) + 1 }));
-  }
-
-  function handlePick(ms: number) {
-    setPickedMs(ms);
-    const bout = boutAt(bouts, ms);
-    if (bout) selectBout(bout.id);
-  }
-
-  const shownBouts = inTimeOrder ? [...bouts].sort((a, b) => a.start_ms - b.start_ms) : bouts;
+  const unchecked = bouts.filter(isUnchecked).length;
+  const openFlags = bouts.filter((b) => b.flagged && isUnchecked(b)).length;
   const recordedAt = session?.created_at ? new Date(session.created_at).toLocaleString() : null;
   const limitedTo =
     session?.performed_tasks && session.performed_tasks.length < TASKS.length
       ? session.performed_tasks
       : null;
   const locked = session?.status === "approved";
-  const timelineEndMs = Math.max(0, ...bouts.map((b) => b.end_ms));
+  usePageTitle(recordedAt ? `Session, uploaded ${recordedAt}` : "Upload a session");
 
   return (
-    <div className="page">
+    <div className={bouts.length > 0 ? "page page--wide" : "page"}>
       {participantId && <ParticipantCrumb participantId={participantId} />}
-      <h2 className="page__title">{recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}</h2>
+      <h1 className="page__title">{recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}</h1>
 
       {error && (
         <p role="alert">
@@ -231,7 +280,7 @@ export function SessionPage() {
       {/* Reopening a recording is for reviewing it. Uploading another belongs on its own route. */}
       {!sessionId && (
         <section className="card">
-          <h3 className="card__title">Upload a recording</h3>
+          <h2 className="card__title">Upload a recording</h2>
           <p className="muted">
             A raw sEMG recording CSV, up to ten minutes, matching the nine-channel montage. Once
             registered you can run automatic segmentation on it.
@@ -285,12 +334,11 @@ export function SessionPage() {
               <button
                 type="button"
                 className="button button--secondary"
-                onClick={() => void handleSegment(session.performed_tasks ?? performed, false)}
+                onClick={() => setAsking("rerun")}
                 disabled={busy}
               >
                 {phase === "segmenting" ? "Segmenting…" : "Run again without them"}
               </button>
-              <p className="muted">Running again replaces the bouts below and any corrections.</p>
             </>
           )}
           {session.status === "uploaded" && (
@@ -340,79 +388,24 @@ export function SessionPage() {
 
       {bouts.length > 0 && (
         <section className="card">
-          <h3 className="card__title">
+          <h2 className="card__title">
             {locked ? "Approved segmentation" : "Review the segmentation"}
-          </h3>
+          </h2>
           <p className="muted">
-            {bouts.length} bout{bouts.length === 1 ? "" : "s"} · {flaggedCount} flagged for review
-            {locked && " · locked, no further corrections"}
+            {bouts.length} bout{bouts.length === 1 ? "" : "s"}
+            {locked ? " · locked, no further corrections" : ` · ${openFlags} flagged and not checked`}
           </p>
-          <TimelineLegend />
-          <div className="review-panel">
-            <SessionTimeline bouts={bouts} activeBoutId={activeBoutId} onSelect={selectBout} />
-            {session && (
-              <SignalTraces
-                sessionId={session.id}
-                durationMs={timelineEndMs}
-                activeBout={bouts.find((b) => b.id === activeBoutId) ?? null}
-                pickedMs={pickedMs}
-                onPick={handlePick}
-              />
-            )}
-          </div>
-          {bouts.length > 1 && (
-            <div className="row review-order">
-              <label htmlFor="bout-order">Order</label>
-              <select
-                id="bout-order"
-                value={inTimeOrder ? "time" : "certainty"}
-                onChange={(event) => setInTimeOrder(event.target.value === "time")}
-              >
-                <option value="certainty">Least certain first</option>
-                <option value="time">As recorded</option>
-              </select>
-              {!locked && !inTimeOrder && (
-                <span className="muted" role="note">
-                  Sorted least-certain first, so the bouts most worth a second look come first.
-                </span>
-              )}
-            </div>
-          )}
-          <table>
-            <thead>
-              <tr>
-                <th>Task</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Windows</th>
-                <th>Confidence</th>
-                <th>Status</th>
-                {!locked && <th>Correct</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {shownBouts.map((bout) => (
-                <BoutRow
-                  key={bout.id}
-                  bout={bout}
-                  allBouts={bouts}
-                  calibratedTasks={calibratedTasks}
-                  locked={locked}
-                  onActivate={setActiveBoutId}
-                  active={bout.id === activeBoutId}
-                  pickedMs={pickedMs}
-                  focusRequest={focusRequest?.boutId === bout.id ? focusRequest.count : null}
-                  onCorrect={(boutId, op, value) => void handleCorrect(boutId, op, value)}
-                />
-              ))}
-            </tbody>
-          </table>
-          {!locked && (
-            <p className="muted">
-              Relabel offers the tasks this participant is calibrated for. Split takes a
-              time in seconds, or click the signals above where the movement changes. Merge joins two touching bouts of the same task. Approving locks the
-              segmentation, with no further corrections after that.
-            </p>
+          {session && (
+            <ReviewWorkspace
+              sessionId={session.id}
+              bouts={bouts}
+              calibratedTasks={calibratedTasks}
+              locked={locked}
+              undo={undo}
+              save={save}
+              onCorrect={handleCorrect}
+              onUndo={handleUndo}
+            />
           )}
           {/* The approve control belongs *after* the bouts, not above them. It sat in the session
               card, which meant the operator met "Approve segmentation" before they had scrolled
@@ -424,26 +417,22 @@ export function SessionPage() {
               <label className="row">
                 <input
                   type="checkbox"
-                  checked={allChecked}
+                  checked={allChecked && unchecked === 0}
                   onChange={(event) => setAllChecked(event.target.checked)}
-                  disabled={busy}
+                  disabled={busy || unchecked > 0}
+                  aria-describedby="all-checked-hint"
                 />
                 I checked every bout, and excluded the parts that are none of the four movements
               </label>
-              <p className="muted">
-                Tick this only if it is true. After five such recordings, MyoLens learns from them
-                to label this participant&rsquo;s next ones. You can approve without it.
+              <p className="muted" id="all-checked-hint">
+                {unchecked > 0 && `Available once every bout is marked as checked (${unchecked} to go). `}
+                After five such recordings, MyoLens learns from them to label this
+                participant&rsquo;s next ones. You can approve without it.
               </p>
-              {flaggedCount > 0 && (
-                <p className="muted">
-                  {flaggedCount === 1 ? "1 bout is" : `${flaggedCount} bouts are`} still flagged.
-                  Approving accepts {flaggedCount === 1 ? "it" : "them"} as shown.
-                </p>
-              )}
               <button
                 type="button"
                 className="button"
-                onClick={() => void handleApprove()}
+                onClick={() => setAsking("approve")}
                 disabled={busy}
               >
                 {phase === "approving" ? "Approving…" : "Approve segmentation"}
@@ -451,6 +440,48 @@ export function SessionPage() {
             </>
           )}
         </section>
+      )}
+
+      {asking === "approve" && (
+        <ConfirmDialog
+          title="Approve this segmentation?"
+          confirmLabel="Approve and lock"
+          cancelLabel="Keep reviewing"
+          onConfirm={() => void handleApprove()}
+          onCancel={() => setAsking(null)}
+        >
+          <p>
+            This locks {bouts.length === 1 ? "the bout" : `all ${bouts.length} bouts`} and computes
+            the results from them. It cannot be undone.
+          </p>
+          {unchecked > 0 && (
+            <p>
+              <strong>
+                {unchecked} {unchecked === 1 ? "bout is" : "bouts are"} not marked as checked
+                {openFlags > 0 && `, ${openFlags} of them flagged`}.
+              </strong>{" "}
+              Approving accepts {unchecked === 1 ? "it" : "them"} as shown.
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
+      {asking === "rerun" && session && (
+        <ConfirmDialog
+          title="Run the segmentation again?"
+          confirmLabel="Replace the bouts"
+          cancelLabel="Keep these bouts"
+          danger
+          onConfirm={() => {
+            setAsking(null);
+            void handleSegment(session.performed_tasks ?? performed, false);
+          }}
+          onCancel={() => setAsking(null)}
+        >
+          <p>
+            This replaces all {bouts.length} bouts, with every correction and checked mark you made
+            on them. It cannot be undone.
+          </p>
+        </ConfirmDialog>
       )}
 
       {locked && session && <SessionResults sessionId={session.id} />}

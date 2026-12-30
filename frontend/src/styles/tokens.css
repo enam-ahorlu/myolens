@@ -111,8 +111,15 @@
 
   /* ---- timeline ----------------------------------------------------------------------- */
   --timeline-track-height: 36px;
-  --trace-height: 24px;            /* nine of these and the timeline fit above the table */
-  --review-panel-height: 350px;    /* what the pinned panel covers when a row scrolls into view */
+  --trace-height: 24px;            /* nine of these, the timeline and the corrections fit a laptop */
+  --bout-list-width: 26rem;
+
+  /* ---- pointer targets ---------------------------------------------------------------- */
+  --target-min: 1.5rem;            /* 24px, the WCAG 2.5.8 minimum */
+  --target-touch: 2.75rem;         /* 44px, for fingers */
+
+  /* ---- behind a dialog ---------------------------------------------------------------- */
+  --scrim: rgb(19 22 25 / 0.45);
   --confidence-opacity-floor: 0.70; /* opacity = floor + (1 - floor) x confidence.
                                        0.70, not taste: below it a bout fails WCAG 1.4.11's 3:1
                                        against --bg-subtle. See lib/tasks.ts and verify_palette.py. */

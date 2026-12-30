@@ -1,7 +1,7 @@
 /** Pure helpers for the bout review table. */
 
 import type { BoutOut } from "./api";
-import { byReviewPriority } from "./tasks";
+import { TASK_LABEL, byReviewPriority, isTask } from "./tasks";
 
 /** Windows start every 125 ms (240 samples at 1920 Hz). Mirrors `windowing.py`. */
 export const STEP_MS = 125;
@@ -16,6 +16,50 @@ const FLAG_LABEL: Record<string, string> = {
 /** Words for the backend's flag codes. An unknown code is shown as it is, never hidden. */
 export function flagText(reasons: string[]): string {
   return reasons.map((reason) => FLAG_LABEL[reason] ?? reason).join(", ") || "Flagged";
+}
+
+export function taskName(task: string): string {
+  return isTask(task) ? TASK_LABEL[task] : task;
+}
+
+/** The two movements the model could hardly tell apart, for a bout flagged as a close call. */
+export function closeCall(bout: BoutOut): [string, string] | null {
+  if (!bout.runner_up || !bout.flag_reasons.includes("narrow_lead")) return null;
+  return [bout.original_task ?? bout.task, bout.runner_up];
+}
+
+/** Why a bout was flagged, naming both movements where they are known. */
+export function flagDetail(bout: BoutOut): string {
+  const pair = closeCall(bout);
+  if (!pair) return flagText(bout.flag_reasons);
+  return `Close call: ${taskName(pair[0])} or ${taskName(pair[1])}?`;
+}
+
+/** Still waiting for a reviewer: not excluded, and not marked as checked. */
+export function isUnchecked(bout: BoutOut): boolean {
+  return !bout.excluded && !bout.checked;
+}
+
+/** The next bout after `fromId` that nobody has checked, wrapping round to the start. */
+export function nextUnchecked(bouts: BoutOut[], fromId: string): BoutOut | null {
+  const from = bouts.findIndex((b) => b.id === fromId);
+  return [...bouts.slice(from + 1), ...bouts.slice(0, Math.max(from, 0))].find(isUnchecked) ?? null;
+}
+
+/** The stretch of the recording on screen, in milliseconds. */
+export interface View {
+  start: number;
+  end: number;
+}
+
+/** The closest zoom. Shorter than this, the 100 ms signal bins become visible steps. */
+export const MIN_VIEW_MS = 5000;
+
+/** A view of `length` around `centre`, kept inside the recording. */
+export function viewAround(centre: number, length: number, durationMs: number): View {
+  const span = Math.min(durationMs, Math.max(length, MIN_VIEW_MS));
+  const start = Math.min(Math.max(centre - span / 2, 0), durationMs - span);
+  return { start, end: start + span };
 }
 
 /** The bouts this one can merge with: touching it, same task, not excluded. */
@@ -49,10 +93,12 @@ export function boutAt(bouts: BoutOut[], ms: number): BoutOut | null {
 }
 
 /** Whole-second marks for the time axis, at most about ten of them. */
-export function axisTicks(durationMs: number): number[] {
-  const seconds = durationMs / 1000;
+export function axisTicks(startMs: number, endMs: number): number[] {
+  const seconds = (endMs - startMs) / 1000;
   const step = [1, 2, 5, 10, 15, 30, 60, 120].find((s) => seconds / s <= 10) ?? 300;
-  return Array.from({ length: Math.floor(seconds / step) + 1 }, (_, i) => i * step);
+  const first = Math.ceil(startMs / 1000 / step);
+  const last = Math.floor(endMs / 1000 / step);
+  return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => (first + i) * step);
 }
 
 /** The middle of the bout, in seconds: the split point offered first. */

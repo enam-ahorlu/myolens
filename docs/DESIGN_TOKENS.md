@@ -132,4 +132,4 @@ benefit.
 **No shadow-heavy elevation.** Borders carry structure. A page of drop-shadowed cards reads as a
 page of floating objects; a clinical table should read as one surface.
 
-**No colour below 768 px**, because there is no layout below 768 px.
+**The layout goes down to 360 px** since December 2026. Below 1000 px the review stacks.

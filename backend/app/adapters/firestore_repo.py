@@ -69,6 +69,9 @@ class Collections:
     METRICS: str = "metrics"
     #: Down-sampled muscle activity per session, for the review screen. Derived, safe to drop.
     ENVELOPES: str = "envelopes"
+    #: What each correction replaced, so the latest can be undone. Dropped when a session is
+    #: segmented again. The audit trail keeps the permanent history; this is only the undo stack.
+    CORRECTIONS: str = "corrections"
     #: One small model per participant, keyed by participant id (ADR-010). Derived, safe to drop.
     PERSONAL_MODELS: str = "personalModels"
 

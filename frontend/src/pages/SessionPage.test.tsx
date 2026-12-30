@@ -9,6 +9,7 @@ const putToSignedUrl = vi.fn();
 const createSession = vi.fn();
 const segmentSession = vi.fn();
 const correctBout = vi.fn();
+const undoCorrection = vi.fn();
 const approveSession = vi.fn();
 const getSessionMetrics = vi.fn();
 const exportSession = vi.fn();
@@ -32,6 +33,7 @@ vi.mock("../lib/api", async () => {
         segmentSession(sessionId, performed, useChecked),
       correctBout: (sessionId: string, boutId: string, body: unknown) =>
         correctBout(sessionId, boutId, body),
+      undoCorrection: (sessionId: string) => undoCorrection(sessionId),
       approveSession: (sessionId: string, allChecked: boolean) =>
         approveSession(sessionId, allChecked),
       getSessionMetrics: (sessionId: string) => getSessionMetrics(sessionId),
@@ -110,6 +112,28 @@ const TWO_BOUTS = {
   calibrated_tasks: ["DNS", "STDUP", "UPS", "WAK"],
 };
 
+const rows = () => [...document.querySelectorAll<HTMLElement>("tr[data-bout]")];
+const row = (id: string) => rows().find((r) => r.dataset.bout === id) as HTMLElement;
+const panel = () => within(screen.getByRole("region", { name: /selected bout/i }));
+const press = (key: string) => fireEvent.keyDown(within(row("b2")).getByRole("button"), { key });
+
+/** Answer the question that comes before approving. */
+function approve() {
+  fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
+  fireEvent.click(screen.getByRole("button", { name: /approve and lock/i }));
+}
+
+/** Open an existing recording at its own address. */
+function renderReview() {
+  return render(
+    <MemoryRouter initialEntries={["/participants/p1/session/s1"]}>
+      <Routes>
+        <Route path="/participants/:participantId/session/:sessionId" element={<SessionPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 async function getToReview() {
   signUpload.mockResolvedValue({
     object_name: "session/p1/abc.csv",
@@ -155,6 +179,7 @@ describe("SessionPage", () => {
     createSession.mockReset();
     segmentSession.mockReset();
     correctBout.mockReset();
+    undoCorrection.mockReset();
     approveSession.mockReset();
     getSessionMetrics.mockReset();
     // Default to an empty, resolved metrics response -- most tests don't care about Results and
@@ -272,7 +297,7 @@ describe("SessionPage", () => {
     await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "STDUP", "UPS", "WAK"], true),
     );
     expect(await screen.findByText(/2 bouts/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 flagged for review/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 flagged and not checked/i)).toBeInTheDocument();
   });
 
   it("sends only the movements left ticked, and needs at least one", async () => {
@@ -339,14 +364,12 @@ describe("SessionPage", () => {
     expect(screen.queryByRole("button", { name: /run segmentation/i })).not.toBeInTheDocument();
   });
 
-  it("sorts bouts least-certain first (E2) and labels the ordering", async () => {
+  it("sorts bouts least-certain first (E2), says so, and starts on the first", async () => {
     await getToReview();
-
     // b2 (0.40 confidence) starts later than b1 (0.91 confidence) but must render first.
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-label"));
-    expect(rows[0]).toHaveAttribute("aria-label", "Bout b2");
-    expect(rows[1]).toHaveAttribute("aria-label", "Bout b1");
-    expect(screen.getByRole("note")).toHaveTextContent(/sorted least-certain first/i);
+    expect(rows().map((r) => r.dataset.bout)).toEqual(["b2", "b1"]);
+    expect(screen.getByLabelText("Order")).toHaveDisplayValue("Least certain first");
+    expect(row("b2")).toHaveAttribute("aria-current", "true");
   });
 
   it("renders the segmentation timeline once bouts exist (E1)", async () => {
@@ -354,45 +377,116 @@ describe("SessionPage", () => {
     expect(screen.getByRole("list", { name: /segmentation timeline/i })).toBeInTheDocument();
   });
 
-  it("relabels a bout and reflects the correction", async () => {
+  it("relabels a bout, says it is saved, and offers to undo it", async () => {
     await getToReview();
-
     correctBout.mockResolvedValue({
-      bouts: [{ ...TWO_BOUTS.bouts[1], task: "UPS", corrected: true, original_task: "DNS" }],
+      bouts: [
+        { ...TWO_BOUTS.bouts[1], task: "UPS", corrected: true, checked: true, original_task: "DNS" },
+      ],
       removed_bout_ids: [],
+      undo: { op: "relabel", start_ms: 2000 },
     });
-
-    const row = screen.getByLabelText("Action for bout b2").closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: /apply/i }));
-
+    fireEvent.click(panel().getByRole("button", { name: /stair ascent/i }));
     await waitFor(() =>
-      expect(correctBout).toHaveBeenCalledWith("s1", "b2", { op: "relabel", task: "STDUP" }),
+      expect(correctBout).toHaveBeenCalledWith("s1", "b2", { op: "relabel", task: "UPS" }),
     );
-    expect(await screen.findByText(/\(corrected\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/saved.*now stair ascent/i)).toBeInTheDocument();
+    expect(within(row("b2")).getByText("Corrected")).toBeInTheDocument();
+    expect(panel().getByText(/model said stair descent/i)).toBeInTheDocument();
+
+    undoCorrection.mockResolvedValue({
+      bouts: [TWO_BOUTS.bouts[1]],
+      removed_bout_ids: [],
+      undo: null,
+    });
+    fireEvent.click(panel().getByRole("button", { name: /undo relabel at 2.00 s/i }));
+    await waitFor(() => expect(within(row("b2")).getByText("Flagged")).toBeInTheDocument());
+    expect(undoCorrection).toHaveBeenCalledWith("s1");
+    expect(screen.queryByRole("button", { name: /undo/i })).not.toBeInTheDocument();
+  });
+
+  it("ignores a second press while the first is being saved", async () => {
+    await getToReview();
+    correctBout.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(panel().getByRole("button", { name: /stair ascent/i }));
+    fireEvent.click(panel().getByRole("button", { name: /stair ascent/i }));
+    expect(await screen.findByText("Saving…")).toBeInTheDocument();
+    expect(correctBout).toHaveBeenCalledTimes(1);
+  });
+
+  it("reviews by keyboard: move, check and go on, exclude, but never while typing", async () => {
+    await getToReview();
+    correctBout.mockResolvedValue({ bouts: [], removed_bout_ids: [], undo: null });
+    within(row("b2")).getByRole("button").focus();
+    press("ArrowDown");
+    expect(row("b1")).toHaveAttribute("aria-current", "true");
+    press("k");
+    expect(row("b2")).toHaveAttribute("aria-current", "true");
+
+    press("c");
+    expect(screen.getByText("1 of 2 checked")).toBeInTheDocument();
+    expect(row("b1")).toHaveAttribute("aria-current", "true");
+    await waitFor(() => expect(correctBout).toHaveBeenCalledWith("s1", "b2", { op: "check" }));
+
+    fireEvent.keyDown(panel().getByLabelText(/split at/i), { key: "x" });
+    expect(correctBout).toHaveBeenCalledTimes(1);
+    press("x");
+    await waitFor(() =>
+      expect(correctBout).toHaveBeenLastCalledWith("s1", "b1", { op: "exclude", reason: "artefact" }),
+    );
+  });
+
+  it("takes a checked mark back when it could not be saved", async () => {
+    await getToReview();
+    correctBout.mockRejectedValue(new ApiError(503, "internal", "The server is busy.", []));
+    press("c");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/2.00 s was not saved.*busy/i);
+    expect(screen.getByText("0 of 2 checked")).toBeInTheDocument();
+  });
+
+  it("names both movements of a close call", async () => {
+    getSession.mockResolvedValue({
+      ...TWO_BOUTS,
+      bouts: [{ ...TWO_BOUTS.bouts[1], flag_reasons: ["narrow_lead"], runner_up: "WAK" }],
+    });
+    renderReview();
+    expect(
+      await screen.findByText("Close call: Stair descent or Level walking?"),
+    ).toBeInTheDocument();
+  });
+
+  it("zooms in on the selected bout and back out", async () => {
+    getSession.mockResolvedValue({
+      ...TWO_BOUTS,
+      bouts: [TWO_BOUTS.bouts[1], { ...TWO_BOUTS.bouts[0], start_ms: 30000, end_ms: 40000 }],
+    });
+    renderReview();
+    const plot = await screen.findByRole("img", { name: /soleus/i });
+    const whole = plot.getAttribute("viewBox");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(plot.getAttribute("viewBox")).not.toBe(whole);
+    // 0 to 20 s is on screen, so the bout from 30 s is not drawn.
+    expect(document.querySelectorAll(".timeline-track .timeline-bout")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Whole recording" }));
+    expect(plot.getAttribute("viewBox")).toBe(whole);
   });
 
   it("offers only the corrections the backend would accept", async () => {
-    await getToReview();
-    const row = screen.getByLabelText("Bout b2");
-    const relabel = within(row).getByLabelText(/relabel task/i);
-    expect(within(relabel).queryByText("Stair descent")).not.toBeInTheDocument();
-
-    const action = within(row).getByLabelText(/action for bout/i);
-    fireEvent.change(action, { target: { value: "merge" } });
+    getSession.mockResolvedValue({ ...TWO_BOUTS, calibrated_tasks: ["DNS", "WAK"] });
+    renderReview();
+    await screen.findByText(/2 bouts/i);
+    expect(panel().getByRole("button", { name: /sit to stand/i })).toBeDisabled();
+    expect(panel().getByRole("button", { name: /level walking/i })).toBeEnabled();
     // The other bout touches this one but is a different task.
-    expect(within(row).getByLabelText(/merge with neighbour/i)).toBeDisabled();
-    expect(within(row).getByRole("button", { name: /apply/i })).toBeDisabled();
+    expect(panel().queryByRole("button", { name: /merge/i })).not.toBeInTheDocument();
   });
 
   it("splits at a time in seconds, sent as a window index", async () => {
     await getToReview();
-    correctBout.mockResolvedValue({ bouts: [], removed_bout_ids: [] });
-    const row = screen.getByLabelText("Bout b1");
-    fireEvent.change(within(row).getByLabelText(/action for bout/i), {
-      target: { value: "split" },
-    });
-    fireEvent.change(within(row).getByLabelText(/split time/i), { target: { value: "0.5" } });
-    fireEvent.click(within(row).getByRole("button", { name: /apply/i }));
+    correctBout.mockResolvedValue({ bouts: [], removed_bout_ids: [], undo: null });
+    fireEvent.click(row("b1"));
+    fireEvent.change(panel().getByLabelText(/split at/i), { target: { value: "0.5" } });
+    fireEvent.click(panel().getByRole("button", { name: "Split" }));
     await waitFor(() =>
       expect(correctBout).toHaveBeenCalledWith("s1", "b1", { op: "split", at_window: 4 }),
     );
@@ -401,17 +495,17 @@ describe("SessionPage", () => {
   it("does not call an unreviewed bout verified, and puts flags into words", async () => {
     await getToReview();
     expect(screen.queryByText(/verified/i)).not.toBeInTheDocument();
-    expect(within(screen.getByLabelText("Bout b1")).getByText("No flag")).toBeInTheDocument();
+    expect(within(row("b1")).getByText("No flag")).toBeInTheDocument();
     expect(screen.getByText("Low confidence")).toBeInTheDocument();
   });
 
-  it("shows the muscle signals and highlights the bout being looked at", async () => {
+  it("shows the muscle signals and highlights the selected bout", async () => {
     await getToReview();
     expect(await screen.findByRole("img", { name: /soleus: highest activity 100%/i })).toBeInTheDocument();
     expect(screen.getByText(/no usable calibration signal/i)).toBeInTheDocument();
-    expect(document.querySelector(".traces__active")).toBeNull();
-    fireEvent.mouseEnter(screen.getByLabelText("Bout b2"));
-    expect(document.querySelector(".traces__active")).not.toBeNull();
+    const before = document.querySelector(".traces__active")?.getAttribute("x");
+    fireEvent.click(row("b1"));
+    expect(document.querySelector(".traces__active")?.getAttribute("x")).not.toBe(before);
   });
 
   it("names the participant, so a reviewer can see whose recording this is", async () => {
@@ -427,49 +521,43 @@ describe("SessionPage", () => {
     expect(getSession).not.toHaveBeenCalled();
   });
 
-  it("finds a bout from the timeline, and offers the clicked time as the split point", async () => {
+  it("selects a bout from the timeline, and offers the clicked time as the split point", async () => {
     await getToReview();
     fireEvent.click(document.querySelector(".timeline-bout__hit") as HTMLElement);
-    const row = screen.getByLabelText("Bout b1");
-    expect(row).toHaveClass("bout-row--active");
-    expect(screen.getByLabelText("Action for bout b1")).toHaveFocus();
+    expect(row("b1")).toHaveClass("bout-row--active");
 
-    fireEvent.change(within(row).getByLabelText(/action for bout/i), { target: { value: "split" } });
     const plot = await screen.findByRole("img", { name: /soleus/i });
     vi.spyOn(plot, "getBoundingClientRect").mockReturnValue({ left: 0, width: 3200 } as DOMRect);
     fireEvent.click(plot, { clientX: 640 });
     // 0.64 s is nearest to the window that starts at 0.625 s.
-    expect(within(row).getByLabelText(/split time/i)).toHaveValue(0.625);
+    expect(panel().getByLabelText(/split at/i)).toHaveValue(0.625);
   });
 
   it("can list the bouts as recorded", async () => {
     await getToReview();
     fireEvent.change(screen.getByLabelText("Order"), { target: { value: "time" } });
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-label"));
-    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual(["Bout b1", "Bout b2"]);
+    expect(rows().map((r) => r.dataset.bout)).toEqual(["b1", "b2"]);
   });
 
-  it("excludes a bout and removes its review controls", async () => {
+  it("excludes a bout, moves on, and can bring it back", async () => {
     await getToReview();
-
     correctBout.mockResolvedValue({
-      bouts: [{ ...TWO_BOUTS.bouts[1], excluded: true, exclusion_reason: "artefact" }],
+      bouts: [{ ...TWO_BOUTS.bouts[1], excluded: true, exclusion_reason: "transition" }],
       removed_bout_ids: [],
+      undo: { op: "exclude", start_ms: 2000 },
     });
-
-    const row = screen.getByLabelText("Action for bout b2").closest("tr") as HTMLElement;
-    fireEvent.change(within(row).getByRole("combobox", { name: /action for bout/i }), {
-      target: { value: "exclude" },
-    });
-    fireEvent.click(within(row).getByRole("button", { name: /apply/i }));
-
+    fireEvent.change(panel().getByLabelText(/exclude as/i), { target: { value: "transition" } });
+    fireEvent.click(panel().getByRole("button", { name: "Exclude" }));
     await waitFor(() =>
-      expect(correctBout).toHaveBeenCalledWith("s1", "b2", {
-        op: "exclude",
-        reason: "artefact",
-      }),
+      expect(correctBout).toHaveBeenCalledWith("s1", "b2", { op: "exclude", reason: "transition" }),
     );
-    expect(await screen.findByText("artefact")).toBeInTheDocument();
+    await waitFor(() => expect(row("b1")).toHaveAttribute("aria-current", "true"));
+    expect(within(row("b2")).getByText("transition")).toBeInTheDocument();
+
+    fireEvent.click(row("b2"));
+    expect(panel().queryByRole("button", { name: "Split" })).not.toBeInTheDocument();
+    fireEvent.click(panel().getByRole("button", { name: /bring back/i }));
+    await waitFor(() => expect(correctBout).toHaveBeenLastCalledWith("s1", "b2", { op: "restore" }));
   });
 
   it("surfaces a rejected relabel (uncalibrated task) without losing the bout", async () => {
@@ -484,8 +572,7 @@ describe("SessionPage", () => {
       ),
     );
 
-    const row = screen.getByLabelText("Action for bout b1").closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: /apply/i }));
+    fireEvent.click(panel().getByRole("button", { name: /sit to stand/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/not a task this participant/i);
     expect(screen.getByText(/2 bouts/i)).toBeInTheDocument();
@@ -497,20 +584,32 @@ describe("SessionPage", () => {
     approveSession.mockResolvedValue({ ...TWO_BOUTS.session, status: "approved" });
 
     fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
+    const question = within(screen.getByRole("dialog"));
+    expect(question.getByText(/locks all 2 bouts/i)).toBeInTheDocument();
+    expect(question.getByText(/2 bouts are not marked as checked, 1 of them flagged/i)).toBeInTheDocument();
+    fireEvent.click(question.getByRole("button", { name: /keep reviewing/i }));
+    expect(approveSession).not.toHaveBeenCalled();
+    approve();
 
     await waitFor(() => expect(approveSession).toHaveBeenCalledWith("s1", false));
     expect(await screen.findByText(/approved segmentation/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Action for bout b1")).not.toBeInTheDocument();
+    expect(panel().queryByRole("button", { name: /split|exclude|checked/i })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /approve segmentation/i }),
     ).not.toBeInTheDocument();
   });
 
-  it("passes on the reviewer's statement that every bout was checked", async () => {
+  it("lets the reviewer state that every bout was checked, once each one is", async () => {
     await getToReview();
+    correctBout.mockResolvedValue({ bouts: [], removed_bout_ids: [], undo: null });
     approveSession.mockResolvedValue({ ...TWO_BOUTS.session, status: "approved" });
-    fireEvent.click(screen.getByRole("checkbox", { name: /i checked every bout/i }));
-    fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
+    const statement = screen.getByRole("checkbox", { name: /i checked every bout/i });
+    expect(statement).toBeDisabled();
+    press("c");
+    press("c");
+    expect(statement).toBeEnabled();
+    fireEvent.click(statement);
+    approve();
     await waitFor(() => expect(approveSession).toHaveBeenCalledWith("s1", true));
   });
 
@@ -532,6 +631,8 @@ describe("SessionPage", () => {
     );
     expect(await screen.findByText(/help of 5 earlier recordings/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /run again without them/i }));
+    expect(segmentSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /replace the bouts/i }));
     await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "WAK"], false));
     await waitFor(() => expect(screen.queryByText(/help of 5/i)).not.toBeInTheDocument());
   });
@@ -559,7 +660,7 @@ describe("SessionPage", () => {
       ],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
+    approve();
     await waitFor(() => expect(approveSession).toHaveBeenCalled());
 
     expect(await screen.findByText(/0.42 \(6\/8 windows\)/)).toBeInTheDocument();
@@ -592,7 +693,7 @@ describe("SessionPage", () => {
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
 
-    fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
+    approve();
     await waitFor(() => expect(approveSession).toHaveBeenCalled());
     await screen.findByText(/no task had any non-excluded bout/i);
 
@@ -739,8 +840,8 @@ describe("SessionPage reopened by id", () => {
     getSession.mockResolvedValue(REOPENED);
     renderReopened();
 
-    expect(await screen.findByText(/1 bout · 1 flagged for review/i)).toBeInTheDocument();
-    expect(screen.getByText(/\(corrected\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 bout · 1 flagged and not checked/i)).toBeInTheDocument();
+    expect(screen.getByText(/model said stair descent/i)).toBeInTheDocument();
     expect(getSession).toHaveBeenCalledWith("s1");
   });
 
@@ -751,8 +852,7 @@ describe("SessionPage reopened by id", () => {
     });
     renderReopened();
     await screen.findByText(/2 bouts/i);
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-label"));
-    expect(rows[0]).toHaveAttribute("aria-label", "Bout b1");
+    expect(rows()[0].dataset.bout).toBe("b1");
     expect(screen.queryByRole("button", { name: /^upload$/i })).not.toBeInTheDocument();
   });
 

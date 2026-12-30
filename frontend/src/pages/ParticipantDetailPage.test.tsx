@@ -141,11 +141,11 @@ describe("ParticipantDetailPage", () => {
   it("deletes a participant after confirming, then navigates home", async () => {
     getParticipant.mockResolvedValue(PARTICIPANT);
     deleteParticipant.mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
 
     await screen.findByText("P-001");
     fireEvent.click(screen.getByRole("button", { name: /delete/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete P-001" }));
 
     await waitFor(() => expect(deleteParticipant).toHaveBeenCalledWith("p1"));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/"));
@@ -153,11 +153,11 @@ describe("ParticipantDetailPage", () => {
 
   it("does not delete when the confirmation is declined", async () => {
     getParticipant.mockResolvedValue(PARTICIPANT);
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     renderPage();
 
     await screen.findByText("P-001");
     fireEvent.click(screen.getByRole("button", { name: /delete/i }));
+    fireEvent.click(screen.getByRole("button", { name: /keep this participant/i }));
 
     expect(deleteParticipant).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
@@ -166,11 +166,11 @@ describe("ParticipantDetailPage", () => {
   it("shows an error and keeps the record if deletion fails", async () => {
     getParticipant.mockResolvedValue(PARTICIPANT);
     deleteParticipant.mockRejectedValue(new ApiError(409, "conflict", "Cannot delete: sessions exist.", []));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage();
 
     await screen.findByText("P-001");
     fireEvent.click(screen.getByRole("button", { name: /delete/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete P-001" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/cannot delete/i);
     expect(navigate).not.toHaveBeenCalled();

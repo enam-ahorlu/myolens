@@ -111,3 +111,10 @@ def test_mismatched_lengths_are_rejected():
             _confident_probs(DNS, 3),
             review_lead=REVIEW_LEAD,
         )
+
+
+def test_the_runner_up_is_named_unless_nothing_else_was_possible():
+    close = np.tile(np.array([0.45, 0.10, 0.05, 0.40]), (8, 1))
+    assert build_bouts("s1", np.full(8, DNS), close, review_lead=REVIEW_LEAD)[0].runner_up == "WAK"
+    only = np.tile(np.array([1.0, 0.0, 0.0, 0.0]), (8, 1))
+    assert build_bouts("s1", np.full(8, DNS), only, review_lead=REVIEW_LEAD)[0].runner_up is None

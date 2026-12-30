@@ -67,7 +67,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
 
   return (
     <section className="card">
-      <h3 className="card__title">Results</h3>
+      <h2 className="card__title">Results</h2>
       {error && (
         <p role="alert">
           {error}
@@ -116,7 +116,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
                 </tbody>
               </table>
 
-              <h4 className="card__section">Each muscle, across movements</h4>
+              <h3 className="card__section">Each muscle, across movements</h3>
               <div className="segmented" role="group" aria-label="Measure">
                 {(Object.keys(MEASURES) as Measure[]).map((key) => (
                   <button

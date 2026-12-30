@@ -8,10 +8,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Clinician, type Role } from "../lib/api";
+import { usePageTitle } from "../lib/pageTitle";
 
 const ROLES: Role[] = ["clinician", "admin"];
 
 export function AdminPage() {
+  usePageTitle("Administration");
   const [clinicians, setClinicians] = useState<Clinician[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savingUid, setSavingUid] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function AdminPage() {
 
   return (
     <div className="page">
-      <h2 className="page__title">Administration</h2>
+      <h1 className="page__title">Administration</h1>
       <p className="muted">
         Every account and its role. A role change takes effect the next time that clinician's
         session token refreshes, not immediately (A4).

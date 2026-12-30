@@ -46,12 +46,34 @@ a:hover {
   color: var(--status-flag);
 }
 
+/* ---- reaching the content without a mouse ---------------------------------------------------- */
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: -100px;
+  z-index: 3;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+}
+
+.skip-link:focus {
+  top: var(--space-3);
+}
+
+/* Focus is moved here by script after a link is followed. It is a place, not a control. */
+main:focus,
+h1:focus,
+.review:focus {
+  outline: none;
+}
+
 /* ---- intended-use banner ------------------------------------------------------------------ */
 .intended-use {
   display: flex;
-  gap: var(--space-4);
+  gap: var(--space-3);
   align-items: flex-start;
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-3) var(--space-6);
   background: var(--status-warn-tint);
   border-bottom: 1px solid var(--border-default);
   color: var(--status-warn);
@@ -60,6 +82,26 @@ a:hover {
 .intended-use__icon {
   flex: none;
   margin-top: 2px;
+}
+
+.intended-use__text p {
+  margin: var(--space-3) 0 0;
+}
+
+.intended-use__text summary {
+  min-height: var(--target-min);
+  list-style: none;
+  cursor: pointer;
+}
+
+.intended-use__text summary::-webkit-details-marker {
+  display: none;
+}
+
+.intended-use__more {
+  color: var(--brand-primary);
+  text-decoration: underline;
+  white-space: nowrap;
 }
 
 .intended-use__text {
@@ -148,6 +190,19 @@ a:hover {
   font-weight: var(--weight-bold);
 }
 
+.top-bar__home {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.top-bar__email {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .top-bar__name {
   font-size: var(--text-heading-s);
   font-weight: var(--weight-bold);
@@ -169,12 +224,26 @@ a:hover {
   gap: var(--space-5);
 }
 
+/* Reviewing puts the signals and the list of bouts side by side, and both want the room. */
+.page--wide {
+  max-width: 1600px;
+}
+
+/* A grid item is as wide as its widest table unless told otherwise. */
+.page > * {
+  min-width: 0;
+}
+
+.page--split > .page__title {
+  grid-column: 1 / -1;
+}
+
 /* Opt-in modifier for pages whose cards are independent and benefit from sitting side by side
    on wide screens (e.g. a registration form next to the list it populates) rather than stacking
    with empty space beside each card. Collapses to a single column once a card would otherwise
    drop below 360px, so it still behaves like `.page` on a laptop-width or narrower viewport. */
 .page--split {
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   align-items: start;
 }
 
@@ -255,6 +324,7 @@ a:hover {
 /* ---- forms ---------------------------------------------------------------------------------- */
 form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   max-width: 480px;
 }
@@ -329,6 +399,50 @@ form button:not(.link-button):disabled,
   color: var(--brand-hover);
 }
 
+.button.button--danger {
+  background: var(--status-flag);
+}
+
+/* The many small actions of the review: present, but not competing with the main one. */
+.button.button--quiet,
+form .button.button--quiet {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--text-small);
+  font-weight: var(--weight-medium);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.button.button--quiet:hover:not(:disabled),
+form .button.button--quiet:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.button.button--quiet:disabled,
+form .button.button--quiet:disabled {
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+}
+
+input[type="checkbox"] {
+  flex: none;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  accent-color: var(--brand-primary);
+}
+
+label.row {
+  flex-wrap: nowrap;
+}
+
+.login__reset {
+  justify-self: start;
+}
+
 fieldset {
   margin: var(--space-4) 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -364,6 +478,8 @@ legend {
 /* The compact controls inside tables and toolbars, which no form rule reaches. */
 td select,
 td input,
+.correct select,
+.correct input,
 .review-order select {
   font: inherit;
   font-size: var(--text-small);
@@ -395,9 +511,30 @@ td input,
   border-left: none;
 }
 
+.segmented button:disabled {
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  cursor: not-allowed;
+}
+
 .segmented button[aria-pressed="true"] {
   background: var(--brand-primary);
   color: var(--text-on-fill);
+}
+
+/* Links that stand alone, and disclosures, are targets like any button (WCAG 2.5.8). */
+.top-bar__nav a,
+.crumb a,
+.footer a,
+td a:not(.button),
+li a:not(.button) {
+  display: inline-block;
+  min-height: var(--target-min);
+  line-height: var(--target-min);
+}
+
+summary {
+  min-height: var(--target-min);
 }
 
 /* ---- plain button (not inside a form) -------------------------------------------------------- */
@@ -407,6 +544,8 @@ button.link-button {
   color: var(--brand-primary);
   font: inherit;
   cursor: pointer;
+  min-height: var(--target-min);
+  min-width: var(--target-min);
   padding: 0;
 }
 
@@ -476,6 +615,7 @@ ul[aria-label] li {
 }
 
 .timeline-codes {
+  overflow: hidden;
   margin-bottom: var(--space-2);
 }
 
@@ -486,38 +626,210 @@ ul[aria-label] li {
   white-space: nowrap;
 }
 
-.review-panel {
-  padding: var(--space-3) 0;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-default);
+/* The review: signals and the selected bout on the left, the queue on the right. */
+.review {
+  display: grid;
+  gap: var(--space-4);
 }
 
-/* Correcting a bout means looking at its signal, so the panel stays while the table scrolls. On a
-   short window it would leave no room for the table, so there it scrolls away. */
-@media (min-height: 700px) {
-  .review-panel {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+.review__signals,
+.review__selected,
+.review__queue {
+  min-width: 0;
+}
+
+.review__zoom {
+  margin-bottom: var(--space-3);
+}
+
+.review__selected {
+  background: var(--bg-surface);
+}
+
+.review__keys summary {
+  min-height: var(--target-min);
+  cursor: pointer;
+  font-size: var(--text-small);
+}
+
+/* The list scrolls on its own, so a long recording never pushes the signals and the corrections
+   out of reach, or puts ninety rows between the reviewer and the approve button. */
+.review__list {
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.review__list table {
+  display: table;
+}
+
+.review__list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+@media (min-width: 1000px) {
+  .review {
+    grid-template-columns: minmax(0, 1fr) var(--bout-list-width);
+    column-gap: var(--space-6);
   }
 
-  /* Anything scrolled or tabbed to stops below the pinned panel, never behind it (WCAG 2.4.11). */
-  html:has(.review-panel) {
-    scroll-padding-top: var(--review-panel-height);
+  .review > .timeline-legend,
+  .review__keys {
+    grid-column: 1 / -1;
+  }
+
+  .review__queue {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* As tall as the left side, whatever that is. */
+  .review__list {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+.overview {
+  position: relative;
+  height: var(--space-5);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  cursor: pointer;
+}
+
+.overview__view {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 2px solid var(--text-primary);
+  border-radius: var(--radius-md);
+}
+
+/* ---- the selected bout and what can be done to it --------------------------------------------- */
+.correct {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+/* The split form is one of these groups, so this has to win over the form layout. */
+.correct__line,
+.correct__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: none;
+}
+
+.correct__line .muted,
+.correct__line .segmented,
+.correct__group label {
+  margin: 0;
+}
+
+.correct__nav {
+  display: flex;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.correct__label,
+.correct__group label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}
+
+.correct__group input {
+  width: 6rem;
+}
+
+.correct .button:not(.button--quiet) {
+  padding: var(--space-2) var(--space-5);
+}
+
+.key {
+  margin-left: var(--space-2);
+  font-family: inherit;
+  font-size: var(--text-label);
+  opacity: 0.75;
+}
+
+/* No keyboard, no use for its hints. */
+@media (pointer: coarse) {
+  .key,
+  .review__keys {
+    display: none;
+  }
+
+  .button,
+  .button.button--quiet,
+  form button:not(.link-button),
+  .segmented button,
+  .correct .button,
+  .correct select,
+  .correct input,
+  .review-order select,
+  form input,
+  form select {
+    min-height: var(--target-touch);
   }
 }
 
 .bout-row {
-  scroll-margin-bottom: var(--space-6);
+  cursor: pointer;
+}
+
+.bout-row--active .muted {
+  color: var(--text-primary);
 }
 
 .bout-row--active {
-  background: var(--bg-canvas);
+  background: var(--brand-subtle);
   box-shadow: inset 3px 0 0 var(--brand-primary);
 }
 
+.bout-row__select {
+  min-height: var(--target-min);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---- questions before something that cannot be taken back ------------------------------------- */
+.dialog {
+  max-width: min(30rem, calc(100vw - var(--space-7)));
+  padding: var(--space-6);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.dialog__actions {
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
+
 .review-order {
-  margin: var(--space-4) 0 var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 
 .review-order .muted {
@@ -670,12 +982,10 @@ th {
   font-weight: var(--weight-medium);
 }
 
-/* ---- responsive: 1920 -> 768px, three breakpoints (I5, SRS §2.4) -----------------------------
-   768px is the documented floor (§2.4): a gait laboratory does not review recordings on a phone,
-   and the timeline/table-heavy screens are the reason that floor is a decision, not an omission.
-   Nothing below rewrites layout -- .page's max-width/centring and .page--split's auto-fit grid
-   already respond fluidly without a query. These three breakpoints trim padding and let wide
-   tables scroll horizontally instead of forcing the viewport wider than 768px. */
+/* ---- responsive: 1920 -> 360px (I5, SRS §2.4) -------------------------------------------------
+   Phones are supported since December 2026. The review stacks below 1000px (see above), .page and
+   .page--split respond without a query, and the steps below trim padding, move the muscle names
+   above their plots, and let the wide results tables scroll sideways inside their own box. */
 @media (max-width: 1024px) {
   .page {
     padding: var(--space-5);
@@ -703,12 +1013,96 @@ th {
     max-width: 100%;
   }
 
-  /* A bout or metrics table is wider than 768px can show comfortably; scroll it horizontally
-     rather than letting it force the whole page wider than the documented floor. */
+  /* A results table is wider than this can show, so it scrolls instead of widening the page. */
   table {
     display: block;
     overflow-x: auto;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 599px) {
+  .top-bar,
+  .intended-use,
+  .page {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .top-bar__sub,
+  .top-bar__home br {
+    display: none;
+  }
+
+  .top-bar__nav {
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+  }
+
+  .page {
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  /* No room for a label column, so the muscle's name sits in the corner of its own plot. */
+  .time-row {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .traces .time-row__label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding-right: var(--space-2);
+    background: var(--bg-surface);
+    pointer-events: none;
+  }
+
+  .traces__plot {
+    height: calc(var(--trace-height) + var(--space-4));
+  }
+
+  .time-row > .overview,
+  .time-row > .timeline-track {
+    grid-row: 1;
+  }
+
+  .time-row:has(.overview, .timeline-track) > .time-row__label,
+  .timeline-codes:empty {
+    display: none;
+  }
+
+  .correct__nav {
+    margin-left: 0;
+  }
+
+  .correct .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .correct .segmented button + button {
+    border-left: 1px solid var(--border-strong);
+  }
+
+  .correct__label {
+    display: none;
+  }
+
+  /* iOS zooms the page into any field with smaller text than this. */
+  input,
+  select,
+  textarea,
+  form input,
+  form select,
+  form textarea {
+    font-size: var(--text-heading-s);
   }
 }
 
