@@ -6,25 +6,27 @@
  * wraps every route except `/login`, so an unauthenticated visitor never sees a page's worth of
  * failed API calls before being redirected.
  */
-import { Suspense, lazy, useEffect, useRef } from "react";
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Suspense, lazy, useEffect, useRef, type ReactNode } from "react";
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { Footer } from "./components/Footer";
 import { Mark } from "./components/Icon";
 import { IntendedUseBanner } from "./components/IntendedUseBanner";
 import { Loading } from "./components/Loading";
+import { PageBoundary } from "./components/PageBoundary";
 import { RequireAuth } from "./components/RequireAuth";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { checkForNewVersion, loadPage, shouldReload } from "./lib/newVersion";
 
 // Each page loads its own code the first time it is opened.
-const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })));
-const CalibrationPage = lazy(() => import("./pages/CalibrationPage").then((m) => ({ default: m.CalibrationPage })));
-const HelpPage = lazy(() => import("./pages/HelpPage").then((m) => ({ default: m.HelpPage })));
-const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
-const ModelCardPage = lazy(() => import("./pages/ModelCardPage").then((m) => ({ default: m.ModelCardPage })));
-const ParticipantDetailPage = lazy(() => import("./pages/ParticipantDetailPage").then((m) => ({ default: m.ParticipantDetailPage })));
-const ParticipantsPage = lazy(() => import("./pages/ParticipantsPage").then((m) => ({ default: m.ParticipantsPage })));
-const SessionPage = lazy(() => import("./pages/SessionPage").then((m) => ({ default: m.SessionPage })));
-const NotFoundPage = lazy(() => import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
+const AdminPage = lazy(() => loadPage(() => import("./pages/AdminPage").then((m) => m.AdminPage)));
+const CalibrationPage = lazy(() => loadPage(() => import("./pages/CalibrationPage").then((m) => m.CalibrationPage)));
+const HelpPage = lazy(() => loadPage(() => import("./pages/HelpPage").then((m) => m.HelpPage)));
+const LoginPage = lazy(() => loadPage(() => import("./pages/LoginPage").then((m) => m.LoginPage)));
+const ModelCardPage = lazy(() => loadPage(() => import("./pages/ModelCardPage").then((m) => m.ModelCardPage)));
+const ParticipantDetailPage = lazy(() => loadPage(() => import("./pages/ParticipantDetailPage").then((m) => m.ParticipantDetailPage)));
+const ParticipantsPage = lazy(() => loadPage(() => import("./pages/ParticipantsPage").then((m) => m.ParticipantsPage)));
+const SessionPage = lazy(() => loadPage(() => import("./pages/SessionPage").then((m) => m.SessionPage)));
+const NotFoundPage = lazy(() => loadPage(() => import("./pages/NotFoundPage").then((m) => m.NotFoundPage)));
 
 function TopBar() {
   const { user, isAdmin, signOut } = useAuth();
@@ -70,6 +72,31 @@ function FocusOnNavigate() {
   return null;
 }
 
+/** Takes a new release when a link is followed. A replaced address is the same page carrying on. */
+function UpdateOnNavigate() {
+  const { pathname } = useLocation();
+  const type = useNavigationType();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void checkForNewVersion();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    return () => document.removeEventListener("visibilitychange", onReturn);
+  }, []);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    if (type !== "REPLACE" && shouldReload()) window.location.reload();
+    else void checkForNewVersion();
+  }, [pathname, type]);
+  return null;
+}
+
+function Pages({ children }: { children: ReactNode }) {
+  return <PageBoundary path={useLocation().pathname}>{children}</PageBoundary>;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -78,76 +105,79 @@ export default function App() {
           Skip to the main content
         </a>
         <FocusOnNavigate />
+        <UpdateOnNavigate />
         <header>
           <TopBar />
           <IntendedUseBanner />
         </header>
         <main id="main" tabIndex={-1}>
-          <Suspense
-            fallback={
-              <div className="page">
-                <Loading what="the page" />
-              </div>
-            }
-          >
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/help" element={<HelpPage />} />
-              <Route path="/model-card" element={<ModelCardPage />} />
-              <Route
-                path="/"
-                element={
-                  <RequireAuth>
-                    <ParticipantsPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/participants/:participantId"
-                element={
-                  <RequireAuth>
-                    <ParticipantDetailPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/participants/:participantId/calibration"
-                element={
-                  <RequireAuth>
-                    <CalibrationPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/participants/:participantId/session"
-                element={
-                  <RequireAuth>
-                    <SessionPage />
-                  </RequireAuth>
-                }
-              />
-              {/* The same screen, addressed by an existing recording rather than starting a new one.
-                  One component, because reopening a session and having just made one are the same
-                  state -- GET /v1/sessions/{sid} returns exactly what POST .../segment returns. */}
-              <Route
-                path="/participants/:participantId/session/:sessionId"
-                element={
-                  <RequireAuth>
-                    <SessionPage />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/admin"
-                element={
-                  <RequireAuth>
-                    <AdminPage />
-                  </RequireAuth>
-                }
-              />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </Suspense>
+          <Pages>
+            <Suspense
+              fallback={
+                <div className="page">
+                  <Loading what="the page" />
+                </div>
+              }
+            >
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/help" element={<HelpPage />} />
+                <Route path="/model-card" element={<ModelCardPage />} />
+                <Route
+                  path="/"
+                  element={
+                    <RequireAuth>
+                      <ParticipantsPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/participants/:participantId"
+                  element={
+                    <RequireAuth>
+                      <ParticipantDetailPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/participants/:participantId/calibration"
+                  element={
+                    <RequireAuth>
+                      <CalibrationPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/participants/:participantId/session"
+                  element={
+                    <RequireAuth>
+                      <SessionPage />
+                    </RequireAuth>
+                  }
+                />
+                {/* The same screen, addressed by an existing recording rather than starting a new one.
+                    One component, because reopening a session and having just made one are the same
+                    state -- GET /v1/sessions/{sid} returns exactly what POST .../segment returns. */}
+                <Route
+                  path="/participants/:participantId/session/:sessionId"
+                  element={
+                    <RequireAuth>
+                      <SessionPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    <RequireAuth>
+                      <AdminPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </Pages>
         </main>
         <Footer />
       </BrowserRouter>
