@@ -17,3 +17,4 @@ A decision that had no plausible alternative is not an ADR, it is a fact. Those 
 | [ADR-007](ADR-007-averaging-and-shorter-dwell.md) | Average neighbouring windows, and shorten the minimum dwell | Accepted |
 | [ADR-008](ADR-008-review-flag-on-narrow-lead.md) | Flag bouts whose movement has only a narrow lead | Accepted |
 | [ADR-009](ADR-009-longer-model-windows.md) | Show the models 500 ms around each window | Accepted |
+| [ADR-010](ADR-010-learn-from-checked-recordings.md) | Learn from a participant's checked recordings | Accepted when merged |

@@ -59,6 +59,7 @@ test("a recording goes from upload to an exported report", async ({ page }) => {
   await expect(rows).toHaveCount(before + 1);
   await expect(page.getByText("(corrected)")).toHaveCount(1);
 
+  await page.getByRole("checkbox", { name: /i checked every bout/i }).check();
   await page.getByRole("button", { name: "Approve segmentation" }).click();
   await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
   const download = page.waitForEvent("download");

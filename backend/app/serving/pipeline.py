@@ -18,6 +18,7 @@ from app.domain.normalisation import (
     envelope_moments,
     feature_moments,
 )
+from app.domain.personal_model import PersonalModel
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.windowing import ModelWindows
 from app.serving.onnx_predictor import EnsemblePredictor
@@ -54,13 +55,24 @@ def reference_statistics(blocks: list[np.ndarray]) -> ReferenceStatistics:
     )
 
 
+def scaled_features(signal: np.ndarray) -> np.ndarray:
+    """A recording's features, scaled by its own statistics. What a personal model learns from."""
+    features = windowed_features(bandpass_filter(signal))
+    own = feature_moments(features)
+    return (features - own.mean) / own.scale
+
+
 def predict_session(
-    signal: np.ndarray, ensemble: EnsemblePredictor, reference: ReferenceStatistics | None = None
+    signal: np.ndarray,
+    ensemble: EnsemblePredictor,
+    reference: ReferenceStatistics | None = None,
+    personal: PersonalModel | None = None,
 ) -> SessionPrediction:
     """Classify every window of a session.
 
     With no ``reference`` the session is standardised by its own statistics (ADR-003). With one,
-    by an equal blend of the two (ADR-006), which is off by default.
+    by an equal blend of the two (ADR-006), which is off by default. A ``personal`` model joins as
+    an equal third vote (ADR-010).
     """
     # D4: the whole continuous recording is filtered once, never per window.
     filtered = bandpass_filter(signal)
@@ -70,7 +82,7 @@ def predict_session(
     if len(windows) == 0:
         raise ValueError("the recording is shorter than the 500 ms the models need")
 
-    feature_stats = feature_moments(features)
+    own_stats = feature_stats = feature_moments(features)
     envelope_stats = envelope_moments([windows])
     if reference is not None:
         feature_stats = blend(feature_stats, reference.features)
@@ -86,6 +98,9 @@ def predict_session(
             np.ascontiguousarray(scaled.transpose(0, 2, 1)),
         )
         probabilities[part] = last.probabilities
+
+    if personal is not None:
+        probabilities = personal.vote(probabilities, (features - own_stats.mean) / own_stats.scale)
 
     return SessionPrediction(
         Prediction(probabilities, last.model_version, last.model_hash), envelope

@@ -201,6 +201,8 @@ export interface SessionOut {
   /** Movements the labels were limited to. `null` before segmentation and on older sessions. */
   performed_tasks: string[] | null;
   signal_warnings: SignalWarningOut[];
+  /** How many earlier checked recordings of this participant helped label this one. */
+  learned_from: number;
 }
 
 export interface BoutOut {
@@ -420,10 +422,10 @@ export const api = {
       body: JSON.stringify({ participant_id: participantId, object_name: objectName }),
     }),
 
-  segmentSession: (sessionId: string, performedTasks: string[]) =>
+  segmentSession: (sessionId: string, performedTasks: string[], useChecked: boolean) =>
     request<SegmentationOut>(`/v1/sessions/${sessionId}/segment`, {
       method: "POST",
-      body: JSON.stringify({ performed_tasks: performedTasks }),
+      body: JSON.stringify({ performed_tasks: performedTasks, use_checked: useChecked }),
     }),
 
   // Retrieval. `getSession` returns the same shape `segmentSession` does, so reopening a session
@@ -444,8 +446,11 @@ export const api = {
       body: JSON.stringify(correction),
     }),
 
-  approveSession: (sessionId: string) =>
-    request<SessionOut>(`/v1/sessions/${sessionId}/approve`, { method: "POST" }),
+  approveSession: (sessionId: string, allChecked: boolean) =>
+    request<SessionOut>(`/v1/sessions/${sessionId}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ all_checked: allChecked }),
+    }),
 
   // ---- Results: metrics (F1), export (G1) ---------------------------------------------------
 

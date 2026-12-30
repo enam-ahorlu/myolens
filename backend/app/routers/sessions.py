@@ -48,6 +48,12 @@ from app.domain.metrics import CoContractionResult, TaskMetrics, compute_task_me
 from app.domain.montage import MONTAGE
 from app.domain.normalisation import ReferenceStatistics
 from app.domain.ownership import load_owned_participant, verify_upload_object
+from app.domain.personal_model import (
+    RECORDINGS_NEEDED,
+    PersonalModel,
+    approved_labels,
+    fit_personal_model,
+)
 from app.domain.session_capture import parse_session_csv
 from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segmented, new_session
 from app.domain.signal import bandpass_filter, linear_envelope
@@ -73,7 +79,7 @@ from app.middleware.rate_limit import (
 from app.routers.session_report import render_session_report_pdf
 from app.routers.signal_warnings import SignalWarningOut
 from app.serving.onnx_predictor import get_ensemble
-from app.serving.pipeline import predict_session, reference_statistics
+from app.serving.pipeline import predict_session, reference_statistics, scaled_features
 
 router = APIRouter(tags=["sessions"])
 
@@ -107,6 +113,16 @@ class SegmentRequest(BaseModel):
     #: Movements the participant performed. Omitted means any calibrated movement may appear.
     #: Naming them stops the model from labelling a movement that never happened.
     performed_tasks: list[Literal["DNS", "STDUP", "UPS", "WAK"]] | None = None
+    #: Let the model learned from this participant's checked recordings vote, once there is one.
+    use_checked: bool = True
+
+
+class ApproveRequest(BaseModel):
+    """What the reviewer states about the review. The body is optional."""
+
+    #: Every bout was checked, and stretches that are none of the movements were excluded. Only
+    #: such a session is learned from: unchecked labels made the scores worse (ADR-010).
+    all_checked: bool = False
 
 
 class SessionOut(BaseModel):
@@ -124,6 +140,8 @@ class SessionOut(BaseModel):
     window_count: int | None
     performed_tasks: list[str] | None
     signal_warnings: list[SignalWarningOut]
+    #: How many earlier checked recordings of this participant helped label this one.
+    learned_from: int
 
     @staticmethod
     def from_domain(session: Session) -> SessionOut:
@@ -143,6 +161,7 @@ class SessionOut(BaseModel):
             signal_warnings=[
                 SignalWarningOut.from_domain(w) for w in session.signal_warnings or ()
             ],
+            learned_from=len(session.learned_from),
         )
 
 
@@ -296,6 +315,20 @@ def _bout_write(bout: Bout) -> Write:
     return Write(COLLECTIONS.BOUTS, bout.id, bout.to_document())
 
 
+def _personal_model_writes(user: CurrentUser, model: PersonalModel) -> list[Write]:
+    entry = audit.record(
+        actor=user.uid,
+        action="personal_model.learn",
+        target_type="participant",
+        target_id=model.participant_id,
+        after={"sessionIds": list(model.session_ids), "tasks": list(model.tasks)},
+    )
+    return [
+        Write(COLLECTIONS.PERSONAL_MODELS, model.participant_id, model.to_document()),
+        Write(COLLECTIONS.AUDIT, entry.id, entry.to_document()),
+    ]
+
+
 def _load_session(store: DocumentStore, user: CurrentUser, session_id: str) -> Session:
     """Fetch a session, enforcing A3 through its owning participant -- the same not-found-vs-
     forbidden judgement call ``load_owned_participant`` makes, extended to a resource that is
@@ -337,6 +370,45 @@ def _reference_statistics(
         return None
     blocks = parse_calibration_csv(objects.read_bytes(calibration.source_object))
     return reference_statistics([b.signal for b in blocks if len(b.signal) >= MODEL_SAMPLES])
+
+
+def _personal_model(
+    store: DocumentStore, objects: ObjectStore, participant_id: str
+) -> tuple[PersonalModel | None, bool]:
+    """The participant's own model, and whether it was learned just now.
+
+    Learned once, from the first checked recordings that hold at least two movements, and then
+    kept. Every later session is therefore labelled by the same model, and no session it helped to
+    label is ever learned from.
+    """
+    kept = PersonalModel.from_document(store.get(COLLECTIONS.PERSONAL_MODELS, participant_id))
+    if kept is not None:
+        return kept, False
+
+    docs = store.query(COLLECTIONS.SESSIONS, participantId=participant_id, allChecked=True)
+    labels: dict[str, np.ndarray] = {}
+    recordings: list[str] = []
+    for session in sorted((Session.from_document(d) for d in docs), key=lambda s: s.created_at):
+        bouts = [
+            Bout.from_document(d) for d in store.query(COLLECTIONS.BOUTS, sessionId=session.id)
+        ]
+        movements = {bout.task for bout in bouts if not bout.excluded}
+        if len(movements) < 2 or objects.size_bytes(session.source_object) is None:
+            continue
+        labels[session.id] = approved_labels(bouts, session.window_count or 0)
+        recordings.append(session.source_object)
+        if len(recordings) == RECORDINGS_NEEDED:
+            break
+    else:
+        return None, False
+
+    scaled = [scaled_features(parse_session_csv(objects.read_bytes(name))) for name in recordings]
+    return (
+        fit_personal_model(
+            participant_id, list(labels), np.concatenate(scaled), np.concatenate([*labels.values()])
+        ),
+        True,
+    )
 
 
 def _load_calibration_version(
@@ -494,6 +566,12 @@ def segment_session(
             details=[{"calibrated_tasks": list(calibrated)}],
         )
 
+    personal, just_learned = (
+        _personal_model(store, objects, session.participant_id)
+        if settings.learn_from_checked and (body is None or body.use_checked)
+        else (None, False)
+    )
+
     # Never held in a variable: a ten-minute upload is about 100 MB that nothing needs once parsed.
     signal = parse_session_csv(objects.read_bytes(session.source_object))
 
@@ -503,7 +581,7 @@ def segment_session(
         else None
     )
     ensemble = get_ensemble(str(Path(settings.artefact_dir).resolve()))
-    result = predict_session(signal, ensemble, reference)
+    result = predict_session(signal, ensemble, reference, personal)
     prediction, envelope = result.prediction, result.envelope
 
     # D5: the output space is restricted to the calibrated movements the operator says were
@@ -531,6 +609,7 @@ def segment_session(
         window_count=int(restricted.shape[0]),
         performed_tasks=performed,
         normalisation=(Normalisation.SESSION if reference is None else Normalisation.BLEND).value,
+        learned_from=() if personal is None else personal.session_ids,
     )
     trace = build_trace(envelope, np.array(calibration.envelope_peak, dtype=np.float64))
 
@@ -552,6 +631,7 @@ def segment_session(
             *(_bout_write(bout) for bout in bouts),
             Write(COLLECTIONS.SESSIONS, session.id, updated.to_document()),
             Write(COLLECTIONS.ENVELOPES, session.id, trace),
+            *(_personal_model_writes(user, personal) if personal and just_learned else ()),
         ],
     )
 
@@ -705,14 +785,16 @@ def correct_bout(
     response_model=SessionOut,
     summary="Approve the segmentation -- the explicit gate before any metric exists (E7)",
 )
-def approve_session(session_id: str, user: UserDep, store: StoreDep) -> SessionOut:
+def approve_session(
+    session_id: str, user: UserDep, store: StoreDep, body: ApproveRequest | None = None
+) -> SessionOut:
     session = _load_session(store, user, session_id)
     if session.status == SessionStatus.UPLOADED:
         raise SegmentationNotReady(session.id)
     if session.status == SessionStatus.APPROVED:
         raise SegmentationLocked(session.id)
 
-    updated = mark_approved(session)
+    updated = mark_approved(session, all_checked=body is not None and body.all_checked)
     _commit(
         store,
         audit.record(

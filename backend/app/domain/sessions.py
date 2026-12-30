@@ -45,6 +45,10 @@ class Session:
     normalisation: str | None = None
     #: Faults found in the raw signal at upload. ``None`` on sessions made before the checks.
     signal_warnings: tuple[SignalWarning, ...] | None = None
+    #: The reviewer stated at approval that every bout was checked, so it may be learned from.
+    all_checked: bool = False
+    #: The checked recordings whose model voted on this session (ADR-010). Empty if none did.
+    learned_from: tuple[str, ...] = ()
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -65,6 +69,8 @@ class Session:
             "signalWarnings": None
             if self.signal_warnings is None
             else [w.to_document() for w in self.signal_warnings],
+            "allChecked": self.all_checked,
+            "learnedFrom": list(self.learned_from),
         }
 
     @staticmethod
@@ -87,6 +93,8 @@ class Session:
             signal_warnings=None
             if doc.get("signalWarnings") is None
             else tuple(SignalWarning.from_document(w) for w in doc["signalWarnings"]),
+            all_checked=doc.get("allChecked", False),
+            learned_from=tuple(doc.get("learnedFrom", ())),
         )
 
 
@@ -121,6 +129,7 @@ def mark_segmented(
     window_count: int,
     performed_tasks: tuple[str, ...],
     normalisation: str,
+    learned_from: tuple[str, ...],
 ) -> Session:
     return replace(
         session,
@@ -131,11 +140,11 @@ def mark_segmented(
         window_count=window_count,
         performed_tasks=performed_tasks,
         normalisation=normalisation,
+        learned_from=learned_from,
     )
 
 
-def mark_approved(session: Session) -> Session:
-    """E7's explicit gate. No field beyond status changes -- who approved it and when is on the
-    audit entry ``routers/sessions.py`` writes alongside this, not duplicated onto the session
-    document itself."""
-    return replace(session, status=SessionStatus.APPROVED)
+def mark_approved(session: Session, *, all_checked: bool) -> Session:
+    """E7's explicit gate. Who approved it and when is on the audit entry ``routers/sessions.py``
+    writes alongside this, not duplicated onto the session document itself."""
+    return replace(session, status=SessionStatus.APPROVED, all_checked=all_checked)
