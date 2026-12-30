@@ -1,7 +1,6 @@
 /** Help, reachable from the same place on every page (WCAG 3.2.6), signed in or not. */
 
 import { Link } from "react-router-dom";
-import { CardTitle } from "../components/CardTitle";
 import { Glossary } from "../components/Glossary";
 import { PageHeader } from "../components/PageHeader";
 import { PracticeButton } from "../components/PracticeButton";
@@ -15,17 +14,17 @@ export function HelpPage() {
   const { user } = useAuth();
   return (
     <div className="page">
-      <PageHeader title="Help" icon="info">
+      <PageHeader title="Help">
         <p className="page-header__sub">How to get from a recording to its results.</p>
       </PageHeader>
 
       <section className="card">
-        <CardTitle icon="wave">The steps</CardTitle>
+        <h2 className="card__title">The steps</h2>
         <HowItWorks />
       </section>
 
       <section className="card">
-        <CardTitle icon="layers">Practise first</CardTitle>
+        <h2 className="card__title">Practise first</h2>
         <p>
           The example is a real recording of a healthy volunteer, from the public SIAT-LLMD dataset.
           It opens under a participant called PRACTICE, apart from your own, so nothing you try there
@@ -35,7 +34,7 @@ export function HelpPage() {
       </section>
 
       <section className="card">
-        <CardTitle icon="file">What a file needs</CardTitle>
+        <h2 className="card__title">What a file needs</h2>
         <ul>
           <li>CSV, or CSV compressed as .gz, with the column names in the first row.</li>
           <li>1920 samples a second. A Time column in seconds lets MyoLens check this.</li>
@@ -57,12 +56,12 @@ export function HelpPage() {
       </section>
 
       <section className="card">
-        <CardTitle icon="chart">What the words mean</CardTitle>
+        <h2 className="card__title">What the words mean</h2>
         <Glossary />
       </section>
 
       <section className="card">
-        <CardTitle icon="alert">Before you rely on a result</CardTitle>
+        <h2 className="card__title">Before you rely on a result</h2>
         <p>
           MyoLens labels every moment as one of four movements. It has no label for standing still or
           for anything else, so exclude those parts while reviewing. It also cannot tell when two

@@ -10,7 +10,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api, type Participant } from "../lib/api";
-import { CardTitle } from "../components/CardTitle";
 import { Icon } from "../components/Icon";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -70,13 +69,13 @@ export function ParticipantsPage() {
 
   return (
     <div className="page page--main-aside">
-      <PageHeader title="Participants" icon="people">
+      <PageHeader title="Participants">
         <p className="page-header__sub">Open a participant to calibrate, upload or review.</p>
       </PageHeader>
       <div className="stack">
         {participants && <RecentRecordings participants={participants} />}
         <section className="card">
-          <CardTitle icon="people">My participants</CardTitle>
+          <h2 className="card__title">My participants</h2>
           {loadError && (
             <p role="alert">
               {loadError}
@@ -110,9 +109,6 @@ export function ParticipantsPage() {
             <ul aria-label="Participants" className="people">
               {shown.map((p) => (
                 <li key={p.id}>
-                  <span className="tile-icon">
-                    <Icon name="person" />
-                  </span>
                   <span className="people__text">
                     <Link to={`/participants/${p.id}`}>{p.code}</Link>
                     <span className="muted">{describeParticipant(p)}</span>
@@ -126,7 +122,7 @@ export function ParticipantsPage() {
       </div>
 
       <section className="card">
-        <CardTitle icon="addPerson">Register a participant</CardTitle>
+        <h2 className="card__title">Register a participant</h2>
         <form onSubmit={handleCreate}>
           <ParticipantFields draft={draft} onChange={setDraft} />
           {formError && (

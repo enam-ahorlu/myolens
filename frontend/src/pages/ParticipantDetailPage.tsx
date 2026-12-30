@@ -15,7 +15,6 @@ import {
   type SessionOut,
 } from "../lib/api";
 import { CalibrationTiles } from "../components/CalibrationTiles";
-import { CardTitle } from "../components/CardTitle";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { MovementStrip } from "../components/MovementStrip";
@@ -138,7 +137,7 @@ export function ParticipantDetailPage() {
 
   return (
     <div className="page">
-      {!participant && <PageHeader title="Participant" icon="person" crumb={allParticipants} />}
+      {!participant && <PageHeader title="Participant" crumb={allParticipants} />}
       {error && (
         <p role="alert">
           {error}
@@ -149,7 +148,6 @@ export function ParticipantDetailPage() {
         <>
           <PageHeader
             title={participant.code}
-            icon="person"
             crumb={allParticipants}
             actions={
               <>
@@ -172,12 +170,12 @@ export function ParticipantDetailPage() {
           </PageHeader>
           {participant.notes && (
             <section className="card">
-              <CardTitle icon="edit">Notes</CardTitle>
+              <h2 className="card__title">Notes</h2>
               <p>{participant.notes}</p>
             </section>
           )}
           <section className="card">
-            <CardTitle icon="dial">Calibration</CardTitle>
+            <h2 className="card__title">Calibration</h2>
             {neverCalibrated && (
               <p>Start with a calibration. MyoLens cannot find the movements in a session without one.</p>
             )}
@@ -187,7 +185,7 @@ export function ParticipantDetailPage() {
             <CalibrationTiles perTask={calibration?.per_task} />
           </section>
           <section className="card">
-            <CardTitle icon="wave">Recordings</CardTitle>
+            <h2 className="card__title">Recordings</h2>
             {sessionsFailed ? (
               <p role="alert">Could not load the recordings. Reload the page to try again.</p>
             ) : !sessions ? (
@@ -283,7 +281,7 @@ export function ParticipantDetailPage() {
       )}
       {participant && editing && (
         <>
-          <PageHeader title={`Edit ${participant.code}`} icon="edit" crumb={allParticipants} />
+          <PageHeader title={`Edit ${participant.code}`} crumb={allParticipants} />
           <section className="card">
             <form onSubmit={(event) => void handleSave(event)}>
               <ParticipantFields draft={draft} onChange={setDraft} />

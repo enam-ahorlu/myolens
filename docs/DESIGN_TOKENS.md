@@ -10,8 +10,7 @@ Figma Community and licensed **CC BY 4.0**. Attribution is a licence condition, 
 so it is recorded here, in `tokens.css`, and in the third-party components section of
 `DECLARATION.md`.
 
-**What was taken:** the type family (Plus Jakarta Sans) and its four weights, the neutral ramp,
-the near-monochrome surface treatment, the border-over-shadow elevation model, and the chip-based
+**What was taken:** the starting point for the neutral ramp, the near-monochrome surface treatment, the border-over-shadow elevation model, and the chip-based
 status pattern.
 
 **What was not taken:** the palette's semantic colours, all of which were re-derived (below);
@@ -118,31 +117,32 @@ It is the same pattern the source kit uses, which is a reasonable sign it is the
 
 ## Type
 
-Plus Jakarta Sans, at 400 / 500 / 600 / 700, served from our own site and not from Google. The scale is deliberately compressed. 14 px is the
-workhorse body size and 12 px carries labels, because this is a data-dense clinical tool and
-vertical space on the segmentation review screen is the scarcest resource in the product. Page
-titles are 32 px, so each page says what it is at a glance. The 44 px size is for the sign-in
-headline and the model card's accuracy figures.
+Geist (SIL Open Font Licence), a variable font, served from our own site and not from Google. It replaced
+the kit's Plus Jakarta Sans on 30 December 2026. 14 px is the workhorse body size and 12 px carries labels,
+because this is a data-dense clinical tool and vertical space on the review screen is the scarcest resource
+in the product. Page titles are 40 px, 30 px on the review page and on phones. The 56 px size is for the
+sign-in headline. Large type is set tight; small type is not.
 
 ## The December 2026 redesign
 
-- **One scene.** The top bar, the notice and the page title share one deep teal (`--bg-ink`), which
-  fades through the brand's own hue into the canvas behind the first cards (`--scene-fade`). There is
-  no hard edge between them. Faint muscle signals sit in it. The sign-in page is one scene from edge
-  to edge, with the form as frosted glass on top. The scene is dark or pale but never vivid, so the
-  task colours stay the only vivid fills.
-- **Solid where work happens.** Cards, tables, the timeline and the signals keep crisp edges. The
-  movements melt into each other only in the sign-in picture, never on data under review.
-- **The notice is amber text on the scene** (`--text-notice-on-ink`), on every page as before.
+- **Paper, ink and one accent.** White bars and cards on a neutral grey, near-black type, teal for links,
+  signals and selection. The main action is ink black (`--ink`). An earlier version had a dark teal top
+  that faded into the page with faint signals behind it. Enam found it unclean, so it is gone: no
+  gradients, and nothing decorative behind the content.
+- **Colour belongs to the movements.** They are solid on the timeline. In lists and tables a movement is a
+  small square of its colour beside its name (`TaskBadge`).
+- **The notice** sits in the top bar on every page: dark text, amber icon.
+- **Bars line up with the page** under them at every width (`--gutter`).
 - **Two columns where a page would be half empty**: the page's main job on the left, what supports it
   on the right (`.page--main-aside`).
 - **The sign-in picture is real output.** Six muscles and eight movements from the demonstration
   recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`.
-- **One icon set**, drawn in `components/Icon.tsx`. Icons are decorative and always beside words.
+- **One icon set**, drawn in `components/Icon.tsx`. Icons stand beside actions and steps, never as
+  ornaments on headings.
 - **Every page opens the same way**, with `PageHeader`: where it sits, its title, one line about it,
   and its main actions.
 - **Four steps under the title** of the calibration and session pages (`RecordingSteps`): calibrate,
-  upload, review, results. The current one is white, finished ones carry a tick.
+  upload, review, results. The current one is solid, finished ones carry a tick.
 - **Waiting looks like waiting.** Grey lines where content will appear (`Loading`), and a bar with
   words while a file is sent or labelled (`Working`).
 - **Movement names are written out.** Codes appear only in files and under narrow timeline blocks.
@@ -154,12 +154,13 @@ headline and the model card's accuracy figures.
   it runs when the system asks for reduced motion.
 - **Accessibility is checked on every push**: `e2e/accessibility.spec.ts` runs axe on every kind of page
   a clinician sees.
-- **Radius** is 6 px on controls and 12 px on cards. Bouts and signals stay square.
+- **Radius** is 8 px on controls and 16 px on cards. Signals stay square.
 - **Secondary text is darker** (`#56616A`, was `#6C7278`), so it passes WCAG AA on every pale surface.
 
 Reinecke et al. (CHI 2013) found that a page's visual complexity affects its first impression far
-more than its colourfulness. That is why the redesign adds hierarchy and one strong surface, and no
-extra colours.
+more than its colourfulness. That is why the design relies on type, space and alignment. Apple's
+guidelines ask that every element earn its place, and Linear reports the same from its own redesign: fewer
+lines, fewer icons, greyer neutrals.
 
 ## What is deliberately absent
 

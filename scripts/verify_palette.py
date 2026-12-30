@@ -61,26 +61,22 @@ WHITE = "#FFFFFF"
 # against white, which is not how status colours are ever shown) fails CI here too.
 # --------------------------------------------------------------------------------------------
 TEXT_PAIRS = {
-    "text-primary on bg-canvas (page background)": ("#131619", "#F4F7F8"),
-    "text-primary on bg-surface (cards, tables)": ("#131619", "#FFFFFF"),
+    "text-primary on bg-canvas (page background)": ("#0E1518", "#F5F6F6"),
+    "text-primary on bg-surface (cards, tables)": ("#0E1518", "#FFFFFF"),
     "text-secondary on bg-surface (muted copy, footer link)": ("#56616A", "#FFFFFF"),
-    "text-secondary on bg-canvas": ("#56616A", "#F4F7F8"),
-    "text-on-fill on brand-primary (primary button, top-bar mark)": ("#FFFFFF", "#0F5C73"),
-    "text-on-fill on brand-hover (button hover)": ("#FFFFFF", "#0B4A5C"),
+    "text-secondary on bg-canvas": ("#56616A", "#F5F6F6"),
+    "text-on-fill on brand-primary (numbered electrode)": ("#FFFFFF", "#0F5C73"),
+    "brand-hover on bg-surface (link hover)": ("#0B4A5C", "#FFFFFF"),
     "brand-primary on bg-surface (links)": ("#0F5C73", "#FFFFFF"),
-    "text-secondary on bg-subtle": ("#56616A", "#EDF1F3"),
-    "text-secondary on brand-subtle (hovered row)": ("#56616A", "#E3F0F4"),
-    "brand-primary on brand-subtle (icon tile)": ("#0F5C73", "#E3F0F4"),
-    "text-on-fill on bg-ink (top bar, sign-in headline)": ("#FFFFFF", "#0A3140"),
-    "text-on-ink-soft on bg-ink": ("#BBD6DF", "#0A3140"),
-    "text-on-fill on bg-ink-raised (current page)": ("#FFFFFF", "#15475A"),
-    "text-notice-on-ink on the notice strip, bar behind it": ("#FFE0A3", "#224656"),
-    "text-on-fill on ink-mid (the scene's lighter end)": ("#FFFFFF", "#2F7488"),
-    "text-secondary on the sign-in form over the scene": ("#56616A", "#F0F5F6"),
+    "text-secondary on bg-subtle": ("#56616A", "#EFF1F1"),
+    "text-secondary on brand-subtle (hovered row)": ("#56616A", "#EAF2F4"),
+    "brand-primary on brand-subtle (icon in a hovered file picker)": ("#0F5C73", "#EAF2F4"),
+    "text-on-fill on ink (main button, current step)": ("#FFFFFF", "#0E1518"),
+    "text-on-fill on ink-hover (button hover)": ("#FFFFFF", "#2B363B"),
     "status-flag on its own tint (refusal chip, as rendered)": ("#7F1D1D", "#FEF2F2"),
     "status-warn on its own tint (advisory chip, as rendered)": ("#B45309", "#FFFAEB"),
     "status-ok on its own tint (verified chip, as rendered)": ("#15803D", "#F0FDF4"),
-    "status-excluded on bg-subtle (excluded chip, as rendered)": ("#5B6167", "#EDF1F3"),
+    "status-excluded on bg-subtle (excluded chip, as rendered)": ("#5B6167", "#EFF1F1"),
 }
 
 # --------------------------------------------------------------------------------------------
@@ -94,7 +90,7 @@ TEXT_PAIRS = {
 # WCAG 2.1 SC 1.4.11 (Non-text Contrast) asks 3:1 of a graphical object required to understand
 # the content. A bout block is exactly that.
 # --------------------------------------------------------------------------------------------
-TIMELINE_TRACK = "#EDF1F3"   # --bg-subtle, the track a bout is drawn over
+TIMELINE_TRACK = "#EFF1F1"   # --bg-subtle, the track a bout is drawn over
 CONFIDENCE_OPACITY_FLOOR = 0.70  # mirrors lib/tasks.ts and --confidence-opacity-floor
 MIN_GRAPHICAL_CONTRAST = 3.0  # WCAG 2.1 SC 1.4.11
 

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type Participant, type SessionOut } from "../lib/api";
 import { formatDateTime } from "../lib/format";
-import { CardTitle } from "./CardTitle";
 import { Icon, type IconName } from "./Icon";
 import { MovementStrip } from "./MovementStrip";
 import { PracticeButton } from "./PracticeButton";
@@ -57,7 +56,7 @@ export function RecentRecordings({ participants }: { participants: Participant[]
   if (sessions.length === 0) {
     return (
       <section className="card">
-        <CardTitle icon="wave">How it works</CardTitle>
+        <h2 className="card__title">How it works</h2>
         <HowItWorks />
         <div className="card__actions">
           <PracticeButton />
@@ -72,7 +71,7 @@ export function RecentRecordings({ participants }: { participants: Participant[]
 
   return (
     <section className="card">
-      <CardTitle icon="wave">Recordings</CardTitle>
+      <h2 className="card__title">Recordings</h2>
       <p className="muted">
         {waiting.length === 0
           ? "Nothing is waiting for you."

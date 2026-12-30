@@ -11,13 +11,12 @@ const SHORT: Record<Task, string> = {
   WAK: "Walking",
 };
 
-/** The movements as one band, each colour held through its middle and melting into the next. */
-const MELT = 12;
-const BLEND = `linear-gradient(90deg, ${DEMO_BOUTS.map(
-  ({ task, start, end }, i) =>
-    `${TASK_COLOUR_VAR[task]} ${(i ? start + MELT : 0) / 10}%, ` +
-    `${TASK_COLOUR_VAR[task]} ${(i < DEMO_BOUTS.length - 1 ? end - MELT : 1000) / 10}%`,
-).join(", ")})`;
+/** Each signal takes the colour of the movement under it, changing exactly where the movement does. */
+const STOPS = DEMO_BOUTS.flatMap(({ task, start, end }) =>
+  [start, end].map((at, i) => (
+    <stop key={`${start}-${i}`} offset={at / 1000} stopColor={TASK_COLOUR_VAR[task]} />
+  )),
+);
 
 export function DemoPicture() {
   return (
@@ -26,15 +25,20 @@ export function DemoPicture() {
         {DEMO_MUSCLES.map(({ name, path }) => (
           <div key={name} className="demo__muscle">
             <svg viewBox="0 0 1000 100" preserveAspectRatio="none" focusable="false">
-              <path d={path} />
+              <defs>
+                <linearGradient id={`demo-${name.replace(/ /g, "-")}`} gradientUnits="userSpaceOnUse" x2="1000">
+                  {STOPS}
+                </linearGradient>
+              </defs>
+              <path d={path} fill={`url(#demo-${name.replace(/ /g, "-")})`} />
             </svg>
             <span>{name}</span>
           </div>
         ))}
       </div>
-      <div className="demo__bouts" aria-hidden="true" style={{ backgroundImage: BLEND }}>
+      <div className="demo__bouts" aria-hidden="true">
         {DEMO_BOUTS.map(({ task, start, end }) => (
-          <span key={start} style={{ flexGrow: end - start }}>
+          <span key={start} style={{ flexGrow: end - start, backgroundColor: TASK_COLOUR_VAR[task] }}>
             {SHORT[task]}
           </span>
         ))}

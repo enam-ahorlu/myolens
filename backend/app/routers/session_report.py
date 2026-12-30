@@ -47,14 +47,13 @@ INTENDED_USE_STATEMENT = (
 
 #: The colours of ``frontend/src/styles/tokens.css``, so the page and the screen look like one
 #: product. Kept in step by hand, like the statement above.
-INK = colors.HexColor("#0A3140")
+INK = colors.HexColor("#0E1518")
 BRAND = colors.HexColor("#0F5C73")
-ON_INK_SOFT = colors.HexColor("#BBD6DF")
-TEXT = colors.HexColor("#131619")
+TEXT = colors.HexColor("#0E1518")
 TEXT_SECONDARY = colors.HexColor("#56616A")
-LINE = colors.HexColor("#DDE7EB")
-SUBTLE = colors.HexColor("#EDF1F3")
-EXCLUDED = colors.HexColor("#ACB5BB")
+LINE = colors.HexColor("#E5E8E9")
+SUBTLE = colors.HexColor("#EFF1F1")
+EXCLUDED = colors.HexColor("#B3BABD")
 WARN = colors.HexColor("#B45309")
 WARN_TINT = colors.HexColor("#FFFAEB")
 
@@ -199,7 +198,7 @@ def _figures(rows: list[list[str]], widths: list[float], extra: list[tuple] | No
 
 
 def _page_furniture(participant_code: str, generated: str):
-    """The band at the top of the first page, and a foot on every one."""
+    """The heading of the first page, and a foot on every one."""
 
     def foot(canvas, doc) -> None:
         canvas.setFont("Helvetica", 8)
@@ -209,15 +208,16 @@ def _page_furniture(participant_code: str, generated: str):
 
     def first(canvas, doc) -> None:
         canvas.setFillColor(INK)
-        canvas.rect(0, A4[1] - HEADER, A4[0], HEADER, stroke=0, fill=1)
-        canvas.setFillColor(colors.white)
-        canvas.setFont("Helvetica-Bold", 18)
-        canvas.drawString(MARGIN, A4[1] - 15 * mm, "Session report")
-        canvas.setFillColor(ON_INK_SOFT)
+        canvas.setFont("Helvetica-Bold", 22)
+        canvas.drawString(MARGIN, A4[1] - 17 * mm, "Session report")
+        canvas.setFont("Helvetica-Bold", 10)
+        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 17 * mm, "MyoLens")
+        canvas.setFillColor(TEXT_SECONDARY)
         canvas.setFont("Helvetica", 10)
-        canvas.drawString(MARGIN, A4[1] - 22 * mm, f"Participant {participant_code}")
-        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 15 * mm, "MyoLens")
-        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 22 * mm, generated)
+        canvas.drawString(MARGIN, A4[1] - 24 * mm, f"Participant {participant_code}")
+        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 24 * mm, generated)
+        canvas.setStrokeColor(LINE)
+        canvas.line(MARGIN, A4[1] - HEADER, A4[0] - MARGIN, A4[1] - HEADER)
         foot(canvas, doc)
 
     return first, foot

@@ -11,9 +11,6 @@ export function PlacementGuide({ open = false }: { open?: boolean }) {
   return (
     <details className="card" open={open}>
       <summary className="card__summary">
-        <span className="tile-icon">
-          <Icon name="electrode" />
-        </span>
         Where to place the nine electrodes
         <Icon name="chevron" />
       </summary>

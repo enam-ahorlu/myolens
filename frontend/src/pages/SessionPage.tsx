@@ -28,7 +28,6 @@ import {
   type SessionOut,
   type UndoOut,
 } from "../lib/api";
-import { CardTitle } from "../components/CardTitle";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -281,7 +280,6 @@ export function SessionPage() {
       }>
       <PageHeader
         title={recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}
-        icon="wave"
         crumb={participantId && <ParticipantCrumb participantId={participantId} />}
         actions={session && <SessionStatusChip status={session.status} />}
         steps={
@@ -326,7 +324,7 @@ export function SessionPage() {
 
       {!sessionId && needsCalibration && (
         <section className="card notice">
-          <CardTitle icon="dial">Calibrate first</CardTitle>
+          <h2 className="card__title">Calibrate first</h2>
           <p>
             This participant has no calibration that can be used, and MyoLens cannot find the
             movements without one.
@@ -340,7 +338,7 @@ export function SessionPage() {
       {/* Reopening a recording is for reviewing it. Uploading another belongs on its own route. */}
       {!sessionId && (
         <section className="card">
-          <CardTitle icon="upload">Upload a recording</CardTitle>
+          <h2 className="card__title">Upload a recording</h2>
           <p className="muted">
             One continuous recording, up to ten minutes. Next, MyoLens finds the movements in it for
             you to check.
@@ -358,7 +356,7 @@ export function SessionPage() {
 
       {!sessionId && !session && (
         <section className="card">
-          <CardTitle icon="file">What the file needs</CardTitle>
+          <h2 className="card__title">What the file needs</h2>
           <p>
             One column for each of these nine muscles, named and ordered the same way, recorded at
             1920 Hz in millivolts. <Link to="/help">More about the file</Link>
@@ -373,7 +371,7 @@ export function SessionPage() {
 
       {session && needsCard && (
         <section className="card">
-          {session.status === "uploaded" && <CardTitle icon="layers">Find the movements</CardTitle>}
+          {session.status === "uploaded" && <h2 className="card__title">Find the movements</h2>}
           <SignalWarnings warnings={session.signal_warnings} />
           {session.learned_from > 0 && (
             <p className="muted">
@@ -441,9 +439,9 @@ export function SessionPage() {
 
       {bouts.length > 0 && (
         <section className="card">
-          <CardTitle icon="layers">
+          <h2 className="card__title">
             {locked ? "Approved segmentation" : "Review the segmentation"}
-          </CardTitle>
+          </h2>
           <p className="muted">
             {bouts.length} bout{bouts.length === 1 ? "" : "s"}
             {locked ? " · locked, no further corrections" : ` · ${openFlags} flagged and not checked`}
