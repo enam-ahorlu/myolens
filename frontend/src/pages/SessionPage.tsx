@@ -50,6 +50,8 @@ export function SessionPage() {
   const [flaggedCount, setFlaggedCount] = useState(0);
   const [calibratedTasks, setCalibratedTasks] = useState<string[]>([]);
   const [performed, setPerformed] = useState<Task[]>([...TASKS]);
+  const [useChecked, setUseChecked] = useState(true);
+  const [allChecked, setAllChecked] = useState(false);
   const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -126,14 +128,15 @@ export function SessionPage() {
     });
   }
 
-  async function handleSegment() {
+  async function handleSegment(tasks: string[], withChecked: boolean) {
     if (!session) return;
     setError(null);
     setNotice(null);
     try {
       setPhase("segmenting");
-      const result = await api.segmentSession(session.id, performed);
+      const result = await api.segmentSession(session.id, tasks, withChecked);
       applySegmentation(result);
+      setAllChecked(false);
     } catch (err) {
       setError(
         err instanceof ApiError ? err.message : "Segmentation failed. Please try again.",
@@ -171,7 +174,7 @@ export function SessionPage() {
     setNotice(null);
     try {
       setPhase("approving");
-      const updated = await api.approveSession(session.id);
+      const updated = await api.approveSession(session.id, allChecked);
       setSession(updated);
       setNotice("Segmentation approved. Metrics and export can now be computed.");
     } catch (err) {
@@ -240,6 +243,24 @@ export function SessionPage() {
               ` · limited to: ${session.performed_tasks.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
           </p>
           <SignalWarnings warnings={session.signal_warnings} />
+          {session.learned_from > 0 && (
+            <p className="muted">
+              Labelled with the help of {session.learned_from} earlier recordings you checked for
+              this participant.
+            </p>
+          )}
+          {session.learned_from > 0 && session.status === "segmented" && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleSegment(session.performed_tasks ?? performed, false)}
+                disabled={busy}
+              >
+                {phase === "segmenting" ? "Segmenting…" : "Run again without them"}
+              </button>
+              <p className="muted">Running again replaces the bouts below and any corrections.</p>
+            </>
+          )}
           {session.status === "uploaded" && (
             <>
               <fieldset disabled={busy}>
@@ -263,9 +284,18 @@ export function SessionPage() {
                   movement ticked if you are not sure.
                 </p>
               </fieldset>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={useChecked}
+                  onChange={(event) => setUseChecked(event.target.checked)}
+                  disabled={busy}
+                />
+                Learn from this participant&rsquo;s checked recordings, once there are five
+              </label>
               <button
                 type="button"
-                onClick={() => void handleSegment()}
+                onClick={() => void handleSegment(performed, useChecked)}
                 disabled={busy || performed.length === 0}
               >
                 {phase === "segmenting" ? "Segmenting…" : "Run segmentation"}
@@ -337,9 +367,24 @@ export function SessionPage() {
               segmentation before any metric exists. Reading order is the cheapest way to make
               the order of operations obvious, and the only one that costs nothing to maintain. */}
           {session?.status === "segmented" && (
-            <button type="button" onClick={() => void handleApprove()} disabled={busy}>
-              {phase === "approving" ? "Approving…" : "Approve segmentation"}
-            </button>
+            <>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={allChecked}
+                  onChange={(event) => setAllChecked(event.target.checked)}
+                  disabled={busy}
+                />
+                I checked every bout, and excluded the parts that are none of the four movements
+              </label>
+              <p className="muted">
+                Tick this only if it is true. After five such recordings, MyoLens learns from them
+                to label this participant&rsquo;s next ones. You can approve without it.
+              </p>
+              <button type="button" onClick={() => void handleApprove()} disabled={busy}>
+                {phase === "approving" ? "Approving…" : "Approve segmentation"}
+              </button>
+            </>
           )}
         </section>
       )}

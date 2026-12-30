@@ -347,6 +347,7 @@ marginal cost is near zero.
 | D6 | Temporal smoothing: average over nine windows, a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Must | A two-second flight of stairs between walking keeps its label; a burst of three wrong windows does not. Replaced a dwell of 0.8 to 1.2 s in ADR-007 |
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |
 | D8 | Review flags: the bout's movement leads the next most likely one by less than 0.28 in averaged probability (ADR-008) | Must | Flagged bouts surface first |
+| D9 | After five recordings marked as fully checked, a model of the participant joins the vote (ADR-010) | Should | Only that participant's own recordings count, the session says so, and it can be switched off |
 
 D6 is a **named contribution**, not plumbing, and its effect has been measured rather than
 asserted. The thesis evaluates classification at *window* level only; it never asks what those

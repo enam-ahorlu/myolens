@@ -119,6 +119,7 @@ def render_session_report_pdf(
         ["Model hash", session.model_hash or "—"],
         ["Calibration version", str(session.calibration_version)],
         ["Calibration difficulty band", calibration.difficulty_band],
+        ["Learned from", f"{len(session.learned_from)} earlier checked recording(s)"],
         [
             "Segmentation summary",
             (

@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     #: ``blend`` lost 3.7 points on real continuous sessions, so it is off (ADR-006).
     normalisation: Normalisation = Normalisation.SESSION
 
+    #: Let the participant's own checked recordings vote (ADR-010). ``false`` stops it for everyone.
+    learn_from_checked: bool = True
+
     #: A bout is flagged for review when its label leads the next most likely movement by less than
     #: this, in the averaged probabilities the label came from (ADR-008).
     review_lead: float = 0.28

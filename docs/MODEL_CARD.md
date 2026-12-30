@@ -20,6 +20,8 @@ A two-member soft-vote ensemble that assigns one of four lower-limb movement cla
 
 **Combination rule:** unweighted arithmetic mean of the two probability vectors, then `argmax`. No weighting, no calibration layer.
 
+**A third vote, for some participants.** After five recordings that a reviewer marked as fully checked, a small model of that participant joins as an equal third vote (ADR-010). It can be switched off. The scores in §6 are without it.
+
 ---
 
 ## 2. Intended use

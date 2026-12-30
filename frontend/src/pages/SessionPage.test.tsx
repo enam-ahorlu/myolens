@@ -27,11 +27,12 @@ vi.mock("../lib/api", async () => {
       putToSignedUrl: (url: string, contentType: string, file: unknown) =>
         putToSignedUrl(url, contentType, file),
       createSession: (id: string, objectName: string) => createSession(id, objectName),
-      segmentSession: (sessionId: string, performed: string[]) =>
-        segmentSession(sessionId, performed),
+      segmentSession: (sessionId: string, performed: string[], useChecked: boolean) =>
+        segmentSession(sessionId, performed, useChecked),
       correctBout: (sessionId: string, boutId: string, body: unknown) =>
         correctBout(sessionId, boutId, body),
-      approveSession: (sessionId: string) => approveSession(sessionId),
+      approveSession: (sessionId: string, allChecked: boolean) =>
+        approveSession(sessionId, allChecked),
       getSessionMetrics: (sessionId: string) => getSessionMetrics(sessionId),
       exportSession: (sessionId: string) => exportSession(sessionId),
       getSession: (sessionId: string) => getSession(sessionId),
@@ -263,7 +264,7 @@ describe("SessionPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
 
-    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "STDUP", "UPS", "WAK"]),
+    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "STDUP", "UPS", "WAK"], true),
     );
     expect(await screen.findByText(/2 bouts/i)).toBeInTheDocument();
     expect(screen.getByText(/1 flagged for review/i)).toBeInTheDocument();
@@ -286,7 +287,7 @@ describe("SessionPage", () => {
     fireEvent.click(screen.getByLabelText("Level walking"));
     fireEvent.click(screen.getByLabelText("Stair descent"));
     fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
-    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "WAK"]));
+    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "WAK"], true));
   });
 
   it("surfaces a not-calibrated refusal from segmentation", async () => {
@@ -457,12 +458,42 @@ describe("SessionPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
 
-    await waitFor(() => expect(approveSession).toHaveBeenCalledWith("s1"));
+    await waitFor(() => expect(approveSession).toHaveBeenCalledWith("s1", false));
     expect(await screen.findByText(/approved segmentation/i)).toBeInTheDocument();
     expect(screen.queryByLabelText("Action for bout b1")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /approve segmentation/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("passes on the reviewer's statement that every bout was checked", async () => {
+    await getToReview();
+    approveSession.mockResolvedValue({ ...TWO_BOUTS.session, status: "approved" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /i checked every bout/i }));
+    fireEvent.click(screen.getByRole("button", { name: /approve segmentation/i }));
+    await waitFor(() => expect(approveSession).toHaveBeenCalledWith("s1", true));
+  });
+
+  it("says when earlier recordings helped, and can run again without them", async () => {
+    getSession.mockResolvedValue({
+      ...TWO_BOUTS,
+      session: { ...TWO_BOUTS.session, learned_from: 5, performed_tasks: ["DNS", "WAK"] },
+    });
+    segmentSession.mockResolvedValue({
+      ...TWO_BOUTS,
+      session: { ...TWO_BOUTS.session, learned_from: 0 },
+    });
+    render(
+      <MemoryRouter initialEntries={["/participants/p1/session/s1"]}>
+        <Routes>
+          <Route path="/participants/:participantId/session/:sessionId" element={<SessionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/help of 5 earlier recordings/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /run again without them/i }));
+    await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "WAK"], false));
+    await waitFor(() => expect(screen.queryByText(/help of 5/i)).not.toBeInTheDocument());
   });
 
   it("loads and shows the §3.3 metrics once approved", async () => {
