@@ -20,7 +20,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
-  UPLOAD_ACCEPT,
   api,
   type BoutCorrection,
   type BoutCorrectionOut,
@@ -29,13 +28,18 @@ import {
   type SessionOut,
   type UndoOut,
 } from "../lib/api";
+import { CardTitle } from "../components/CardTitle";
+import { FilePicker } from "../components/FilePicker";
+import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { SaveState } from "../components/CorrectionPanel";
+import { PLACEMENT } from "../components/PlacementGuide";
 import { ReviewWorkspace } from "../components/ReviewWorkspace";
 import { SessionResults } from "../components/SessionResults";
 import { ParticipantCrumb } from "../components/ParticipantCrumb";
 import { SignalWarnings } from "../components/SignalWarnings";
 import { SessionStatusChip } from "../components/SessionStatusChip";
+import { formatDateTime } from "../lib/format";
 import { usePageTitle } from "../lib/pageTitle";
 import { applyReviewOrder, isUnchecked, taskName } from "../lib/review";
 import { TASKS, TASK_LABEL, isTask, type Task } from "../lib/tasks";
@@ -257,18 +261,39 @@ export function SessionPage() {
 
   const unchecked = bouts.filter(isUnchecked).length;
   const openFlags = bouts.filter((b) => b.flagged && isUnchecked(b)).length;
-  const recordedAt = session?.created_at ? new Date(session.created_at).toLocaleString() : null;
+  const recordedAt = session?.created_at ? formatDateTime(session.created_at) : null;
   const limitedTo =
     session?.performed_tasks && session.performed_tasks.length < TASKS.length
       ? session.performed_tasks
       : null;
+  // Once segmented there is often nothing to say here beyond what the page header says.
+  const needsCard =
+    session?.status === "uploaded" ||
+    (session?.learned_from ?? 0) > 0 ||
+    (session?.signal_warnings?.length ?? 0) > 0;
   const locked = session?.status === "approved";
   usePageTitle(recordedAt ? `Session, uploaded ${recordedAt}` : "Upload a session");
 
   return (
     <div className={bouts.length > 0 ? "page page--wide" : "page"}>
-      {participantId && <ParticipantCrumb participantId={participantId} />}
-      <h1 className="page__title">{recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}</h1>
+      <PageHeader
+        title={recordedAt ? `Session, uploaded ${recordedAt}` : "Session"}
+        icon="wave"
+        crumb={participantId && <ParticipantCrumb participantId={participantId} />}
+        actions={session && <SessionStatusChip status={session.status} />}
+      >
+        {session ? (
+          <p className="page-header__sub">
+            {session.duration_seconds.toFixed(1)} s
+            {limitedTo &&
+              ` · limited to: ${limitedTo.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
+            {` · ${session.sample_count.toLocaleString("en-GB")} samples`}
+            {session.window_count != null && ` · ${session.window_count} windows`}
+          </p>
+        ) : (
+          <p className="page-header__sub">Upload a recording, let MyoLens label it, then check it.</p>
+        )}
+      </PageHeader>
 
       {error && (
         <p role="alert">
@@ -280,22 +305,17 @@ export function SessionPage() {
       {/* Reopening a recording is for reviewing it. Uploading another belongs on its own route. */}
       {!sessionId && (
         <section className="card">
-          <h2 className="card__title">Upload a recording</h2>
+          <CardTitle icon="upload">Upload a recording</CardTitle>
           <p className="muted">
             A raw sEMG recording CSV, up to ten minutes, matching the nine-channel montage. Once
             registered you can run automatic segmentation on it.
           </p>
           <form onSubmit={(event) => void handleUpload(event)}>
-            <label htmlFor="session-file">Session recording CSV</label>
-            <input
+            <FilePicker
               id="session-file"
-              type="file"
-              // Gzip belongs here because the rest of this component already knows about it:
-              // contentTypeFor() returns application/gzip for a .gz name, the signed URL is minted
-              // for that type, and the backend reads either. Omitting it here made the file picker
-              // grey out the only recordings the product ships.
-              accept={UPLOAD_ACCEPT}
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              label="Session recording CSV"
+              file={file}
+              onChoose={setFile}
               disabled={busy}
             />
             <button type="submit" disabled={!file || busy}>
@@ -308,20 +328,24 @@ export function SessionPage() {
         </section>
       )}
 
-      {session && (
+      {!sessionId && !session && (
         <section className="card">
-          <div className="row">
-            <SessionStatusChip status={session.status} />
-            <span>
-              {session.duration_seconds.toFixed(1)}s
-              {limitedTo &&
-                ` · limited to: ${limitedTo.map((t) => (isTask(t) ? TASK_LABEL[t] : t)).join(", ")}`}
-            </span>
-          </div>
-          <p className="muted">
-            Session {session.id} · {session.sample_count} samples
-            {session.window_count != null && ` · ${session.window_count} windows`}
+          <CardTitle icon="file">What the file needs</CardTitle>
+          <p>
+            One column for each of these nine muscles, named the same way, recorded at 1920 Hz in
+            millivolts.
           </p>
+          <ul aria-label="Muscles" className="tags">
+            {PLACEMENT.map(({ channel }) => (
+              <li key={channel}>sEMG: {channel}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {session && needsCard && (
+        <section className="card">
+          {session.status === "uploaded" && <CardTitle icon="layers">Find the movements</CardTitle>}
           <SignalWarnings warnings={session.signal_warnings} />
           {session.learned_from > 0 && (
             <p className="muted">
@@ -388,9 +412,9 @@ export function SessionPage() {
 
       {bouts.length > 0 && (
         <section className="card">
-          <h2 className="card__title">
+          <CardTitle icon="layers">
             {locked ? "Approved segmentation" : "Review the segmentation"}
-          </h2>
+          </CardTitle>
           <p className="muted">
             {bouts.length} bout{bouts.length === 1 ? "" : "s"}
             {locked ? " · locked, no further corrections" : ` · ${openFlags} flagged and not checked`}
@@ -413,7 +437,7 @@ export function SessionPage() {
               segmentation before any metric exists. Reading order is the cheapest way to make
               the order of operations obvious, and the only one that costs nothing to maintain. */}
           {session?.status === "segmented" && (
-            <>
+            <div className="review__approve">
               <label className="row">
                 <input
                   type="checkbox"
@@ -437,7 +461,7 @@ export function SessionPage() {
               >
                 {phase === "approving" ? "Approving…" : "Approve segmentation"}
               </button>
-            </>
+            </div>
           )}
         </section>
       )}
@@ -485,6 +509,7 @@ export function SessionPage() {
       )}
 
       {locked && session && <SessionResults sessionId={session.id} />}
+      {session && <p className="muted">Session {session.id}</p>}
     </div>
   );
 }

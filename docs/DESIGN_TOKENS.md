@@ -11,8 +11,8 @@ so it is recorded here, in `tokens.css`, and in the third-party components secti
 `DECLARATION.md`.
 
 **What was taken:** the type family (Plus Jakarta Sans) and its four weights, the neutral ramp,
-the near-monochrome surface treatment, the tight 4 px radius language, the border-over-shadow
-elevation model, and the chip-based status pattern.
+the near-monochrome surface treatment, the border-over-shadow elevation model, and the chip-based
+status pattern.
 
 **What was not taken:** the palette's semantic colours, all of which were re-derived (below);
 the dark theme; and every layout, which comes from MyoLens's own ten screens.
@@ -120,7 +120,25 @@ It is the same pattern the source kit uses, which is a reasonable sign it is the
 
 Plus Jakarta Sans, at 400 / 500 / 600 / 700. The scale is deliberately compressed. 14 px is the
 workhorse body size and 12 px carries labels, because this is a data-dense clinical tool and
-vertical space on the segmentation review screen is the scarcest resource in the product.
+vertical space on the segmentation review screen is the scarcest resource in the product. Page
+titles are 32 px, so each page says what it is at a glance. The 44 px size is for the sign-in
+headline and the model card's accuracy figures.
+
+## The December 2026 redesign
+
+- **One dark surface.** `--bg-ink`, a deep and quiet teal, carries the top bar and the picture on the
+  sign-in page. It is dark rather than vivid, so the task colours stay the only vivid fills.
+- **The sign-in picture is real output.** Six muscles and eight movements from the demonstration
+  recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`.
+- **One icon set**, drawn in `components/Icon.tsx`. Icons are decorative and always beside words.
+- **Every page opens the same way**, with `PageHeader`: where it sits, its title, one line about it,
+  and its main actions.
+- **Radius** is 6 px on controls and 12 px on cards. Bouts and signals stay square.
+- **Secondary text is darker** (`#56616A`, was `#6C7278`), so it passes WCAG AA on every pale surface.
+
+Reinecke et al. (CHI 2013) found that a page's visual complexity affects its first impression far
+more than its colourfulness. That is why the redesign adds hierarchy and one strong surface, and no
+extra colours.
 
 ## What is deliberately absent
 
@@ -128,6 +146,8 @@ vertical space on the segmentation review screen is the scarcest resource in the
 re-deriving and re-verifying every task and status colour against a dark surface, which is the
 entire analysis above done a second time, for an item that carries no marks and no clinical
 benefit.
+
+**No motion.** Nothing in the interface animates.
 
 **No shadow-heavy elevation.** Borders carry structure. A page of drop-shadowed cards reads as a
 page of floating objects; a clinical table should read as one surface.

@@ -11,6 +11,10 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, api, type ModelCard } from "../lib/api";
+import { CardTitle } from "../components/CardTitle";
+import { PageHeader } from "../components/PageHeader";
+import { StatusChip } from "../components/StatusChip";
+import { formatDate } from "../lib/format";
 import { usePageTitle } from "../lib/pageTitle";
 
 export function ModelCardPage() {
@@ -30,7 +34,11 @@ export function ModelCardPage() {
 
   return (
     <div className="page">
-      <h1 className="page__title">Model card</h1>
+      <PageHeader title="Model card" icon="layers">
+        <p className="page-header__sub">
+          What the model behind MyoLens is, how well it does, and where it fails.
+        </p>
+      </PageHeader>
 
       {error && (
         <p role="alert">
@@ -42,46 +50,42 @@ export function ModelCardPage() {
       {card && (
         <>
           <section className="card">
-            <h2 className="card__title">Intended use</h2>
+            <CardTitle icon="info">Intended use</CardTitle>
             {card.intended_use.split("\n\n").map((paragraph, i) => (
               <p key={i}>{paragraph}</p>
             ))}
           </section>
 
           <section className="card">
-            <h2 className="card__title">Active model</h2>
+            <CardTitle icon="layers">Active model</CardTitle>
             <p className="muted">
               {card.active_predictor} &middot; {card.active_version}
             </p>
-            <p className="muted" style={{ wordBreak: "break-all" }}>
+            <p className="muted break-anywhere">
               SHA-256: {card.active_sha256}
             </p>
           </section>
 
           <section className="card">
-            <h2 className="card__title">Accuracy: leave-one-subject-out, 40 subjects</h2>
-            <table>
-              <thead>
-                <tr>
-                  <th>Normalisation regime</th>
-                  <th>Macro-F1</th>
-                  <th>Describes this system</th>
-                </tr>
-              </thead>
-              <tbody>
-                {card.loso_accuracy.map((regime) => (
-                  <tr key={regime.regime}>
-                    <td>
-                      <strong>{regime.regime}</strong>
-                      <br />
-                      <span className="muted">{regime.label}</span>
-                    </td>
-                    <td>{regime.macro_f1.toFixed(3)}</td>
-                    <td>{regime.describes_this_system ? "Yes" : "No"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <CardTitle icon="chart">Accuracy: leave-one-subject-out, 40 subjects</CardTitle>
+            <div className="figures">
+              {card.loso_accuracy.map((regime) => (
+                <div
+                  key={regime.regime}
+                  className={regime.describes_this_system ? "figure figure--main" : "figure"}
+                >
+                  <span className="figure__value">{regime.macro_f1.toFixed(3)}</span>
+                  <span className="figure__name">
+                    Macro-F1, <strong>{regime.regime}</strong> normalisation
+                  </span>
+                  <StatusChip
+                    tone={regime.describes_this_system ? "verified" : "excluded"}
+                    label={regime.describes_this_system ? "Describes this system" : "Not this system"}
+                  />
+                  <span className="muted">{regime.label}</span>
+                </div>
+              ))}
+            </div>
             <p className="muted">
               These are the figures to quote. FR-09 requires an accuracy figure to carry the
               regime that produced it, because they differ and only one of them describes what
@@ -90,7 +94,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h2 className="card__title">Held-out check: 3 subjects, indicative only</h2>
+            <CardTitle icon="chart">Held-out check: 3 subjects, indicative only</CardTitle>
             <table>
               <thead>
                 <tr>
@@ -120,7 +124,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h2 className="card__title">Held-out validation</h2>
+            <CardTitle icon="people">Held-out validation</CardTitle>
             <p className="muted">
               {card.held_out_validation.training_subjects_n} training subjects, held out subjects{" "}
               {card.held_out_validation.holdout_subjects.join(", ")} &middot;{" "}
@@ -130,9 +134,9 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h2 className="card__title">Training protocol</h2>
+            <CardTitle icon="dial">Training protocol</CardTitle>
             <p className="muted">
-              Prepared {new Date(card.training_protocol.created_utc).toLocaleDateString()} &middot;{" "}
+              Prepared {formatDate(card.training_protocol.created_utc)} &middot;{" "}
               {card.training_protocol.window_ms} ms window, {card.training_protocol.step_ms} ms
               step &middot; band-pass {card.training_protocol.bandpass_hz.join("-")} Hz, order{" "}
               {card.training_protocol.bandpass_order} &middot; {card.training_protocol.envelope_ms}{" "}
@@ -142,9 +146,9 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h2 className="card__title">Montage &amp; classes</h2>
+            <CardTitle icon="electrode">Montage &amp; classes</CardTitle>
             <p className="muted">Contract version {card.montage_contract_version}</p>
-            <ul aria-label="Montage channels">
+            <ul aria-label="Montage channels" className="tags">
               {card.montage_channels.map((channel) => (
                 <li key={channel}>{channel}</li>
               ))}
@@ -153,7 +157,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card">
-            <h2 className="card__title">Known failure modes</h2>
+            <CardTitle icon="alert">Known failure modes</CardTitle>
             <ul aria-label="Failure modes">
               {card.failure_modes.map((mode, i) => (
                 <li key={i}>{mode}</li>

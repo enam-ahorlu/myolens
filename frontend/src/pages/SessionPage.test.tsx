@@ -508,6 +508,14 @@ describe("SessionPage", () => {
     expect(document.querySelector(".traces__active")?.getAttribute("x")).not.toBe(before);
   });
 
+  it("lists the muscles in montage order, whatever order the database returns", async () => {
+    await getToReview();
+    await screen.findByRole("img", { name: /soleus/i });
+    const names = [...document.querySelectorAll(".traces .time-row__label")].map((l) => l.textContent);
+    expect(names.indexOf("rectus femoris")).toBeLessThan(names.indexOf("soleus"));
+    expect(names).toContain("rectus femoris");
+  });
+
   it("names the participant, so a reviewer can see whose recording this is", async () => {
     await getToReview();
     expect(await screen.findByRole("link", { name: /participant P-014/i })).toBeInTheDocument();

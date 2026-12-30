@@ -4,6 +4,8 @@
  * Positions are the SENIAM recommendations as quoted in the sources listed in docs/PLACEMENT.md.
  * Three of the nine have no exact published match, and say so. */
 
+import { Icon } from "./Icon";
+
 export const PLACEMENT: { channel: string; site: string; uncertain?: string }[] = [
   {
     channel: "tensor fascia lata",
@@ -49,7 +51,13 @@ export const PLACEMENT: { channel: string; site: string; uncertain?: string }[] 
 export function PlacementGuide() {
   return (
     <details className="card">
-      <summary>Where to place the nine electrodes</summary>
+      <summary className="card__summary">
+        <span className="tile-icon">
+          <Icon name="electrode" />
+        </span>
+        Where to place the nine electrodes
+        <Icon name="chevron" />
+      </summary>
       <p>
         MyoLens cannot tell when two electrodes are swapped or in the wrong place. Check each
         channel&apos;s name against its muscle before you record, and use the same places every

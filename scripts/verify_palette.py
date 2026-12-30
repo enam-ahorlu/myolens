@@ -61,13 +61,19 @@ WHITE = "#FFFFFF"
 # against white, which is not how status colours are ever shown) fails CI here too.
 # --------------------------------------------------------------------------------------------
 TEXT_PAIRS = {
-    "text-primary on bg-canvas (page background)": ("#131619", "#F9F9F9"),
+    "text-primary on bg-canvas (page background)": ("#131619", "#F4F7F8"),
     "text-primary on bg-surface (cards, tables)": ("#131619", "#FFFFFF"),
-    "text-secondary on bg-surface (muted copy, footer link)": ("#6C7278", "#FFFFFF"),
-    "text-secondary on bg-canvas": ("#6C7278", "#F9F9F9"),
+    "text-secondary on bg-surface (muted copy, footer link)": ("#56616A", "#FFFFFF"),
+    "text-secondary on bg-canvas": ("#56616A", "#F4F7F8"),
     "text-on-fill on brand-primary (primary button, top-bar mark)": ("#FFFFFF", "#0F5C73"),
     "text-on-fill on brand-hover (button hover)": ("#FFFFFF", "#0B4A5C"),
     "brand-primary on bg-surface (links)": ("#0F5C73", "#FFFFFF"),
+    "text-secondary on bg-subtle": ("#56616A", "#EDF1F3"),
+    "text-secondary on brand-subtle (hovered row)": ("#56616A", "#E3F0F4"),
+    "brand-primary on brand-subtle (icon tile)": ("#0F5C73", "#E3F0F4"),
+    "text-on-fill on bg-ink (top bar, sign-in headline)": ("#FFFFFF", "#0A3140"),
+    "text-on-ink-soft on bg-ink": ("#BBD6DF", "#0A3140"),
+    "text-on-fill on bg-ink-raised (current page)": ("#FFFFFF", "#15475A"),
     "status-flag on its own tint (refusal chip, as rendered)": ("#7F1D1D", "#FEF2F2"),
     "status-warn on its own tint (advisory chip, as rendered)": ("#B45309", "#FFFAEB"),
     "status-ok on its own tint (verified chip, as rendered)": ("#15803D", "#F0FDF4"),

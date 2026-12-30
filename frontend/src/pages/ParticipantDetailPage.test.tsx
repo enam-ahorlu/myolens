@@ -212,12 +212,13 @@ describe("ParticipantDetailPage recordings list", () => {
     expect(screen.getByText(/approved/i)).toBeInTheDocument();
   });
 
-  it("shows no recordings section for a participant with none", async () => {
+  it("says so when a participant has no recordings", async () => {
     getParticipant.mockResolvedValue(PARTICIPANT);
     listParticipantSessions.mockResolvedValue([]);
     renderPage();
 
     await screen.findByText("P-001");
-    expect(screen.queryByText(/recordings/i)).not.toBeInTheDocument();
+    expect(screen.getByText("No recordings yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

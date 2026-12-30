@@ -12,29 +12,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { ApiError, UPLOAD_ACCEPT, api, type CalibrationOut } from "../lib/api";
+import { ApiError, api, type CalibrationOut } from "../lib/api";
+import { CalibrationTiles } from "../components/CalibrationTiles";
+import { CardTitle } from "../components/CardTitle";
+import { FilePicker } from "../components/FilePicker";
+import { Icon } from "../components/Icon";
+import { PageHeader } from "../components/PageHeader";
 import { ParticipantCrumb } from "../components/ParticipantCrumb";
 import { PlacementGuide } from "../components/PlacementGuide";
 import { SignalWarnings } from "../components/SignalWarnings";
-import { StatusChip, type StatusTone } from "../components/StatusChip";
-import { TASKS, TASK_LABEL } from "../lib/tasks";
 import { usePageTitle } from "../lib/pageTitle";
 
 type Phase = "idle" | "signing" | "uploading" | "registering";
-
-/** B3: four per-task calibration badges, sharing the same tinted-chip register every other
- * status in the product uses (StatusChip) rather than plain table text, so "calibrated" reads
- * the same way here as "verified" does on a bout. */
-const CALIBRATION_STATUS: Record<string, { tone: StatusTone; label: string }> = {
-  calibrated: { tone: "verified", label: "Calibrated" },
-  insufficient: { tone: "advisory", label: "Insufficient" },
-  not_attempted: { tone: "excluded", label: "Not attempted" },
-};
-
-export function CalibrationStatusBadge({ status }: { status: string }) {
-  const entry = CALIBRATION_STATUS[status] ?? { tone: "excluded" as StatusTone, label: status };
-  return <StatusChip tone={entry.tone} label={entry.label} />;
-}
 
 export function CalibrationPage() {
   usePageTitle("Calibration");
@@ -108,8 +97,15 @@ export function CalibrationPage() {
 
   return (
     <div className="page">
-      {participantId && <ParticipantCrumb participantId={participantId} />}
-      <h1 className="page__title">Calibration</h1>
+      <PageHeader
+        title="Calibration"
+        icon="dial"
+        crumb={participantId && <ParticipantCrumb participantId={participantId} />}
+      >
+        <p className="page-header__sub">
+          A short labelled recording that shows MyoLens how this person moves.
+        </p>
+      </PageHeader>
 
       {loadError && (
         <p role="alert">
@@ -119,6 +115,7 @@ export function CalibrationPage() {
 
       {active ? (
         <section className="card">
+          <CardTitle icon="wave">Current calibration</CardTitle>
           <p>
             <strong>Version {active.version}</strong> · {active.difficulty_band} difficulty
             {active.ood_flag && (
@@ -131,52 +128,35 @@ export function CalibrationPage() {
             )}
           </p>
           <SignalWarnings warnings={active.signal_warnings} />
-          <table>
-            <thead>
-              <tr>
-                <th>Task</th>
-                <th>Windows</th>
-                <th>Blocks</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TASKS.map((task) => {
-                const summary = active.per_task[task];
-                return (
-                  <tr key={task}>
-                    <td>{TASK_LABEL[task]}</td>
-                    <td>{summary?.window_count ?? 0}</td>
-                    <td>{summary?.block_count ?? 0}</td>
-                    <td>
-                      <CalibrationStatusBadge status={summary ? summary.status : "not_attempted"} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <CalibrationTiles perTask={active.per_task} counts />
         </section>
       ) : (
-        !loadError && <p className="muted">No calibration on record yet.</p>
+        !loadError && (
+          <div className="card empty">
+            <span className="tile-icon tile-icon--large">
+              <Icon name="dial" size={24} />
+            </span>
+            <p>No calibration on record yet.</p>
+            <p className="muted">Place the electrodes, record, then upload the file below.</p>
+          </div>
+        )
       )}
 
       <PlacementGuide />
 
       <section className="card">
-        <h2 className="card__title">Upload a new calibration capture</h2>
+        <CardTitle icon="upload">Upload a new calibration capture</CardTitle>
         <p className="muted">
           A labelled CSV: the nine montage channels plus a <code>label</code> column, with several
           non-contiguous blocks per task. Uploading a new capture supersedes the current one. The
           previous version is kept, not deleted.
         </p>
         <form onSubmit={(event) => void handleUpload(event)}>
-          <label htmlFor="calibration-file">Calibration CSV</label>
-          <input
+          <FilePicker
             id="calibration-file"
-            type="file"
-            accept={UPLOAD_ACCEPT}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            label="Calibration CSV"
+            file={file}
+            onChoose={setFile}
             disabled={busy}
           />
           {submitError && (
