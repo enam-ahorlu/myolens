@@ -1,8 +1,8 @@
 /**
  * A status chip.
  *
- * Status lives in a different visual register from the task colours: a pale tint behind dark
- * text, always carrying an icon and a word. It is never a large saturated block.
+ * Status lives in a different visual register from the task colours: a small seal beside a word in
+ * ink. It is never a block of colour.
  *
  * That is not a stylistic preference. Seven mutually separable saturated colours do not exist
  * within the dichromatic gamut -- every candidate stair-ascent colour that cleared the other
@@ -14,65 +14,57 @@
  * Colour never carries the meaning alone.
  */
 
-export type StatusTone = "refusal" | "advisory" | "verified" | "excluded";
+export type StatusTone = "waiting" | "refusal" | "advisory" | "verified" | "excluded";
 
 const TONE_WORD: Record<StatusTone, string> = {
+  waiting: "Waiting",
   refusal: "Refused",
   advisory: "Advisory",
   verified: "Verified",
   excluded: "Excluded",
 };
 
-function ToneIcon({ tone }: { tone: StatusTone }) {
-  const common = { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": true } as const;
-  switch (tone) {
-    case "refusal":
-      return (
-        <svg {...common}>
-          <circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M3.6 3.6l4.8 4.8" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      );
-    case "advisory":
-      return (
-        <svg {...common}>
-          <path
-            d="M6 1 11.2 10.5H0.8L6 1Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-          />
-          <path d="M6 4.6v2.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
-      );
-    case "verified":
-      return (
-        <svg {...common}>
-          <path
-            d="M1.8 6.4l2.6 2.6L10.2 3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case "excluded":
-      return (
-        <svg {...common}>
-          <path d="M2 6h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      );
-  }
-}
+/** Each state is a different shape, so they stay apart without colour. The stylesheet colours them. */
+const SEAL: Record<StatusTone, React.ReactNode> = {
+  verified: (
+    <>
+      <circle className="seal__ground" cx="10" cy="10" r="9" />
+      <path className="seal__line" d="m6.2 10.3 2.7 2.7 5-5.6" />
+    </>
+  ),
+  waiting: (
+    <>
+      <circle className="seal__line" cx="10" cy="10" r="8.1" />
+      <path className="seal__ground" d="M10 4.9a5.1 5.1 0 0 1 0 10.2Z" />
+    </>
+  ),
+  advisory: (
+    <>
+      <path className="seal__line" d="M10 1.6 18.4 10 10 18.4 1.6 10Z" />
+      <path className="seal__line" d="M10 6.4v4.2M10 13.4v.1" />
+    </>
+  ),
+  refusal: (
+    <>
+      <circle className="seal__ground" cx="10" cy="10" r="9" />
+      <path className="seal__line" d="m7 7 6 6M13 7l-6 6" />
+    </>
+  ),
+  excluded: (
+    <>
+      <circle className="seal__line" cx="10" cy="10" r="8.1" />
+      <path className="seal__line" d="M6.6 10h6.8" />
+    </>
+  ),
+};
 
 export function StatusChip({ tone, label }: { tone: StatusTone; label?: string }) {
   const text = label ?? TONE_WORD[tone];
   return (
     <span className={`chip chip--${tone}`} data-tone={tone}>
-      <ToneIcon tone={tone} />
+      <svg className="seal" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+        {SEAL[tone]}
+      </svg>
       <span className="chip__label">{text}</span>
     </span>
   );

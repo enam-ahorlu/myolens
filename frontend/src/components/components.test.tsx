@@ -55,7 +55,7 @@ describe("the footer", () => {
 
 describe("status chips", () => {
   it("always carry a word, never colour alone", () => {
-    for (const tone of ["refusal", "advisory", "verified", "excluded"] as const) {
+    for (const tone of ["waiting", "refusal", "advisory", "verified", "excluded"] as const) {
       const { unmount } = render(<StatusChip tone={tone} />);
       expect(screen.getByText(/\w+/)).toBeInTheDocument();
       unmount();

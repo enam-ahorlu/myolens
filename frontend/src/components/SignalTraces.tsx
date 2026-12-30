@@ -3,7 +3,8 @@
  *
  * A reviewer was asked to correct bouts without seeing any signal. Each row is one muscle's
  * envelope as a percentage of its calibration peak. All rows share one vertical scale, so a quiet
- * muscle looks quiet. The highlighted band is the selected bout.
+ * muscle looks quiet. The signal takes the colour of the movement it is labelled as, so a relabel
+ * shows in the signal itself. The highlighted band is the selected bout.
  *
  * Clicking a plot picks a time, which selects the bout there and becomes its suggested split point.
  * That is a pointer shortcut only: the bout list and the split field do the same by keyboard.
@@ -14,8 +15,25 @@ import { PLACEMENT } from "../lib/montage";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api, type BoutOut, type EnvelopeOut } from "../lib/api";
 import { axisTicks, type View } from "../lib/review";
+import { TASK_COLOUR_VAR, isTask } from "../lib/tasks";
 
 const HEIGHT = 100;
+const UNLABELLED = "var(--night-edge)";
+
+/** Where the colour changes along the recording: exactly at each bout's edges, never a blend. */
+function colourStops(bouts: BoutOut[]): { ms: number; colour: string }[] {
+  let end = 0;
+  return [...bouts]
+    .sort((a, b) => a.start_ms - b.start_ms)
+    .flatMap((bout) => {
+      const colour = !bout.excluded && isTask(bout.task) ? TASK_COLOUR_VAR[bout.task] : UNLABELLED;
+      const gap = [end, bout.start_ms].map((ms) => ({ ms, colour: UNLABELLED }));
+      const stops = [bout.start_ms, bout.end_ms].map((ms) => ({ ms, colour }));
+      const all = bout.start_ms > end ? [...gap, ...stops] : stops;
+      end = bout.end_ms;
+      return all;
+    });
+}
 
 function areaPath(values: number[], ceiling: number): string {
   const points = values.map(
@@ -28,6 +46,7 @@ export function SignalTraces({
   sessionId,
   durationMs,
   view = { start: 0, end: durationMs },
+  bouts,
   activeBout,
   pickedMs,
   onPick,
@@ -37,6 +56,7 @@ export function SignalTraces({
   durationMs: number;
   /** The stretch on screen. The whole recording when left out. */
   view?: View;
+  bouts: BoutOut[];
   activeBout: BoutOut | null;
   pickedMs: number | null;
   onPick: (ms: number) => void;
@@ -102,6 +122,13 @@ export function SignalTraces({
 
   return (
     <figure className="traces">
+      <svg className="traces__colours" aria-hidden="true" focusable="false">
+        <linearGradient id="trace-colours" gradientUnits="userSpaceOnUse" x2={bins - 1}>
+          {colourStops(bouts).map(({ ms, colour }, index) => (
+            <stop key={index} offset={ms / durationMs} stopColor={colour} />
+          ))}
+        </linearGradient>
+      </svg>
       {rows.map(({ label, path, highest }) => {
         return (
           <div key={label} className="time-row">
@@ -124,7 +151,7 @@ export function SignalTraces({
                     height={HEIGHT}
                   />
                 )}
-                <path className="traces__area" d={path} />
+                <path className="traces__area" d={path} fill="url(#trace-colours)" />
                 {pickedMs != null && (
                   <line
                     className="traces__picked"

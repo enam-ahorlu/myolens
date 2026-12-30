@@ -104,10 +104,11 @@ Rather than keep tuning hexes, the collision was removed by construction:
 
 - **Task colours are the only saturated fills in the product.** They appear on the segmentation
   timeline and on task badges, and nowhere else.
-- **Status is a chip**, a pale tint behind dark text, always with an icon and a word
-  ("Insufficient", "Refused", "Sufficient"). It is never a large saturated block.
+- **Status is a small seal and a word in ink** ("Awaiting review", "Approved", "Insufficient"). Each state has
+  its own shape: a half-filled ring for waiting, a champagne tick on midnight for approved, a diamond for a
+  caution, a crossed disc for a refusal, a barred ring for excluded. It is never a block of colour.
 
-A burnt-orange bout block and an amber-tinted pill reading "Advisory" are not confusable objects
+A burnt-orange bout block and an amber diamond beside the word "Advisory" are not confusable objects
 even though their base hues are close, because they differ in size, chroma, shape, and in
 carrying a word. This also satisfies the rule that refusal and advisory must never be separable
 by hue alone: `#7F1D1D` and `#B45309` are 18.6 L\* apart, carry different icons, and say different
@@ -120,7 +121,7 @@ It is the same pattern the source kit uses, which is a reasonable sign it is the
 Geist (SIL Open Font Licence), a variable font, served from our own site and not from Google. It replaced
 the kit's Plus Jakarta Sans on 30 December 2026. 14 px is the workhorse body size and 12 px carries labels,
 because this is a data-dense clinical tool and vertical space on the review screen is the scarcest resource
-in the product. Page titles and the sign-in headline are set in Newsreader (same licence, also served from our
+in the product. Titles, card headings and summary figures are set in Newsreader (same licence, also served from our
 own site), a serif drawn for large sizes, and nothing else is. Titles are 40 px, 30 px on the review page and
 on phones. Large type is set tight; small type is not.
 
@@ -141,7 +142,10 @@ on phones. Large type is set tight; small type is not.
   on the right (`.page--main-aside`).
 - **The sign-in picture is real output.** Six muscles and eight movements from the demonstration
   recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`. Its lines use lighter versions of the
-  four colours (`--task-*-line`), each at least 6.9:1 on midnight.
+  four colours (`--task-*-line`), each at least 4.9:1 on midnight.
+- **The recording lies on midnight in the review too** (`.stage`), with the same lighter colours, and each
+  signal takes the colour of the movement it is labelled as. `verify_palette.py` holds this second set to the
+  same separation and faintest-block rules. Champagne rings the selected bout.
 - **One icon set**, drawn in `components/Icon.tsx`. Icons stand beside actions and steps, never as
   ornaments on headings.
 - **Every page opens the same way**, with `PageHeader`: where it sits, its title, one line about it,
@@ -154,7 +158,7 @@ on phones. Large type is set tight; small type is not.
 - **Numbers are right-aligned** in tables (`.num`), in figures of equal width.
 - **The leg drawing** (`LegDrawing`) works out its spots from the published rules. A dashed ring marks
   a position with no exact published match.
-- **The PDF report** uses the same colours and movement names (`session_report.py`).
+- **The PDF report** has a midnight head, the same serif (`backend/app/assets`), colours and movement names (`session_report.py`).
 - **Motion is short and only on change**: a page, dialog or message fades in, a control eases. None of
   it runs when the system asks for reduced motion.
 - **Accessibility is checked on every push**: `e2e/accessibility.spec.ts` runs axe on every kind of page
