@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api";
@@ -16,6 +16,12 @@ const exportSession = vi.fn();
 const getSession = vi.fn();
 const getSessionEnvelope = vi.fn();
 const getParticipant = vi.fn();
+const getActiveCalibration = vi.fn();
+
+const checkRecording = vi.fn();
+vi.mock("../lib/checkRecording", () => ({
+  checkRecording: (file: File, kind: string) => checkRecording(file, kind),
+}));
 
 vi.mock("../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../lib/api")>("../lib/api");
@@ -26,8 +32,7 @@ vi.mock("../lib/api", async () => {
         /\.gz$/i.test(fileName) ? "application/gzip" : "text/csv",
       signUpload: (kind: string, id: string, contentType: string) =>
         signUpload(kind, id, contentType),
-      putToSignedUrl: (url: string, contentType: string, file: unknown) =>
-        putToSignedUrl(url, contentType, file),
+      putToSignedUrl: (...args: unknown[]) => putToSignedUrl(...args),
       createSession: (id: string, objectName: string) => createSession(id, objectName),
       segmentSession: (sessionId: string, performed: string[], useChecked: boolean) =>
         segmentSession(sessionId, performed, useChecked),
@@ -41,8 +46,14 @@ vi.mock("../lib/api", async () => {
       getSession: (sessionId: string) => getSession(sessionId),
       getSessionEnvelope: (sessionId: string) => getSessionEnvelope(sessionId),
       getParticipant: (id: string) => getParticipant(id),
+      getActiveCalibration: (id: string) => getActiveCalibration(id),
     },
   };
+});
+
+beforeEach(() => {
+  checkRecording.mockReset().mockResolvedValue([]);
+  getActiveCalibration.mockReset().mockResolvedValue({ ood_flag: false });
 });
 
 function renderPage() {
@@ -157,7 +168,7 @@ async function getToReview() {
   renderPage();
   upload(new File(["Time\n"], "recording.csv", { type: "text/csv" }));
   await screen.findByText(/session s1/i);
-  fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
+  fireEvent.click(screen.getByRole("button", { name: /find the movements/i }));
   await screen.findByText(/2 bouts/i);
 }
 
@@ -218,7 +229,7 @@ describe("SessionPage", () => {
 
     await waitFor(() => expect(createSession).toHaveBeenCalledWith("p1", "session/p1/abc.csv"));
     expect(await screen.findByText(/session s1/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /run segmentation/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /find the movements/i })).toBeInTheDocument();
   });
 
   it("runs segmentation and shows the resulting bouts", async () => {
@@ -292,7 +303,7 @@ describe("SessionPage", () => {
     upload(new File(["Time\n"], "recording.csv", { type: "text/csv" }));
     await screen.findByText(/session s1/i);
 
-    fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
+    fireEvent.click(screen.getByRole("button", { name: /find the movements/i }));
 
     await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "STDUP", "UPS", "WAK"], true),
     );
@@ -312,11 +323,11 @@ describe("SessionPage", () => {
     fireEvent.click(screen.getByLabelText("Stair ascent"));
     fireEvent.click(screen.getByLabelText("Stair descent"));
     fireEvent.click(screen.getByLabelText("Level walking"));
-    expect(screen.getByRole("button", { name: /run segmentation/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /find the movements/i })).toBeDisabled();
 
     fireEvent.click(screen.getByLabelText("Level walking"));
     fireEvent.click(screen.getByLabelText("Stair descent"));
-    fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
+    fireEvent.click(screen.getByRole("button", { name: /find the movements/i }));
     await waitFor(() => expect(segmentSession).toHaveBeenCalledWith("s1", ["DNS", "WAK"], true));
   });
 
@@ -346,7 +357,7 @@ describe("SessionPage", () => {
     upload(new File(["Time\n"], "recording.csv", { type: "text/csv" }));
     await screen.findByText(/session s1/i);
 
-    fireEvent.click(screen.getByRole("button", { name: /run segmentation/i }));
+    fireEvent.click(screen.getByRole("button", { name: /find the movements/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/no completed calibration/i);
   });
@@ -361,7 +372,7 @@ describe("SessionPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/no signed-in user/i);
     expect(createSession).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: /run segmentation/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /find the movements/i })).not.toBeInTheDocument();
   });
 
   it("sorts bouts least-certain first (E2), says so, and starts on the first", async () => {
@@ -660,7 +671,7 @@ describe("SessionPage", () => {
           amp_mean: [10, 12, null, 8, 9, 11, 7, 6, 5],
           amp_peak: [20, 22, null, 18, 19, 21, 17, 16, 15],
           duty_cycle: [30, 32, 0, 28, 29, 31, 27, 26, 25],
-          cci_knee: { value: 0.42, windows_used: 6, windows_total: 8 },
+          cci_knee: { value: 42.3, windows_used: 6, windows_total: 8 },
           cci_ankle: { value: null, windows_used: 0, windows_total: 8 },
           model_confidence_mean: 0.91,
           correction_rate_pct: 0,
@@ -671,17 +682,17 @@ describe("SessionPage", () => {
     approve();
     await waitFor(() => expect(approveSession).toHaveBeenCalled());
 
-    expect(await screen.findByText(/0.42 \(6\/8 windows\)/)).toBeInTheDocument();
-    expect(screen.getByText(/— \(0\/8 windows\)/)).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: /42\.3\s*6 of 8 windows/ })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: /—\s*0 of 8 windows/ })).toBeInTheDocument();
 
     // Found on the deployed app: an unabbreviated TaskBadge renders the label itself, and the
     // label was printed again beside it -- "Level walking Level walking".
     const summary = screen.getByRole("table", { name: /summary by movement/i });
-    expect(within(summary).getByRole("rowheader").textContent).toBe("WAK Level walking");
+    expect(within(summary).getByRole("rowheader").textContent).toBe("Level walking");
     // A muscle with no usable calibration stays a dash, and the measure can be switched.
     const muscle = () => screen.getByRole("row", { name: /^ch3/ });
     expect(muscle()).toHaveTextContent("ch3—");
-    fireEvent.click(screen.getByRole("button", { name: /duty cycle/i }));
+    fireEvent.click(screen.getByRole("button", { name: /time active/i }));
     expect(screen.getByRole("row", { name: /^ch1/ })).toHaveTextContent("ch130.0");
   });
 
@@ -715,6 +726,36 @@ describe("SessionPage", () => {
 });
 
 describe("SessionPage file picker", () => {
+  it("says what is wrong with a file and does not send it", async () => {
+    checkRecording.mockResolvedValue(["This was recorded at about 1000 Hz."]);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText(/session recording csv/i), {
+      target: { files: [new File(["x"], "a.csv")] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/1000 Hz/);
+    expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
+    expect(signUpload).not.toHaveBeenCalled();
+  });
+
+  it("shows how much of the file has been sent", async () => {
+    signUpload.mockResolvedValue({ object_name: "o", upload_url: "u" });
+    putToSignedUrl.mockReturnValue(new Promise(() => undefined));
+    renderPage();
+    upload(new File(["x"], "a.csv"));
+    await waitFor(() => expect(putToSignedUrl).toHaveBeenCalled());
+    act(() => (putToSignedUrl.mock.calls[0][3] as (share: number) => void)(0.4));
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "40");
+  });
+
+  it("asks for a calibration first when there is none", async () => {
+    getActiveCalibration.mockRejectedValue(new ApiError(412, "not_calibrated", "None.", []));
+    renderPage();
+    expect(await screen.findByRole("link", { name: /go to calibration/i })).toHaveAttribute(
+      "href",
+      "/participants/p1/calibration",
+    );
+  });
+
   it("offers gzipped recordings, which is all the demo data is", async () => {
     renderPage();
     const input = await screen.findByLabelText(/session recording csv/i);
@@ -767,7 +808,7 @@ describe("SessionPage review ordering on the page", () => {
       target: { files: [new File(["x"], "demo_Sub10_session.csv.gz", { type: "" })] },
     });
     fireEvent.click(screen.getByRole("button", { name: /^upload$/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /run segmentation/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /find the movements/i }));
     return await screen.findByRole("button", { name: /approve segmentation/i });
   }
 

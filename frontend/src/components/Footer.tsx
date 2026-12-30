@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 export function Footer() {
   return (
     <footer className="footer">
+      <Link to="/help">Help</Link>
       <Link to="/model-card">Model card</Link>
     </footer>
   );

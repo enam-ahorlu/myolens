@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, type ModelCard } from "../lib/api";
 import { CardTitle } from "../components/CardTitle";
+import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
 import { formatDate } from "../lib/format";
@@ -45,7 +46,7 @@ export function ModelCardPage() {
           {error}
         </p>
       )}
-      {!card && !error && <p className="muted">Loading…</p>}
+      {!card && !error && <Loading what="the model card" />}
 
       {card && (
         <>

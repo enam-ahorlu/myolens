@@ -141,6 +141,14 @@ headline and the model card's accuracy figures.
 - **One icon set**, drawn in `components/Icon.tsx`. Icons are decorative and always beside words.
 - **Every page opens the same way**, with `PageHeader`: where it sits, its title, one line about it,
   and its main actions.
+- **Four steps under the title** of the calibration and session pages (`RecordingSteps`): calibrate,
+  upload, review, results. The current one is white, finished ones carry a tick.
+- **Waiting looks like waiting.** Grey lines where content will appear (`Loading`), and a bar with
+  words while a file is sent or labelled (`Working`).
+- **Movement names are written out.** Codes appear only in files and under narrow timeline blocks.
+- **Numbers are right-aligned** in tables (`.num`), in figures of equal width.
+- **The leg drawing** (`LegDrawing`) works out its spots from the published rules. A dashed ring marks
+  a position with no exact published match.
 - **Radius** is 6 px on controls and 12 px on cards. Bouts and signals stay square.
 - **Secondary text is darker** (`#56616A`, was `#6C7278`), so it passes WCAG AA on every pale surface.
 

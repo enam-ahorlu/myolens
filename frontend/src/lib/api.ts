@@ -402,21 +402,29 @@ export const api = {
   // of ours (the signature itself is the credential) and the bucket's response body is not
   // JSON, so this bypasses `request()` entirely rather than forcing it through a shape it
   // wasn't built for.
-  putToSignedUrl: async (uploadUrl: string, contentType: string, file: File | Blob) => {
-    const response = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": contentType },
-      body: file,
-    });
-    if (!response.ok) {
-      throw new ApiError(
-        response.status,
-        "upload_failed",
-        `The upload to storage failed (status ${response.status}).`,
-        [],
-      );
-    }
-  },
+  //
+  // XMLHttpRequest and not fetch, because fetch cannot say how much has been sent.
+  putToSignedUrl: (
+    uploadUrl: string,
+    contentType: string,
+    file: File | Blob,
+    onProgress?: (share: number) => void,
+  ) =>
+    new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const fail = (message: string) => reject(new ApiError(xhr.status, "upload_failed", message, []));
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+      };
+      xhr.onload = () =>
+        xhr.status >= 200 && xhr.status < 300
+          ? resolve()
+          : fail(`The upload to storage failed (status ${xhr.status}).`);
+      xhr.onerror = () => fail("The upload was interrupted. Check your connection and try again.");
+      xhr.open("PUT", uploadUrl);
+      xhr.setRequestHeader("Content-Type", contentType);
+      xhr.send(file);
+    }),
 
   // ---- Calibration (C1-C5) ------------------------------------------------------------------
 

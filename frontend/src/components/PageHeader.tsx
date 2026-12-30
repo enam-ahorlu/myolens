@@ -10,12 +10,14 @@ export function PageHeader({
   crumb,
   children,
   actions,
+  steps,
 }: {
   title: ReactNode;
   icon?: IconName;
   crumb?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
+  steps?: ReactNode;
 }) {
   return (
     <div className="page-header">
@@ -35,6 +37,7 @@ export function PageHeader({
         </div>
         {actions && <div className="row page-header__actions">{actions}</div>}
       </div>
+      {steps}
     </div>
   );
 }

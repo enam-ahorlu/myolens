@@ -15,6 +15,7 @@ import { RequireAuth } from "./components/RequireAuth";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { AdminPage } from "./pages/AdminPage";
 import { CalibrationPage } from "./pages/CalibrationPage";
+import { HelpPage } from "./pages/HelpPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModelCardPage } from "./pages/ModelCardPage";
 import { ParticipantDetailPage } from "./pages/ParticipantDetailPage";
@@ -38,6 +39,7 @@ function TopBar() {
               authorisation boundary -- a non-admin who follows it sees the same 403 the API
               returns, worded the same way. */}
           <NavLink to="/admin">Admin</NavLink>
+          <NavLink to="/help">Help</NavLink>
           <span className="top-bar__email">{user.email}</span>
           <button type="button" className="link-button" onClick={() => void signOut()}>
             Sign out
@@ -81,6 +83,7 @@ export default function App() {
         <main id="main" tabIndex={-1}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/help" element={<HelpPage />} />
             <Route path="/model-card" element={<ModelCardPage />} />
             <Route
               path="/"

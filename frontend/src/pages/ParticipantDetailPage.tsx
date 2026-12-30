@@ -22,10 +22,12 @@ import { CardTitle } from "../components/CardTitle";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { MovementStrip } from "../components/MovementStrip";
+import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { SessionStatusChip } from "../components/SessionStatusChip";
+import { SortHeader, type Sort } from "../components/SortHeader";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, formatDuration } from "../lib/format";
 import { usePageTitle } from "../lib/pageTitle";
 
 export function ParticipantDetailPage() {
@@ -36,7 +38,13 @@ export function ParticipantDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [calibration, setCalibration] = useState<CalibrationOut | null>(null);
   const [neverCalibrated, setNeverCalibrated] = useState(false);
-  const [sessions, setSessions] = useState<SessionOut[]>([]);
+  const [sessions, setSessions] = useState<SessionOut[] | null>(null);
+
+  const [sessionsFailed, setSessionsFailed] = useState(false);
+  const [sort, setSort] = useState<Sort<"created_at" | "duration_seconds">>({
+    by: "created_at",
+    down: true,
+  });
 
   const [editing, setEditing] = useState(false);
   const [code, setCode] = useState("");
@@ -75,7 +83,7 @@ export function ParticipantDetailPage() {
     api
       .listParticipantSessions(participantId)
       .then(setSessions)
-      .catch(() => setSessions([]));
+      .catch(() => setSessionsFailed(true));
   }, [participantId]);
 
   function startEditing() {
@@ -125,6 +133,9 @@ export function ParticipantDetailPage() {
     }
   }
 
+  const ordered = [...(sessions ?? [])].sort(
+    (a, b) => (a[sort.by] < b[sort.by] ? -1 : a[sort.by] > b[sort.by] ? 1 : 0) * (sort.down ? -1 : 1),
+  );
   const needsCalibration = neverCalibrated || calibration?.ood_flag === true;
 
   const allParticipants = (
@@ -143,7 +154,7 @@ export function ParticipantDetailPage() {
           {error}
         </p>
       )}
-      {!participant && !error && <p className="muted">Loading…</p>}
+      {!participant && !error && <Loading what="this participant" />}
       {participant && !editing && (
         <>
           <PageHeader
@@ -178,24 +189,47 @@ export function ParticipantDetailPage() {
           <section className="card">
             <CardTitle icon="dial">Calibration</CardTitle>
             {neverCalibrated && (
-              <p>Start with a calibration. A session cannot be segmented without one.</p>
+              <p>Start with a calibration. MyoLens cannot find the movements in a session without one.</p>
             )}
             {calibration?.ood_flag && (
-              <p>Segmentation is refused on the current calibration. Upload a new one first.</p>
+              <p>The current calibration cannot be used. Upload a new one first.</p>
             )}
             <CalibrationTiles perTask={calibration?.per_task} />
           </section>
           <section className="card">
             <CardTitle icon="wave">Recordings</CardTitle>
-            {sessions.length === 0 ? (
-              <p className="muted">No recordings yet.</p>
+            {sessionsFailed ? (
+              <p role="alert">Could not load the recordings. Reload the page to try again.</p>
+            ) : !sessions ? (
+              <Loading what="recordings" />
+            ) : sessions.length === 0 ? (
+              <div className="empty">
+                <span className="tile-icon tile-icon--large">
+                  <Icon name="wave" size={24} />
+                </span>
+                <p>No recordings yet.</p>
+                <p className="muted">
+                  {needsCalibration
+                    ? "Calibrate first, then upload a session."
+                    : "Upload a session, and MyoLens finds the movements in it."}
+                </p>
+              </div>
             ) : (
               <table className="table--roomy">
                 <thead>
                   <tr>
-                    <th>Uploaded</th>
+                    <SortHeader column="created_at" sort={sort} onSort={setSort}>
+                      Uploaded
+                    </SortHeader>
                     <th className="cell--spare cell--strip">Movements</th>
-                    <th className="cell--spare">Duration</th>
+                    <SortHeader
+                      column="duration_seconds"
+                      sort={sort}
+                      onSort={setSort}
+                      className="cell--spare num"
+                    >
+                      Duration
+                    </SortHeader>
                     <th>Status</th>
                     <th>
                       <span className="visually-hidden">Open</span>
@@ -203,13 +237,13 @@ export function ParticipantDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sessions.map((session) => (
+                  {ordered.map((session) => (
                     <tr key={session.id}>
                       <td>{formatDateTime(session.created_at)}</td>
                       <td className="cell--spare cell--strip">
                         {session.status !== "uploaded" && <MovementStrip sessionId={session.id} />}
                       </td>
-                      <td className="cell--spare">{session.duration_seconds.toFixed(1)} s</td>
+                      <td className="cell--spare num">{formatDuration(session.duration_seconds)}</td>
                       <td>
                         <SessionStatusChip status={session.status} />
                       </td>
@@ -251,8 +285,8 @@ export function ParticipantDetailPage() {
         >
           <p>
             {participant.code}
-            {sessions.length > 0 &&
-              `, with ${sessions.length === 1 ? "1 recording" : `${sessions.length} recordings`},`}{" "}
+            {ordered.length > 0 &&
+              `, with ${ordered.length === 1 ? "1 recording" : `${ordered.length} recordings`},`}{" "}
             will no longer be reachable. You cannot undo this from the app.
           </p>
         </ConfirmDialog>

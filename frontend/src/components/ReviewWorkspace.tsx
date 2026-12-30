@@ -292,8 +292,8 @@ export function ReviewWorkspace({
             <thead>
               <tr>
                 <th>Movement</th>
-                <th>Time (s)</th>
-                <th>Confidence</th>
+                <th className="num">Time (s)</th>
+                <th className="num">Confidence</th>
                 <th>Review</th>
               </tr>
             </thead>
@@ -353,11 +353,11 @@ function BoutRow({
           tabIndex={current ? 0 : -1}
           aria-label={`${taskName(bout.task)}, ${time} seconds`}
         >
-          {isTask(bout.task) ? <TaskBadge task={bout.task} abbreviated /> : bout.task}
+          {isTask(bout.task) ? <TaskBadge task={bout.task} /> : bout.task}
         </button>
       </td>
-      <td>{time}</td>
-      <td>{Math.round(bout.mean_confidence * 100)}%</td>
+      <td className="num">{time}</td>
+      <td className="num">{Math.round(bout.mean_confidence * 100)}%</td>
       <td>
         {bout.excluded ? (
           <StatusChip tone="excluded" label={bout.exclusion_reason ?? "Excluded"} />

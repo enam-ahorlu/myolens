@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Clinician, type Role } from "../lib/api";
 import { CardTitle } from "../components/CardTitle";
+import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
 import { usePageTitle } from "../lib/pageTitle";
@@ -68,7 +69,7 @@ export function AdminPage() {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {!clinicians && !error && <p className="muted">Loading…</p>}
+      {!clinicians && !error && <Loading what="accounts" />}
 
       {clinicians && (
         <section className="card">

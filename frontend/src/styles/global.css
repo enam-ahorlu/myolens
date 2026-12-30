@@ -720,7 +720,11 @@ body:has(.login) {
   background-color: var(--bg-ink);
 }
 
-body:has(.login) .footer a {
+body:has(.login) .footer a + a {
+  margin-left: var(--space-5);
+}
+
+.footer a {
   color: var(--text-on-fill);
 }
 
@@ -1210,6 +1214,18 @@ ul:where([aria-label]) li {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .loading__line {
+    animation: breathe 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
 @keyframes appear {
   from {
     opacity: 0;
@@ -1255,7 +1271,27 @@ ul:where([aria-label]) li {
   margin-bottom: var(--space-2);
 }
 
+.timeline-codes b,
+.timeline-codes i {
+  font: inherit;
+}
+
+.timeline-codes b {
+  display: none;
+}
+
+@container (min-width: 5.5rem) {
+  .timeline-codes b {
+    display: inline;
+  }
+
+  .timeline-codes i {
+    display: none;
+  }
+}
+
 .timeline-codes span {
+  container-type: inline-size;
   position: absolute;
   overflow: hidden;
   text-align: center;
@@ -1587,6 +1623,10 @@ ul:where([aria-label]) li {
   text-align: center;
 }
 
+.footer a + a {
+  margin-left: var(--space-5);
+}
+
 .footer a {
   color: var(--text-secondary);
   font-size: var(--text-small);
@@ -1633,6 +1673,280 @@ th {
 .cell--end a {
   font-weight: var(--weight-medium);
   text-decoration: none;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell__note {
+  display: block;
+  font-size: var(--text-label);
+}
+
+.num .meter span {
+  margin-left: auto;
+}
+
+button.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.sort:hover {
+  color: var(--brand-primary);
+}
+
+.sort__mark {
+  display: inline-grid;
+  rotate: -90deg;
+}
+
+.sort__mark--down {
+  rotate: 90deg;
+}
+
+th:not([aria-sort]) .sort__mark {
+  opacity: 0.35;
+}
+
+/* The headings stay in sight while a long table is read. */
+@media (min-width: 769px) {
+  .card > table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-surface);
+  }
+}
+
+/* ---- the four steps, on the page header's scene ----------------------------------------------- */
+ol.journey {
+  display: flex;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-on-ink-soft);
+  font-size: var(--text-small);
+}
+
+.journey li {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.journey li:last-child {
+  flex: none;
+}
+
+/* The line on to the next step. */
+.journey li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-right: var(--space-4);
+  background: var(--line-on-ink);
+}
+
+.journey__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  border: 1px solid var(--ink-signal);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.journey .journey__done::after {
+  background: var(--ink-signal);
+}
+
+.journey .journey__done .journey__mark {
+  background: var(--ink-signal);
+  color: var(--bg-ink);
+}
+
+.journey [aria-current="step"] {
+  color: var(--text-on-fill);
+  font-weight: var(--weight-semibold);
+}
+
+.journey [aria-current="step"] .journey__mark {
+  border-color: var(--bg-surface);
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+}
+
+/* ---- waiting ---------------------------------------------------------------------------------- */
+.loading {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.loading__line {
+  height: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.loading__line:last-child {
+  width: 60%;
+}
+
+form .row .button.button--quiet {
+  margin-top: var(--space-5);
+  min-height: var(--tile-icon);
+}
+
+.working {
+  margin-top: var(--space-5);
+}
+
+.working p {
+  margin: var(--space-3) 0 0;
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: var(--space-3);
+  accent-color: var(--brand-primary);
+}
+
+/* ---- the leg drawing -------------------------------------------------------------------------- */
+.placement {
+  margin-top: var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.leg {
+  margin: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(170deg, var(--brand-subtle), var(--bg-canvas));
+}
+
+.leg__views {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.leg__views svg {
+  flex: 1;
+  min-width: 0;
+  max-width: 13rem;
+}
+
+.leg__shape {
+  fill: var(--bg-surface);
+  stroke: var(--ink-mist);
+  stroke-width: 1.5;
+}
+
+.leg__line {
+  fill: none;
+  stroke: var(--ink-mist);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.leg__spot circle {
+  fill: var(--brand-primary);
+  stroke: var(--bg-surface);
+  stroke-width: 1.5;
+}
+
+.leg__spot text {
+  fill: var(--text-on-fill);
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+}
+
+.leg__spot--unsure circle {
+  fill: var(--bg-surface);
+  stroke: var(--brand-primary);
+  stroke-dasharray: 3 2;
+}
+
+.leg__spot--unsure text {
+  fill: var(--brand-primary);
+}
+
+.leg__view {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+
+.site-number {
+  display: inline-grid;
+  place-items: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--radius-pill);
+  background: var(--brand-primary);
+  color: var(--text-on-fill);
+  font-weight: var(--weight-semibold);
+}
+
+.site-number--unsure {
+  border-style: dashed;
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+}
+
+/* ---- words and what they mean ------------------------------------------------------------------ */
+.glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+
+.glossary dt {
+  font-weight: var(--weight-semibold);
+}
+
+.glossary dd {
+  margin: var(--space-1) 0 0;
+  color: var(--text-secondary);
+}
+
+.explain {
+  margin-top: var(--space-5);
+}
+
+.explain summary {
+  display: list-item;
+  min-height: var(--target-min);
+  color: var(--brand-primary);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+ol.columns {
+  columns: 16rem;
 }
 
 /* ---- responsive: 1920 -> 360px (I5, SRS §2.4) -------------------------------------------------
@@ -1694,6 +2008,39 @@ th {
 }
 
 @media (max-width: 599px) {
+  .journey li {
+    flex-direction: column;
+    flex: 1;
+    gap: var(--space-2);
+  }
+
+  .journey li:last-child {
+    flex: 1;
+  }
+
+  .journey li:not(:last-child)::after {
+    position: absolute;
+    top: calc(var(--target-min) / 2);
+    left: calc(50% + var(--space-5) + var(--space-2));
+    right: calc(-50% + var(--space-5) + var(--space-2));
+    margin: 0;
+  }
+
+  .leg {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .review__list th,
+  .review__list td {
+    padding-left: var(--space-2);
+    padding-right: var(--space-1);
+  }
+
+  .table--wrap {
+    display: table;
+    white-space: normal;
+  }
+
   .top-bar,
   .intended-use,
   .page {

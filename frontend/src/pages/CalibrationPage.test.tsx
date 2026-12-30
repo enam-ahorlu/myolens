@@ -6,8 +6,14 @@ import { CalibrationPage } from "./CalibrationPage";
 
 const getActiveCalibration = vi.fn();
 const signUpload = vi.fn();
+const getParticipant = vi.fn();
 const putToSignedUrl = vi.fn();
 const createCalibration = vi.fn();
+
+const checkRecording = vi.fn();
+vi.mock("../lib/checkRecording", () => ({
+  checkRecording: (file: File, kind: string) => checkRecording(file, kind),
+}));
 
 vi.mock("../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../lib/api")>("../lib/api");
@@ -15,7 +21,7 @@ vi.mock("../lib/api", async () => {
     ...actual,
     api: {
       getActiveCalibration: (id: string) => getActiveCalibration(id),
-      getParticipant: () => Promise.resolve({ id: "p1", code: "P-014" }),
+      getParticipant: () => getParticipant(),
       contentTypeFor: (fileName: string) =>
         /\.gz$/i.test(fileName) ? "application/gzip" : "text/csv",
       signUpload: (kind: string, id: string, contentType: string) =>
@@ -36,6 +42,11 @@ function renderPage() {
     </MemoryRouter>,
   );
 }
+
+beforeEach(() => {
+  checkRecording.mockReset().mockResolvedValue([]);
+  getParticipant.mockReset().mockResolvedValue({ id: "p1", code: "P-014" });
+});
 
 describe("CalibrationPage", () => {
   beforeEach(() => {
@@ -102,7 +113,7 @@ describe("CalibrationPage", () => {
 
     renderPage();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(/flagged out-of-distribution/i);
+    expect(await screen.findByText(/too unlike the recordings/i)).toBeInTheDocument();
   });
 
   it("uploads a file through sign, PUT, then register, and shows the result", async () => {
@@ -137,7 +148,8 @@ describe("CalibrationPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /upload/i }));
 
     await waitFor(() => expect(createCalibration).toHaveBeenCalledWith("p1", "calibration/p1/abc.csv"));
-    expect(await screen.findByText(/calibration v1 registered/i)).toBeInTheDocument();
+    expect(await screen.findByText(/calibration version 1 is saved/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /next: upload a session/i })).toBeInTheDocument();
   });
 
   it("surfaces an out-of-distribution refusal without discarding the retained record", async () => {
@@ -180,11 +192,30 @@ describe("CalibrationPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /upload/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/outside the distribution/i);
-    expect(await screen.findByRole("status")).toHaveTextContent(/flagged out-of-distribution/i);
+    expect(await screen.findByText(/too unlike the recordings/i)).toBeInTheDocument();
   });
 });
 
 describe("CalibrationPage file picker", () => {
+  it("offers the example recording to the practice participant only", async () => {
+    getActiveCalibration.mockRejectedValue(new ApiError(412, "not_calibrated", "None.", []));
+    const { unmount } = renderPage();
+    await screen.findByText(/participant p-014/i);
+    expect(screen.queryByRole("button", { name: /example recording/i })).not.toBeInTheDocument();
+    unmount();
+
+    getParticipant.mockResolvedValue({ id: "p1", code: "PRACTICE" });
+    renderPage();
+    expect(await screen.findByRole("button", { name: /example recording/i })).toBeInTheDocument();
+  });
+
+  it("opens the placement guide for a first calibration", async () => {
+    getActiveCalibration.mockRejectedValue(new ApiError(412, "not_calibrated", "None.", []));
+    renderPage();
+    await screen.findByText(/no calibration on record yet/i);
+    expect(screen.getByText(/where to place the nine/i).closest("details")).toHaveAttribute("open");
+  });
+
   it("offers gzipped captures, which is all the demo data is", async () => {
     getActiveCalibration.mockRejectedValue(
       new ApiError(412, "not_calibrated", "This participant has no completed calibration.", []),

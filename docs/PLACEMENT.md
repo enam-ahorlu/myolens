@@ -14,6 +14,8 @@ MyoLens cannot detect swapped or shifted electrodes. A check was built and teste
 | medial gastrocnemius | Most prominent bulge of the muscle | [1], [2] |
 | soleus | Two thirds of the line from the medial femoral condyle to the medial malleolus | [1] |
 
+The drawing on the calibration page places seven of the nine from these rules, as fractions of the line between two landmarks. The lower tibialis anterior and the medial gastrocnemius have no published distance and are placed by eye. The drawing is a sketch, so the written position is what counts.
+
 **What is not known.** The article on SIAT-LLMD [3] says its electrodes were all on the left leg and followed the SENIAM recommendations. It does not give the positions, or say how the upper and lower tibialis anterior were told apart. So this guide is the closest published match to the training recordings, not a copy of them. SENIAM's own pages could not be opened when this was written, so its positions are taken from articles that quote them.
 
 1. Table 2 in [PMC3219105](https://pmc.ncbi.nlm.nih.gov/articles/PMC3219105/table/t02), which follows Hermens.

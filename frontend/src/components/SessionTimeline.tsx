@@ -106,7 +106,9 @@ export function SessionTimeline({
                 key={bout.id}
                 style={{ left: `${((from - start) / length) * 100}%`, width: `${widthPct}%` }}
               >
-                {bout.excluded ? "excluded" : bout.task}
+                {/* The stylesheet shows the name where it fits and the code where it does not. */}
+                <b>{bout.excluded ? "excluded" : taskName(bout.task)}</b>
+                <i>{bout.excluded ? "excl." : bout.task}</i>
               </span>
             )
           );

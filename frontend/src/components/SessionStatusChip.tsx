@@ -4,7 +4,7 @@ import { StatusChip, type StatusTone } from "./StatusChip";
  * in the product uses. "Approved" is verified because it is the state a human signed off on;
  * the two before it are advisory because they are states still awaiting one. */
 const SESSION_STATUS: Record<string, { tone: StatusTone; label: string }> = {
-  uploaded: { tone: "advisory", label: "Awaiting segmentation" },
+  uploaded: { tone: "advisory", label: "Not labelled yet" },
   segmented: { tone: "advisory", label: "Awaiting review" },
   approved: { tone: "verified", label: "Approved" },
 };
