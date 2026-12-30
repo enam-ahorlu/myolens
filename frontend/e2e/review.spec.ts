@@ -1,39 +1,5 @@
-import { fileURLToPath } from "node:url";
-import { expect, test, type Page } from "@playwright/test";
-
-const demo = (name: string) =>
-  fileURLToPath(new URL(`../../backend/artifacts/demo/${name}`, import.meta.url));
-
-async function signIn(page: Page) {
-  const email = `clinician-${crypto.randomUUID()}@example.test`;
-  const password = "emulator-only";
-  const created = await page.request.post(
-    "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulator",
-    { data: { email, password, returnSecureToken: true } },
-  );
-  expect(created.ok()).toBe(true);
-
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await expect(page.getByLabel("Code")).toBeVisible();
-}
-
-async function addCalibratedParticipant(page: Page) {
-  await page.getByLabel("Code").fill("E2E-1");
-  await page.getByLabel("Age band").selectOption("30_44");
-  await page.getByLabel("Sex").selectOption("undisclosed");
-  await page.getByLabel("Affected side").selectOption("none");
-  await page.locator("form button[type=submit]").click();
-  await page.getByRole("link", { name: "E2E-1", exact: true }).click();
-  await page.getByRole("link", { name: /^calibration/i }).click();
-  await page.getByLabel("Calibration CSV").setInputFiles(demo("demo_Sub13_calibration.csv.gz"));
-  await page.locator("form button[type=submit]").click();
-  await expect(page.getByText("Calibrated", { exact: true })).toHaveCount(4);
-  await page.getByRole("link", { name: /participant e2e-1/i }).click();
-  await page.getByRole("link", { name: /upload a session/i }).click();
-}
+import { expect, test } from "@playwright/test";
+import { addCalibratedParticipant, demo, signIn } from "./helpers";
 
 test("a recording goes from upload to an exported report", async ({ page }) => {
   await signIn(page);

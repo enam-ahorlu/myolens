@@ -118,7 +118,7 @@ It is the same pattern the source kit uses, which is a reasonable sign it is the
 
 ## Type
 
-Plus Jakarta Sans, at 400 / 500 / 600 / 700. The scale is deliberately compressed. 14 px is the
+Plus Jakarta Sans, at 400 / 500 / 600 / 700, served from our own site and not from Google. The scale is deliberately compressed. 14 px is the
 workhorse body size and 12 px carries labels, because this is a data-dense clinical tool and
 vertical space on the segmentation review screen is the scarcest resource in the product. Page
 titles are 32 px, so each page says what it is at a glance. The 44 px size is for the sign-in
@@ -149,6 +149,11 @@ headline and the model card's accuracy figures.
 - **Numbers are right-aligned** in tables (`.num`), in figures of equal width.
 - **The leg drawing** (`LegDrawing`) works out its spots from the published rules. A dashed ring marks
   a position with no exact published match.
+- **The PDF report** uses the same colours and movement names (`session_report.py`).
+- **Motion is short and only on change**: a page, dialog or message fades in, a control eases. None of
+  it runs when the system asks for reduced motion.
+- **Accessibility is checked on every push**: `e2e/accessibility.spec.ts` runs axe on every kind of page
+  a clinician sees.
 - **Radius** is 6 px on controls and 12 px on cards. Bouts and signals stay square.
 - **Secondary text is darker** (`#56616A`, was `#6C7278`), so it passes WCAG AA on every pale surface.
 

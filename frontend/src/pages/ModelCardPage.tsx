@@ -17,6 +17,16 @@ import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
 import { formatDate } from "../lib/format";
 import { usePageTitle } from "../lib/pageTitle";
+import { taskName } from "../lib/review";
+
+const SECTIONS = [
+  { id: "use", name: "Intended use" },
+  { id: "accuracy", name: "Accuracy" },
+  { id: "failures", name: "Where it fails" },
+  { id: "held-out", name: "Held-out check" },
+  { id: "training", name: "Model and training" },
+  { id: "inputs", name: "Muscles and movements" },
+];
 
 export function ModelCardPage() {
   usePageTitle("Model card");
@@ -32,6 +42,8 @@ export function ModelCardPage() {
       }
     })();
   }, []);
+
+  const main = card?.loso_accuracy.find((regime) => regime.describes_this_system);
 
   return (
     <div className="page">
@@ -51,13 +63,42 @@ export function ModelCardPage() {
       {card && (
         <>
           <section className="card">
+            <CardTitle icon="layers">In short</CardTitle>
+            <p>
+              MyoLens reads nine muscle signals from one leg and labels each moment as one of four
+              movements: {card.classes.map(taskName).join(", ").toLowerCase()}. It proposes, and a
+              person checks.
+            </p>
+            {main && (
+              <p>
+                <strong>It scored {main.macro_f1.toFixed(3)}, where 1 is perfect,</strong> across{" "}
+                {main.n_subjects} healthy adults, each tested by a model that had never seen them.
+                The score is macro-F1, which counts all four movements equally.
+              </p>
+            )}
+            <p>
+              It has not been tested on patients, and it is not a medical device. Read where it
+              fails before you rely on a result.
+            </p>
+            <nav aria-label="On this page">
+              <ul className="tags">
+                {SECTIONS.map(({ id, name }) => (
+                  <li key={id}>
+                    <a href={`#${id}`}>{name}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </section>
+
+          <section className="card" id="use">
             <CardTitle icon="info">Intended use</CardTitle>
             {card.intended_use.split("\n\n").map((paragraph, i) => (
               <p key={i}>{paragraph}</p>
             ))}
           </section>
 
-          <section className="card">
+          <section className="card" id="accuracy">
             <CardTitle icon="chart">Accuracy: leave-one-subject-out, 40 subjects</CardTitle>
             <div className="figures">
               {card.loso_accuracy.map((regime) => (
@@ -84,24 +125,33 @@ export function ModelCardPage() {
             </p>
           </section>
 
-          <section className="card">
+          <section className="card" id="failures">
+            <CardTitle icon="alert">Known failure modes</CardTitle>
+            <ul aria-label="Failure modes">
+              {card.failure_modes.map((mode, i) => (
+                <li key={i}>{mode}</li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="card" id="held-out">
             <CardTitle icon="chart">Held-out check: 3 subjects, indicative only</CardTitle>
             <table>
               <thead>
                 <tr>
                   <th>Configuration</th>
-                  <th>Macro-F1</th>
-                  <th>Balanced accuracy</th>
-                  <th>Windows evaluated</th>
+                  <th className="num">Macro-F1</th>
+                  <th className="num">Balanced accuracy</th>
+                  <th className="num">Windows evaluated</th>
                 </tr>
               </thead>
               <tbody>
                 {card.accuracy_regimes.map((regime) => (
                   <tr key={regime.predictor}>
                     <td>{regime.label}</td>
-                    <td>{regime.macro_f1.toFixed(3)}</td>
-                    <td>{regime.balanced_acc.toFixed(3)}</td>
-                    <td>{regime.n_windows}</td>
+                    <td className="num">{regime.macro_f1.toFixed(3)}</td>
+                    <td className="num">{regime.balanced_acc.toFixed(3)}</td>
+                    <td className="num">{regime.n_windows}</td>
                   </tr>
                 ))}
               </tbody>
@@ -114,7 +164,7 @@ export function ModelCardPage() {
             </p>
           </section>
 
-          <div className="trio">
+          <div className="trio" id="training">
             <section className="card">
               <CardTitle icon="layers">Active model</CardTitle>
               <p className="muted">
@@ -146,7 +196,7 @@ export function ModelCardPage() {
             </section>
           </div>
 
-          <section className="card">
+          <section className="card" id="inputs">
             <CardTitle icon="electrode">Montage &amp; classes</CardTitle>
             <p className="muted">Contract version {card.montage_contract_version}</p>
             <ul aria-label="Montage channels" className="tags">
@@ -155,15 +205,6 @@ export function ModelCardPage() {
               ))}
             </ul>
             <p className="muted">Classes: {card.classes.join(", ")}</p>
-          </section>
-
-          <section className="card">
-            <CardTitle icon="alert">Known failure modes</CardTitle>
-            <ul aria-label="Failure modes">
-              {card.failure_modes.map((mode, i) => (
-                <li key={i}>{mode}</li>
-              ))}
-            </ul>
           </section>
         </>
       )}

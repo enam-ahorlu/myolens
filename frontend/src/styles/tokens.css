@@ -12,8 +12,8 @@
 
 :root {
   /* ---- type -------------------------------------------------------------------------- */
-  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-numeric: "Plus Jakarta Sans", ui-monospace, "SF Mono", monospace;
+  --font-sans: "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-numeric: "Plus Jakarta Sans Variable", ui-monospace, "SF Mono", monospace;
 
   --text-hero: 2.75rem;      /* 44, the sign-in headline only */
   --text-display: 2rem;      /* 32 */

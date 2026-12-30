@@ -24,6 +24,8 @@ interface AuthState {
    * from "checked, and nobody is signed in", which a route guard must not confuse. */
   loading: boolean;
   configured: boolean;
+  /** Read from the sign-in token. Decides what is shown, never what is allowed. */
+  isAdmin: boolean;
   /** The last sign-out was the idle timeout's doing, so the sign-in page can say so. */
   timedOut: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -38,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const configured = firebaseConfigured();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(configured);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
 
   useEffect(() => {
@@ -48,6 +51,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
   }, [configured]);
+
+  useEffect(() => {
+    setIsAdmin(false);
+    if (!user) return;
+    let cancelled = false;
+    user
+      .getIdTokenResult()
+      .then((token) => {
+        if (!cancelled) setIsAdmin(token.claims.role === "admin");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   // A5: sign out after 30 minutes with no mouse/keyboard/touch activity while someone is
   // signed in. Never armed for a signed-out visitor -- there is nothing to time out.
@@ -60,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     configured,
+    isAdmin,
     timedOut,
     signIn: async (email, password) => {
       await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
