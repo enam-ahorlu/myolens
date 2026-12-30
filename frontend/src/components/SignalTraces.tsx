@@ -9,6 +9,7 @@
  * That is a pointer shortcut only: the bout list and the split field do the same by keyboard.
  */
 
+import { PLACEMENT } from "./PlacementGuide";
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, api, type BoutOut, type EnvelopeOut } from "../lib/api";
 import { axisTicks, type View } from "../lib/review";
@@ -62,7 +63,11 @@ export function SignalTraces({
   }, [sessionId]);
 
   const plots = useMemo(() => {
-    const channels = Object.entries(trace?.channels ?? {});
+    // The database does not keep a map's order, so the muscles are put back in montage order here.
+    const order = PLACEMENT.map(({ channel }) => `sEMG: ${channel}`);
+    const channels = Object.entries(trace?.channels ?? {}).sort(
+      ([a], [b]) => order.indexOf(a) - order.indexOf(b),
+    );
     const bins = Math.max(2, Math.round(durationMs / (trace?.bin_ms ?? 1)));
     const ceiling = channels.reduce(
       (highest, [, values]) => (values ?? []).reduce((a, b) => Math.max(a, b), highest),

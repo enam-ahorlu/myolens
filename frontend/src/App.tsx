@@ -7,8 +7,9 @@
  * failed API calls before being redirected.
  */
 import { useEffect, useRef } from "react";
-import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Footer } from "./components/Footer";
+import { Mark } from "./components/Icon";
 import { IntendedUseBanner } from "./components/IntendedUseBanner";
 import { RequireAuth } from "./components/RequireAuth";
 import { AuthProvider, useAuth } from "./lib/auth";
@@ -25,24 +26,19 @@ function TopBar() {
   return (
     <div className="top-bar">
       <Link to="/" className="top-bar__home">
-        <span className="top-bar__mark" aria-hidden="true">
-          M
-        </span>
-        <span>
-          <span className="top-bar__name">MyoLens</span>
-          <br />
-          <span className="top-bar__sub">Task-conditioned sEMG session analysis</span>
-        </span>
+        <Mark />
+        <span className="top-bar__name">MyoLens</span>
       </Link>
       {user && (
-        <nav className="top-bar__nav" aria-label="Account">
+        <nav className="top-bar__nav" aria-label="Main">
+          <NavLink to="/" end>
+            Participants
+          </NavLink>
           {/* Always shown when signed in (A4): the backend, not this link's visibility, is the
               authorisation boundary -- a non-admin who follows it sees the same 403 the API
               returns, worded the same way. */}
-          <Link to="/admin">Admin</Link>
-          <span className="muted top-bar__email">
-            {user.email}
-          </span>
+          <NavLink to="/admin">Admin</NavLink>
+          <span className="top-bar__email">{user.email}</span>
           <button type="button" className="link-button" onClick={() => void signOut()}>
             Sign out
           </button>

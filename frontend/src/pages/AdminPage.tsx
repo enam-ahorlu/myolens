@@ -8,6 +8,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Clinician, type Role } from "../lib/api";
+import { CardTitle } from "../components/CardTitle";
+import { PageHeader } from "../components/PageHeader";
+import { StatusChip } from "../components/StatusChip";
 import { usePageTitle } from "../lib/pageTitle";
 
 const ROLES: Role[] = ["clinician", "admin"];
@@ -51,12 +54,13 @@ export function AdminPage() {
   }
 
   return (
-    <div className="page">
-      <h1 className="page__title">Administration</h1>
-      <p className="muted">
-        Every account and its role. A role change takes effect the next time that clinician's
-        session token refreshes, not immediately (A4).
-      </p>
+    <div className="page page--main-aside">
+      <PageHeader title="Administration" icon="shield">
+        <p className="page-header__sub">
+          Every account and its role. A new role can take up to an hour to apply, or until that
+          person signs in again.
+        </p>
+      </PageHeader>
 
       {error && (
         <p role="alert">
@@ -68,7 +72,8 @@ export function AdminPage() {
 
       {clinicians && (
         <section className="card">
-          <table>
+          <CardTitle icon="people">Accounts</CardTitle>
+          <table className="table--roomy">
             <thead>
               <tr>
                 <th>Email</th>
@@ -99,11 +104,28 @@ export function AdminPage() {
                       ))}
                     </select>
                   </td>
-                  <td>{clinician.disabled ? "disabled" : "active"}</td>
+                  <td>
+                    <StatusChip
+                      tone={clinician.disabled ? "excluded" : "verified"}
+                      label={clinician.disabled ? "Disabled" : "Active"}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </section>
+      )}
+
+      {clinicians && (
+        <section className="card">
+          <CardTitle icon="shield">What each role can do</CardTitle>
+          <p>
+            <strong>Clinician.</strong> Registers participants, and sees only their own.
+          </p>
+          <p>
+            <strong>Admin.</strong> Sees every participant, and changes roles on this page.
+          </p>
         </section>
       )}
     </div>

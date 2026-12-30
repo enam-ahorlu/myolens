@@ -6,6 +6,7 @@
 
 import { type FormEvent, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { DemoPicture } from "../components/DemoPicture";
 import { useAuth } from "../lib/auth";
 import { usePageTitle } from "../lib/pageTitle";
 
@@ -15,6 +16,7 @@ export function LoginPage() {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resetSent, setResetSent] = useState(false);
@@ -64,9 +66,18 @@ export function LoginPage() {
   }
 
   return (
-    <div className="page">
-      <section className="card" style={{ maxWidth: 360, margin: "0 auto" }}>
-        <h1 className="card__title">Sign in</h1>
+    <div className="login">
+      <section className="login__picture" aria-label="What MyoLens does">
+        <p className="login__headline">Muscle recordings, sorted into movements.</p>
+        <p className="login__lead">
+          MyoLens finds the walking, stairs and sit to stand in a surface EMG recording. You check
+          its work, then it measures each muscle in each movement.
+        </p>
+        <DemoPicture />
+      </section>
+      <section className="login__panel">
+        <h1 className="page__title">Sign in</h1>
+        <p className="muted">Accounts are created by your administrator.</p>
         {timedOut && (
           <p role="status">
             You were signed out after 30 minutes without activity. Saved changes are kept.
@@ -89,15 +100,26 @@ export function LoginPage() {
             disabled={!configured}
           />
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={!configured}
-          />
+          <span className="login__password">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={!configured}
+            />
+            <button
+              type="button"
+              className="link-button"
+              aria-controls="password"
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((shown) => !shown)}
+            >
+              Show
+            </button>
+          </span>
           {error && (
             <p role="alert">
               {error}

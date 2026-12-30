@@ -529,6 +529,33 @@ def list_participant_sessions(
 
 
 @router.get(
+    "/v1/sessions",
+    response_model=list[SessionOut],
+    summary="List the sessions I uploaded, newest first",
+)
+def list_my_sessions(user: UserDep, store: StoreDep) -> list[SessionOut]:
+    """What the home page needs to say which recordings still wait for a review.
+
+    Only the caller's own uploads, for an admin too: this is a list of someone's own work. A
+    recording whose participant was deleted, or is no longer theirs to open, is left out.
+    """
+    sessions = [
+        Session.from_document(d) for d in store.query(COLLECTIONS.SESSIONS, createdBy=user.uid)
+    ]
+    readable: set[str] = set()
+    for participant_id in {s.participant_id for s in sessions}:
+        try:
+            load_owned_participant(store, user, participant_id)
+        except NotFound:
+            continue
+        readable.add(participant_id)
+    mine = [s for s in sessions if s.participant_id in readable]
+    return [
+        SessionOut.from_domain(s) for s in sorted(mine, key=lambda s: s.created_at, reverse=True)
+    ]
+
+
+@router.get(
     "/v1/sessions/{session_id}",
     response_model=SegmentationOut,
     summary="Fetch one session and its bouts",

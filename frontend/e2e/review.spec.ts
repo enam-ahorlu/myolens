@@ -26,12 +26,12 @@ async function addCalibratedParticipant(page: Page) {
   await page.getByLabel("Sex").selectOption("undisclosed");
   await page.getByLabel("Affected side").selectOption("none");
   await page.locator("form button[type=submit]").click();
-  await page.getByRole("link", { name: "E2E-1" }).click();
+  await page.getByRole("link", { name: "E2E-1", exact: true }).click();
   await page.getByRole("link", { name: /^calibration/i }).click();
   await page.getByLabel("Calibration CSV").setInputFiles(demo("demo_Sub13_calibration.csv.gz"));
   await page.locator("form button[type=submit]").click();
   await expect(page.getByText("Calibrated", { exact: true })).toHaveCount(4);
-  await page.getByRole("link", { name: /participant/i }).first().click();
+  await page.getByRole("link", { name: /participant e2e-1/i }).click();
   await page.getByRole("link", { name: /upload a session/i }).click();
 }
 
@@ -61,7 +61,7 @@ test("a recording goes from upload to an exported report", async ({ page }) => {
   await expect(rows.getByText("Corrected")).toHaveCount(1);
 
   // Read the changes back after a reload. Undo still works there.
-  await page.getByRole("link", { name: /participant/i }).first().click();
+  await page.getByRole("link", { name: /participant e2e-1/i }).click();
   await page.locator("a[href*='/session/']").first().click();
   await expect(rows).toHaveCount(before + 1);
   await expect(rows.getByText("Corrected")).toHaveCount(1);
@@ -135,14 +135,21 @@ test("a phone shows every page without sideways scrolling", async ({ page }) => 
       ),
     ).toBe(0);
 
+  await page.goto("/login");
+  await fits();
   await signIn(page);
   await fits();
   await addCalibratedParticipant(page);
+  await fits();
   await page.getByLabel("Session recording CSV").setInputFiles(demo("demo_Sub13_session.csv.gz"));
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await page.getByRole("button", { name: "Run segmentation" }).click();
   await expect(page.getByRole("img", { name: /highest activity/i })).toHaveCount(9);
   await fits();
+  await page.getByRole("link", { name: /participant e2e-1/i }).click();
+  await expect(page.getByRole("heading", { name: "Recordings" })).toBeVisible();
+  await fits();
+  await page.locator("a[href*='/session/']").first().click();
   await page.getByRole("button", { name: "Approve segmentation" }).click();
   await page.getByRole("button", { name: "Approve and lock" }).click();
   await expect(page.getByRole("button", { name: "Download PDF report" })).toBeVisible();

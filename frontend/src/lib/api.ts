@@ -448,6 +448,9 @@ export const api = {
   listParticipantSessions: (participantId: string) =>
     request<SessionOut[]>(`/v1/participants/${participantId}/sessions`),
 
+  /** Every recording this account uploaded, newest first. */
+  listMySessions: () => request<SessionOut[]>("/v1/sessions"),
+
   getSession: (sessionId: string) => request<SegmentationOut>(`/v1/sessions/${sessionId}`),
 
   getSessionEnvelope: (sessionId: string) =>

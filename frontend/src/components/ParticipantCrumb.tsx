@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
+import { Icon } from "./Icon";
 
 export function ParticipantCrumb({ participantId }: { participantId: string }) {
   const [code, setCode] = useState<string | null>(null);
@@ -23,7 +24,9 @@ export function ParticipantCrumb({ participantId }: { participantId: string }) {
 
   return (
     <p className="crumb">
-      <Link to={`/participants/${participantId}`}>&larr; Participant{code && ` ${code}`}</Link>
+      <Link to={`/participants/${participantId}`}>
+        <Icon name="back" size={16} /> Participant{code && ` ${code}`}
+      </Link>
     </p>
   );
 }

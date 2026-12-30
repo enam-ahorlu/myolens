@@ -17,11 +17,15 @@ import {
   type SessionOut,
   type Sex,
 } from "../lib/api";
-import { CalibrationStatusBadge } from "./CalibrationPage";
+import { CalibrationTiles } from "../components/CalibrationTiles";
+import { CardTitle } from "../components/CardTitle";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Icon } from "../components/Icon";
+import { MovementStrip } from "../components/MovementStrip";
+import { PageHeader } from "../components/PageHeader";
 import { SessionStatusChip } from "../components/SessionStatusChip";
 import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
-import { TASKS, TASK_LABEL } from "../lib/tasks";
+import { formatDateTime } from "../lib/format";
 import { usePageTitle } from "../lib/pageTitle";
 
 export function ParticipantDetailPage() {
@@ -123,11 +127,17 @@ export function ParticipantDetailPage() {
 
   const needsCalibration = neverCalibrated || calibration?.ood_flag === true;
 
+  const allParticipants = (
+    <p className="crumb">
+      <Link to="/">
+        <Icon name="back" size={16} /> All participants
+      </Link>
+    </p>
+  );
+
   return (
     <div className="page">
-      <p className="crumb">
-        <Link to="/">&larr; All participants</Link>
-      </p>
+      {!participant && <PageHeader title="Participant" icon="person" crumb={allParticipants} />}
       {error && (
         <p role="alert">
           {error}
@@ -135,93 +145,100 @@ export function ParticipantDetailPage() {
       )}
       {!participant && !error && <p className="muted">Loading…</p>}
       {participant && !editing && (
-        <section className="card">
-          <h1 className="card__title">{participant.code}</h1>
-          <p className="muted">
-            {describeParticipant(participant)}
-          </p>
-          {participant.notes && <p>{participant.notes}</p>}
-          <div className="row participant__calibration" aria-label="Calibration status">
-            {TASKS.map((task) => {
-              const summary = calibration?.per_task[task];
-              return (
-                <span key={task} className="row" style={{ gap: "var(--space-2)" }}>
-                  <span className="muted">{TASK_LABEL[task]}</span>
-                  <CalibrationStatusBadge status={summary ? summary.status : "not_attempted"} />
-                </span>
-              );
-            })}
-          </div>
-          {neverCalibrated && (
-            <p>Start with a calibration. A session cannot be segmented without one.</p>
+        <>
+          <PageHeader
+            title={participant.code}
+            icon="person"
+            crumb={allParticipants}
+            actions={
+              <>
+                <Link
+                  className={needsCalibration ? "button" : "button button--secondary"}
+                  to={`/participants/${participant.id}/calibration`}
+                >
+                  <Icon name="dial" /> Calibration
+                </Link>
+                <Link
+                  className={needsCalibration ? "button button--secondary" : "button"}
+                  to={`/participants/${participant.id}/session`}
+                >
+                  <Icon name="upload" /> Upload a session
+                </Link>
+              </>
+            }
+          >
+            <p className="page-header__sub">{describeParticipant(participant)}</p>
+          </PageHeader>
+          {participant.notes && (
+            <section className="card">
+              <CardTitle icon="edit">Notes</CardTitle>
+              <p>{participant.notes}</p>
+            </section>
           )}
-          {calibration?.ood_flag && (
-            <p>Segmentation is refused on the current calibration. Upload a new one first.</p>
-          )}
-          <div className="row">
-            <Link
-              className={needsCalibration ? "button" : "button button--secondary"}
-              to={`/participants/${participant.id}/calibration`}
-            >
-              Calibration
-            </Link>
-            <Link
-              className={needsCalibration ? "button button--secondary" : "button"}
-              to={`/participants/${participant.id}/session`}
-            >
-              Upload a session
-            </Link>
-          </div>
-          {sessions.length > 0 && (
-            <>
-              <h2 className="card__section">Recordings</h2>
-              <table>
+          <section className="card">
+            <CardTitle icon="dial">Calibration</CardTitle>
+            {neverCalibrated && (
+              <p>Start with a calibration. A session cannot be segmented without one.</p>
+            )}
+            {calibration?.ood_flag && (
+              <p>Segmentation is refused on the current calibration. Upload a new one first.</p>
+            )}
+            <CalibrationTiles perTask={calibration?.per_task} />
+          </section>
+          <section className="card">
+            <CardTitle icon="wave">Recordings</CardTitle>
+            {sessions.length === 0 ? (
+              <p className="muted">No recordings yet.</p>
+            ) : (
+              <table className="table--roomy">
                 <thead>
                   <tr>
                     <th>Uploaded</th>
-                    <th>Duration</th>
+                    <th className="cell--spare cell--strip">Movements</th>
+                    <th className="cell--spare">Duration</th>
                     <th>Status</th>
-                    <th />
+                    <th>
+                      <span className="visually-hidden">Open</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {sessions.map((session) => (
                     <tr key={session.id}>
-                      <td>{new Date(session.created_at).toLocaleString()}</td>
-                      <td>{session.duration_seconds.toFixed(1)}s</td>
+                      <td>{formatDateTime(session.created_at)}</td>
+                      <td className="cell--spare cell--strip">
+                        {session.status !== "uploaded" && <MovementStrip sessionId={session.id} />}
+                      </td>
+                      <td className="cell--spare">{session.duration_seconds.toFixed(1)} s</td>
                       <td>
                         <SessionStatusChip status={session.status} />
                       </td>
-                      <td>
+                      <td className="cell--end">
                         <Link to={`/participants/${participant.id}/session/${session.id}`}>
-                          Open &rarr;
+                          Open <Icon name="chevron" size={14} />
                         </Link>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </>
-          )}
-          <div className="row card__actions">
-            <button type="button" className="link-button" onClick={startEditing}>
-              Edit
+            )}
+          </section>
+          <div className="row">
+            <button type="button" className="button button--quiet" onClick={startEditing}>
+              <Icon name="edit" size={16} /> Edit
             </button>
             <button
               type="button"
-              className="link-button link-button--danger"
+              className="button button--quiet button--quiet-danger"
               onClick={() => setAskingDelete(true)}
               disabled={deleting}
             >
-              {deleting ? "Deleting…" : "Delete"}
+              <Icon name="bin" size={16} /> {deleting ? "Deleting…" : "Delete"}
             </button>
           </div>
-          {deleteError && (
-            <p role="alert">
-              {deleteError}
-            </p>
-          )}
-        </section>
+          {deleteError && <p role="alert">{deleteError}</p>}
+        </>
       )}
       {participant && askingDelete && (
         <ConfirmDialog
@@ -241,61 +258,63 @@ export function ParticipantDetailPage() {
         </ConfirmDialog>
       )}
       {participant && editing && (
-        <section className="card">
-          <h1 className="card__title">Edit {participant.code}</h1>
-          <form onSubmit={(event) => void handleSave(event)}>
-            <label htmlFor="edit-code">Code</label>
-            <input id="edit-code" required value={code} onChange={(e) => setCode(e.target.value)} />
-            <label htmlFor="edit-age-band">Age band</label>
-            <select
-              id="edit-age-band"
-              value={ageBand}
-              onChange={(e) => setAgeBand(e.target.value as AgeBand)}
-            >
-              {AGE_BANDS.map((band) => (
-                <option key={band} value={band}>
-                  {formatBand(band)}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="edit-sex">Sex</label>
-            <select id="edit-sex" value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
-              {SEXES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="edit-side">Affected side</label>
-            <select id="edit-side" value={side} onChange={(e) => setSide(e.target.value as AffectedSide)}>
-              {SIDES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="edit-notes">Notes</label>
-            <textarea id="edit-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            {saveError && (
-              <p role="alert">
-                {saveError}
-              </p>
-            )}
-            <div className="row">
-              <button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save changes"}
-              </button>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => setEditing(false)}
-                disabled={saving}
+        <>
+          <PageHeader title={`Edit ${participant.code}`} icon="edit" crumb={allParticipants} />
+          <section className="card">
+            <form onSubmit={(event) => void handleSave(event)}>
+              <label htmlFor="edit-code">Code</label>
+              <input id="edit-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+              <label htmlFor="edit-age-band">Age band</label>
+              <select
+                id="edit-age-band"
+                value={ageBand}
+                onChange={(e) => setAgeBand(e.target.value as AgeBand)}
               >
-                Cancel
-              </button>
-            </div>
-          </form>
-        </section>
+                {AGE_BANDS.map((band) => (
+                  <option key={band} value={band}>
+                    {formatBand(band)}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="edit-sex">Sex</label>
+              <select id="edit-sex" value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
+                {SEXES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="edit-side">Affected side</label>
+              <select id="edit-side" value={side} onChange={(e) => setSide(e.target.value as AffectedSide)}>
+                {SIDES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="edit-notes">Notes</label>
+              <textarea id="edit-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              {saveError && (
+                <p role="alert">
+                  {saveError}
+                </p>
+              )}
+              <div className="row">
+                <button type="submit" disabled={saving}>
+                  {saving ? "Saving…" : "Save changes"}
+                </button>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => setEditing(false)}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </section>
+        </>
       )}
     </div>
   );

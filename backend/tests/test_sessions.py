@@ -918,3 +918,22 @@ def test_list_participant_sessions_is_empty_for_a_participant_with_none():
 
     assert client.get(f"/v1/participants/{participant_id}/sessions").json() == []
     _reset()
+
+
+def test_my_sessions_are_mine_newest_first_and_skip_deleted_participants():
+    store = FakeDocumentStore()
+    objects = FakeObjectStore()
+    kept = _register_participant(store)
+    gone = _register_participant(store)
+    client = _client_as(CLINICIAN_A, store, objects)
+    created = []
+    for token, participant_id in (("one", kept), ("two", gone), ("three", kept)):
+        name = _object("session", participant_id, token)
+        objects.put(name, _session_csv())
+        body = {"participant_id": participant_id, "object_name": name}
+        created.append(client.post("/v1/sessions", json=body).json()["id"])
+    client.delete(f"/v1/participants/{gone}")
+
+    assert [s["id"] for s in client.get("/v1/sessions").json()] == [created[2], created[0]]
+    assert _client_as(CLINICIAN_B, store, objects).get("/v1/sessions").json() == []
+    _reset()

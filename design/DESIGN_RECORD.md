@@ -61,6 +61,9 @@ All four clear WCAG 2.1 AA against white text and remain separable under simulat
 
 ---
 
+The values above are the original design. The December 2026 redesign (one teal scene behind the
+bar, the notice and the title, page headers, icons, larger titles, 6 and 12 px radius) is described in `docs/DESIGN_TOKENS.md`.
+
 ## 3. Design decisions the code must honour
 
 ### 3.1 The intended-use banner is on every screen

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, type SessionMetricsOut } from "../lib/api";
 import { TASK_LABEL, isTask } from "../lib/tasks";
+import { CardTitle } from "./CardTitle";
+import { Icon } from "./Icon";
 import { TaskBadge } from "./TaskBadge";
 
 const MEASURES = {
@@ -65,9 +67,12 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
     }
   }
 
+  // The bars share one scale, so any two cells of the table can be compared.
+  const top = Math.max(1, ...(metrics?.tasks ?? []).flatMap((t) => t[measure].map((v) => v ?? 0)));
+
   return (
     <section className="card">
-      <h2 className="card__title">Results</h2>
+      <CardTitle icon="chart">Results</CardTitle>
       {error && (
         <p role="alert">
           {error}
@@ -145,7 +150,12 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
                     <tr key={channel}>
                       <th scope="row">{channel.replace(/^sEMG: /, "")}</th>
                       {metrics.tasks.map((task) => (
-                        <td key={task.task}>{fmt(task[measure][index])}</td>
+                        <td key={task.task}>
+                          {fmt(task[measure][index])}
+                          <span className="meter" aria-hidden="true">
+                            <span style={{ width: `${(100 * (task[measure][index] ?? 0)) / top}%` }} />
+                          </span>
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -158,7 +168,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
               type="button"
               className="button"
               onClick={() => void handleExport()} disabled={exporting}>
-              {exporting ? "Preparing PDF…" : "Download PDF report"}
+              <Icon name="download" /> {exporting ? "Preparing PDF…" : "Download PDF report"}
             </button>
           </p>
         </>

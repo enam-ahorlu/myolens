@@ -5,12 +5,16 @@ from __future__ import annotations
 import pytest
 
 from app.adapters.firestore_repo import COLLECTIONS
+from app.routers import sessions as sessions_module
 from tests.fakes import FakeDocumentStore
-from tests.test_sessions import FakeObjectStore, _reset, _segmented_session
+from tests.test_sessions import FakeEnsemble, FakeObjectStore, _reset, _segmented_session
 
 
 @pytest.fixture
-def review():
+def review(monkeypatch: pytest.MonkeyPatch):
+    # The real models label noise as they please, so the first bout's movement would depend on which
+    # tests ran before. The stand-in gives one sit-to-stand bout every time.
+    monkeypatch.setattr(sessions_module, "get_ensemble", lambda _artefact_dir: FakeEnsemble())
     store = FakeDocumentStore()
     client, session_id, segmentation = _segmented_session(store, FakeObjectStore())
 
