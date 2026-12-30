@@ -7,7 +7,7 @@ export function NotFoundPage() {
   usePageTitle("Page not found");
   return (
     <div className="page">
-      <PageHeader title="Page not found" icon="info" />
+      <PageHeader title="Page not found" />
       <section className="card empty">
         <span className="tile-icon tile-icon--large">
           <Icon name="wave" size={24} />

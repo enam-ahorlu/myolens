@@ -12,7 +12,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api, type CalibrationOut } from "../lib/api";
 import { CalibrationTiles } from "../components/CalibrationTiles";
-import { CardTitle } from "../components/CardTitle";
 import { Icon } from "../components/Icon";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -76,7 +75,6 @@ export function CalibrationPage() {
     <div className="page">
       <PageHeader
         title="Calibration"
-        icon="dial"
         crumb={participantId && <ParticipantCrumb participantId={participantId} />}
         steps={<RecordingSteps current="Calibrate" />}
       >
@@ -93,7 +91,7 @@ export function CalibrationPage() {
 
       {active ? (
         <section className="card">
-          <CardTitle icon="wave">Current calibration</CardTitle>
+          <h2 className="card__title">Current calibration</h2>
           <p>
             <strong>Version {active.version}</strong> · {active.difficulty_band} difficulty
             {active.ood_flag && (
@@ -136,7 +134,7 @@ export function CalibrationPage() {
       <PlacementGuide key={String(neverCalibrated)} open={neverCalibrated} />
 
       <section className="card">
-        <CardTitle icon="upload">Upload a calibration</CardTitle>
+        <h2 className="card__title">Upload a calibration</h2>
         <p className="muted">
           A CSV with the nine muscle columns and a <code>label</code> column naming the movement in
           each row. Record every movement several times, with breaks between. A new calibration

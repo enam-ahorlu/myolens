@@ -1,10 +1,8 @@
 /** The home page's list of recordings: the ones still waiting for someone come first. */
 
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type Participant, type SessionOut } from "../lib/api";
+import type { Participant, SessionOut } from "../lib/api";
 import { formatDateTime } from "../lib/format";
-import { CardTitle } from "./CardTitle";
 import { Icon, type IconName } from "./Icon";
 import { MovementStrip } from "./MovementStrip";
 import { PracticeButton } from "./PracticeButton";
@@ -35,29 +33,17 @@ export function HowItWorks() {
   );
 }
 
-export function RecentRecordings({ participants }: { participants: Participant[] }) {
-  const [sessions, setSessions] = useState<SessionOut[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .listMySessions()
-      .then((result) => {
-        if (!cancelled) setSessions(result);
-      })
-      // The participants list below still leads to every recording.
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!sessions) return null;
-
+export function RecentRecordings({
+  participants,
+  sessions,
+}: {
+  participants: Participant[];
+  sessions: SessionOut[];
+}) {
   if (sessions.length === 0) {
     return (
       <section className="card">
-        <CardTitle icon="wave">How it works</CardTitle>
+        <h2 className="card__title">How it works</h2>
         <HowItWorks />
         <div className="card__actions">
           <PracticeButton />
@@ -72,7 +58,7 @@ export function RecentRecordings({ participants }: { participants: Participant[]
 
   return (
     <section className="card">
-      <CardTitle icon="wave">Recordings</CardTitle>
+      <h2 className="card__title">Recordings</h2>
       <p className="muted">
         {waiting.length === 0
           ? "Nothing is waiting for you."

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, type SessionMetricsOut } from "../lib/api";
 import { TASK_LABEL, isTask } from "../lib/tasks";
-import { CardTitle } from "./CardTitle";
 import { Glossary } from "./Glossary";
 import { Icon } from "./Icon";
 import { Loading } from "./Loading";
@@ -80,7 +79,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
 
   return (
     <section className="card">
-      <CardTitle icon="chart">Results</CardTitle>
+      <h2 className="card__title">Results</h2>
       {error && (
         <p role="alert">
           {error}

@@ -10,8 +10,7 @@ Figma Community and licensed **CC BY 4.0**. Attribution is a licence condition, 
 so it is recorded here, in `tokens.css`, and in the third-party components section of
 `DECLARATION.md`.
 
-**What was taken:** the type family (Plus Jakarta Sans) and its four weights, the neutral ramp,
-the near-monochrome surface treatment, the border-over-shadow elevation model, and the chip-based
+**What was taken:** the starting point for the neutral ramp, the near-monochrome surface treatment, the border-over-shadow elevation model, and the chip-based
 status pattern.
 
 **What was not taken:** the palette's semantic colours, all of which were re-derived (below);
@@ -25,28 +24,28 @@ it is functional: **MyoLens has four task colours that carry meaning**, and they
 proportion to how little else on screen competes for colour attention. A more colourful chrome
 would not merely be busier, it would make the segmentation timeline harder to read.
 
-The kit's own primary ramp is a teal that brackets MyoLens's existing `#0F5C73`, so the brand
-colour survives the re-theme unchanged.
+The kit's own primary ramp is a teal that brackets MyoLens's own; the brand teal is
+`#0E5566` since the December 2026 redesign.
 
 ## The task colours were derived, not chosen
 
 | Token | Value | Task | Contrast on white text |
 |---|---|---|---|
-| `--task-wak` | `#1D4ED8` | Level walking | 6.70:1 |
-| `--task-ups` | `#115E59` | Stair ascent | 7.58:1 |
-| `--task-dns` | `#B4400F` | Stair descent | 5.71:1 |
-| `--task-stdup` | `#701A75` | Sit to stand | 10.03:1 |
+| `--task-wak` | `#2B57B8` | Level walking | 6.65:1 |
+| `--task-ups` | `#0F5F55` | Stair ascent | 7.53:1 |
+| `--task-dns` | `#A5451F` | Stair descent | 6.05:1 |
+| `--task-stdup` | `#6A2464` | Sit to stand | 10.25:1 |
 
 Separation in CIEDE2000, under simulated dichromacy (Viénot, Brettel & Mollon 1999):
 
 | Pair | Normal | Deuteranopia | Protanopia | Tritanopia |
 |---|---|---|---|---|
-| WAK / UPS | 33.8 | 25.2 | 29.5 | 8.7 |
-| **WAK / DNS** | **47.9** | **70.7** | **62.5** | **72.5** |
-| WAK / STDUP | 23.5 | 15.6 | 16.3 | 92.0 |
-| UPS / DNS | 46.5 | 34.6 | 20.8 | 62.9 |
-| UPS / STDUP | 35.5 | 14.7 | 26.2 | 78.0 |
-| DNS / STDUP | 40.7 | 54.0 | 53.9 | 29.6 |
+| WAK / UPS | 32.7 | 23.9 | 30.8 | 5.9 |
+| **WAK / DNS** | **43.9** | **61.9** | **54.1** | **71.2** |
+| WAK / STDUP | 26.0 | 15.8 | 16.0 | 87.2 |
+| UPS / DNS | 45.2 | 28.8 | 16.4 | 65.1 |
+| UPS / STDUP | 37.6 | 13.0 | 27.2 | 78.6 |
+| DNS / STDUP | 35.5 | 45.1 | 45.7 | 26.9 |
 
 A ΔE near 1 is the just-noticeable difference; below about 10, two large flat fills start to read
 as the same colour.
@@ -87,7 +86,7 @@ review. It was found because the property was computed.
 
 ### The limit that was accepted, and stated
 
-WAK/UPS sits at ΔE 8.7 under **tritanopia**, below the threshold applied to the common
+WAK/UPS sits at ΔE 5.9 under **tritanopia**, below the threshold applied to the common
 deficiencies. Tritanopia affects on the order of 0.01% of people and is not sex-linked, and every
 alternative that fixed it broke a pair under deuteranopia or protanopia, which together affect
 about 8% of men. The verifier therefore enforces ΔE ≥ 12 under normal, deuteranopic and
@@ -118,31 +117,37 @@ It is the same pattern the source kit uses, which is a reasonable sign it is the
 
 ## Type
 
-Plus Jakarta Sans, at 400 / 500 / 600 / 700, served from our own site and not from Google. The scale is deliberately compressed. 14 px is the
-workhorse body size and 12 px carries labels, because this is a data-dense clinical tool and
-vertical space on the segmentation review screen is the scarcest resource in the product. Page
-titles are 32 px, so each page says what it is at a glance. The 44 px size is for the sign-in
-headline and the model card's accuracy figures.
+Geist (SIL Open Font Licence), a variable font, served from our own site and not from Google. It replaced
+the kit's Plus Jakarta Sans on 30 December 2026. 14 px is the workhorse body size and 12 px carries labels,
+because this is a data-dense clinical tool and vertical space on the review screen is the scarcest resource
+in the product. Page titles and the sign-in headline are set in Newsreader (same licence, also served from our
+own site), a serif drawn for large sizes, and nothing else is. Titles are 40 px, 30 px on the review page and
+on phones. Large type is set tight; small type is not.
 
 ## The December 2026 redesign
 
-- **One scene.** The top bar, the notice and the page title share one deep teal (`--bg-ink`), which
-  fades through the brand's own hue into the canvas behind the first cards (`--scene-fade`). There is
-  no hard edge between them. Faint muscle signals sit in it. The sign-in page is one scene from edge
-  to edge, with the form as frosted glass on top. The scene is dark or pale but never vivid, so the
-  task colours stay the only vivid fills.
-- **Solid where work happens.** Cards, tables, the timeline and the signals keep crisp edges. The
-  movements melt into each other only in the sign-in picture, never on data under review.
-- **The notice is amber text on the scene** (`--text-notice-on-ink`), on every page as before.
+- **Midnight, porcelain and a little champagne.** A deep midnight (`--night`) frames the app and fills the
+  sign-in page; pages are white cards on pale porcelain. Champagne appears on midnight only, on the mark, on
+  the page you are on, and on the sign-in page's notice. Teal is for links, signals and selection, and the main action is ink. There are no
+  gradients and nothing decorative behind the content: Enam found an earlier version with both unclean, and
+  a plain white one that followed it too empty.
+- **The frame** is on the left from 901 px and stays in view. On the review page below 1600 px it narrows to
+  its icons, so the signals keep their width. On smaller screens it is a bar at the top.
+- **Figures beside the title** (`facts` in `PageHeader`) sum a page up in the space a title leaves.
+- **Colour belongs to the movements.** They are solid on the timeline. In lists and tables a movement is a
+  small square of its colour beside its name (`TaskBadge`).
+- **The notice** is the first line of every page and lines up with it at every width (`--gutter`).
 - **Two columns where a page would be half empty**: the page's main job on the left, what supports it
   on the right (`.page--main-aside`).
 - **The sign-in picture is real output.** Six muscles and eight movements from the demonstration
-  recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`.
-- **One icon set**, drawn in `components/Icon.tsx`. Icons are decorative and always beside words.
+  recording in `backend/artifacts/demo`, stored in `frontend/src/lib/demoPicture.ts`. Its lines use lighter versions of the
+  four colours (`--task-*-line`), each at least 6.9:1 on midnight.
+- **One icon set**, drawn in `components/Icon.tsx`. Icons stand beside actions and steps, never as
+  ornaments on headings.
 - **Every page opens the same way**, with `PageHeader`: where it sits, its title, one line about it,
   and its main actions.
 - **Four steps under the title** of the calibration and session pages (`RecordingSteps`): calibrate,
-  upload, review, results. The current one is white, finished ones carry a tick.
+  upload, review, results. The current one is solid, finished ones carry a tick.
 - **Waiting looks like waiting.** Grey lines where content will appear (`Loading`), and a bar with
   words while a file is sent or labelled (`Working`).
 - **Movement names are written out.** Codes appear only in files and under narrow timeline blocks.
@@ -154,12 +159,13 @@ headline and the model card's accuracy figures.
   it runs when the system asks for reduced motion.
 - **Accessibility is checked on every push**: `e2e/accessibility.spec.ts` runs axe on every kind of page
   a clinician sees.
-- **Radius** is 6 px on controls and 12 px on cards. Bouts and signals stay square.
+- **Radius** is 8 px on controls and 16 px on cards. Signals stay square.
 - **Secondary text is darker** (`#56616A`, was `#6C7278`), so it passes WCAG AA on every pale surface.
 
 Reinecke et al. (CHI 2013) found that a page's visual complexity affects its first impression far
-more than its colourfulness. That is why the redesign adds hierarchy and one strong surface, and no
-extra colours.
+more than its colourfulness. That is why the design relies on type, space and alignment. Apple's
+guidelines ask that every element earn its place, and Linear reports the same from its own redesign: fewer
+lines, fewer icons, greyer neutrals.
 
 ## What is deliberately absent
 

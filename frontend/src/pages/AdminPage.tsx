@@ -8,7 +8,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Clinician, type Role } from "../lib/api";
-import { CardTitle } from "../components/CardTitle";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
@@ -56,7 +55,7 @@ export function AdminPage() {
 
   return (
     <div className="page page--main-aside">
-      <PageHeader title="Administration" icon="shield">
+      <PageHeader title="Administration">
         <p className="page-header__sub">
           Every account and its role. A new role can take up to an hour to apply, or until that
           person signs in again.
@@ -73,7 +72,7 @@ export function AdminPage() {
 
       {clinicians && (
         <section className="card">
-          <CardTitle icon="people">Accounts</CardTitle>
+          <h2 className="card__title">Accounts</h2>
           <table className="table--roomy">
             <thead>
               <tr>
@@ -120,7 +119,7 @@ export function AdminPage() {
 
       {clinicians && (
         <section className="card">
-          <CardTitle icon="shield">What each role can do</CardTitle>
+          <h2 className="card__title">What each role can do</h2>
           <p>
             <strong>Clinician.</strong> Registers participants, and sees only their own.
           </p>

@@ -11,7 +11,6 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, api, type ModelCard } from "../lib/api";
-import { CardTitle } from "../components/CardTitle";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { StatusChip } from "../components/StatusChip";
@@ -47,7 +46,7 @@ export function ModelCardPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Model card" icon="layers">
+      <PageHeader title="Model card">
         <p className="page-header__sub">
           What the model behind MyoLens is, how well it does, and where it fails.
         </p>
@@ -63,7 +62,7 @@ export function ModelCardPage() {
       {card && (
         <>
           <section className="card">
-            <CardTitle icon="layers">In short</CardTitle>
+            <h2 className="card__title">In short</h2>
             <p>
               MyoLens reads nine muscle signals from one leg and labels each moment as one of four
               movements: {card.classes.map(taskName).join(", ").toLowerCase()}. It proposes, and a
@@ -92,14 +91,14 @@ export function ModelCardPage() {
           </section>
 
           <section className="card" id="use">
-            <CardTitle icon="info">Intended use</CardTitle>
+            <h2 className="card__title">Intended use</h2>
             {card.intended_use.split("\n\n").map((paragraph, i) => (
               <p key={i}>{paragraph}</p>
             ))}
           </section>
 
           <section className="card" id="accuracy">
-            <CardTitle icon="chart">Accuracy: leave-one-subject-out, 40 subjects</CardTitle>
+            <h2 className="card__title">Accuracy: leave-one-subject-out, 40 subjects</h2>
             <div className="figures">
               {card.loso_accuracy.map((regime) => (
                 <div
@@ -126,7 +125,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card" id="failures">
-            <CardTitle icon="alert">Known failure modes</CardTitle>
+            <h2 className="card__title">Known failure modes</h2>
             <ul aria-label="Failure modes">
               {card.failure_modes.map((mode, i) => (
                 <li key={i}>{mode}</li>
@@ -135,7 +134,7 @@ export function ModelCardPage() {
           </section>
 
           <section className="card" id="held-out">
-            <CardTitle icon="chart">Held-out check: 3 subjects, indicative only</CardTitle>
+            <h2 className="card__title">Held-out check: 3 subjects, indicative only</h2>
             <table>
               <thead>
                 <tr>
@@ -166,7 +165,7 @@ export function ModelCardPage() {
 
           <div className="trio" id="training">
             <section className="card">
-              <CardTitle icon="layers">Active model</CardTitle>
+              <h2 className="card__title">Active model</h2>
               <p className="muted">
                 {card.active_predictor} &middot; {card.active_version}
               </p>
@@ -175,7 +174,7 @@ export function ModelCardPage() {
               </p>
             </section>
             <section className="card">
-              <CardTitle icon="people">Held-out validation</CardTitle>
+              <h2 className="card__title">Held-out validation</h2>
               <p className="muted">
                 {card.held_out_validation.training_subjects_n} training subjects, held out subjects{" "}
                 {card.held_out_validation.holdout_subjects.join(", ")} &middot;{" "}
@@ -184,7 +183,7 @@ export function ModelCardPage() {
               </p>
             </section>
             <section className="card">
-              <CardTitle icon="dial">Training protocol</CardTitle>
+              <h2 className="card__title">Training protocol</h2>
               <p className="muted">
                 Prepared {formatDate(card.training_protocol.created_utc)} &middot;{" "}
                 {card.training_protocol.window_ms} ms window, {card.training_protocol.step_ms} ms
@@ -197,7 +196,7 @@ export function ModelCardPage() {
           </div>
 
           <section className="card" id="inputs">
-            <CardTitle icon="electrode">Montage &amp; classes</CardTitle>
+            <h2 className="card__title">Montage &amp; classes</h2>
             <p className="muted">Contract version {card.montage_contract_version}</p>
             <ul aria-label="Montage channels" className="tags">
               {card.montage_channels.map((channel) => (
