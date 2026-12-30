@@ -61,6 +61,7 @@
   --night-line: #263B43;
   --night-text: #F2F5F4;
   --night-text-soft: #A9BBC0;
+  --night-edge: #56707A;
   --champagne: #C9B483;
   --line-drawing: #A9BFC7;
 
@@ -80,10 +81,10 @@
   --task-ups: #0F5F55;   /* stair ascent, emerald   - 7.5:1 */
   --task-dns: #A5451F;   /* stair descent, copper   - 6.1:1 */
   --task-stdup: #6A2464; /* sit to stand, plum      - 10.2:1 */
-  --task-wak-line: #7FA6EE; /* the same four as lines on midnight, on the sign-in page only */
-  --task-ups-line: #4FBBA3;
-  --task-dns-line: #E89468;
-  --task-stdup-line: #C58FCB;
+  --task-wak-line: #6A86CC; /* the same four on midnight: the sign-in picture and the review stage */
+  --task-ups-line: #6DBFA7;
+  --task-dns-line: #DA7952;
+  --task-stdup-line: #C9A5CB;
 
   /* ---- status ------------------------------------------------------------------------
    * A different register from the task colours: a pale tint behind dark text, always with

@@ -173,8 +173,8 @@ export function ReviewWorkspace({
   return (
     // Focusable so that a click on the signals leaves the shortcuts working.
     <div className="review" tabIndex={-1} onKeyDown={handleKey}>
-      <TimelineLegend />
-      <div className="review__signals">
+      <div className="review__signals stage">
+        <TimelineLegend />
         <div className="row review__zoom" role="group" aria-label="Zoom">
           <button
             type="button"
@@ -236,12 +236,11 @@ export function ReviewWorkspace({
           sessionId={sessionId}
           durationMs={durationMs}
           view={view}
+          bouts={bouts}
           activeBout={selected}
           pickedMs={pickedMs}
           onPick={pick}
         />
-      </div>
-      <div className="review__selected">
         <SessionTimeline
           bouts={bouts}
           view={view}
@@ -251,6 +250,8 @@ export function ReviewWorkspace({
             if (bout) select(bout, false);
           }}
         />
+      </div>
+      <div className="review__selected">
         <CorrectionPanel
           bout={selected}
           bouts={bouts}

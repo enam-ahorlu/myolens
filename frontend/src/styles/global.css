@@ -406,8 +406,11 @@ header :focus-visible {
 
 .card__title {
   margin: 0 0 var(--space-4);
-  font-size: var(--text-heading-m);
-  font-weight: var(--weight-semibold);
+  font-family: var(--font-display);
+  font-size: var(--text-heading-l);
+  font-variant-numeric: lining-nums;
+  font-weight: 500;
+  line-height: 1.2;
   letter-spacing: -0.015em;
 }
 
@@ -492,10 +495,17 @@ header :focus-visible {
 
 .facts dd {
   margin: var(--space-1) 0 0;
-  font-size: var(--text-heading-m);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-medium);
+  font-family: var(--font-display);
+  font-size: var(--text-heading-l);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 450;
+  line-height: 1.2;
   letter-spacing: -0.02em;
+}
+
+.facts .chip {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
 }
 
 /* ---- icons ----------------------------------------------------------------------------------- */
@@ -653,10 +663,11 @@ ul.tiles .tile {
 }
 
 .figure__value {
+  font-family: var(--font-display);
   font-size: var(--text-figure);
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
 }
 
@@ -1458,12 +1469,51 @@ ul:where([aria-label]) li {
 .review {
   display: grid;
   gap: var(--space-4);
+  margin-top: var(--space-4);
 }
 
 .review__signals,
 .review__selected,
 .review__queue {
   min-width: 0;
+}
+
+/* The recording lies on midnight, as it does on the sign-in page. Everything inside takes its
+   colours from here, so the movements glow and the frame around them stays quiet. */
+.stage {
+  --bg-surface: var(--night);
+  --bg-subtle: var(--night);
+  --bg-inset: var(--night-raised);
+  --text-primary: var(--night-text);
+  --text-secondary: var(--night-text-soft);
+  --border-default: var(--night-line);
+  --border-strong: var(--night-edge);
+  --border-focus: var(--champagne);
+  --status-warn: var(--night-text);
+  --task-wak: var(--task-wak-line);
+  --task-ups: var(--task-ups-line);
+  --task-dns: var(--task-dns-line);
+  --task-stdup: var(--task-stdup-line);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--night);
+  color: var(--night-text);
+}
+
+.stage .timeline-legend {
+  margin: 0 0 var(--space-4);
+}
+
+.stage .traces figcaption {
+  margin: var(--space-3) 0;
+}
+
+.stage .overview {
+  height: var(--space-3);
+}
+
+.stage .timeline-track {
+  height: var(--space-6);
 }
 
 .review__zoom {
@@ -1505,14 +1555,13 @@ ul:where([aria-label]) li {
     column-gap: var(--space-6);
   }
 
-  .review > .timeline-legend,
   .review__keys {
     grid-column: 1 / -1;
   }
 
   .review__queue {
     grid-column: 2;
-    grid-row: 2 / span 2;
+    grid-row: 1 / span 2;
     display: flex;
     flex-direction: column;
   }
@@ -1538,7 +1587,7 @@ ul:where([aria-label]) li {
   position: absolute;
   top: 0;
   bottom: 0;
-  border: 2px solid var(--text-primary);
+  border: 2px solid var(--champagne);
   border-radius: var(--radius-md);
 }
 
@@ -1721,8 +1770,11 @@ ul:where([aria-label]) li {
   cursor: pointer;
 }
 
+/* Champagne marks where you are, here as in the frame. */
 .timeline-bout--active {
-  box-shadow: inset 0 0 0 2px var(--text-primary);
+  box-shadow:
+    inset 0 0 0 2px var(--champagne),
+    inset 0 0 0 4px var(--night);
 }
 
 .timeline-legend {
@@ -1760,17 +1812,20 @@ ul:where([aria-label]) li {
 }
 
 .traces__picked {
-  stroke: var(--text-primary);
+  stroke: var(--champagne);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 
-.traces__area {
-  fill: var(--brand-primary);
+/* Only holds the colours the plots share. */
+.traces__colours {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 .traces__active {
-  fill: var(--bg-inset);
+  fill: var(--ink-hover);
 }
 
 /* ---- footer (H1: model card reachable from every page footer) ------------------------------- */

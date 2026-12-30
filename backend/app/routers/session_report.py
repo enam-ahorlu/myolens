@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from reportlab.graphics.shapes import Drawing, Rect, String
@@ -18,6 +19,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     KeepTogether,
     Paragraph,
@@ -57,6 +60,15 @@ EXCLUDED = colors.HexColor("#AAB4B5")
 WARN = colors.HexColor("#B45309")
 WARN_TINT = colors.HexColor("#FFFAEB")
 
+NIGHT_SOFT = colors.HexColor("#A9BBC0")
+CHAMPAGNE = colors.HexColor("#C9B483")
+
+#: Newsreader, the serif of the app's titles, at one weight (SIL Open Font Licence, beside it).
+DISPLAY = "Newsreader"
+pdfmetrics.registerFont(
+    TTFont(DISPLAY, Path(__file__).parent.parent / "assets" / "Newsreader-Display.ttf")
+)
+
 MOVEMENTS = {
     "DNS": ("Stair descent", colors.HexColor("#A5451F")),
     "STDUP": ("Sit to stand", colors.HexColor("#6A2464")),
@@ -66,7 +78,7 @@ MOVEMENTS = {
 
 MARGIN = 18 * mm
 WIDTH = A4[0] - 2 * MARGIN
-HEADER = 30 * mm
+HEADER = 36 * mm
 #: The results table: the movement, four short figures, and two co-contraction figures.
 RESULT_COLUMNS = (0.18, 0.09, 0.13, 0.13, 0.13, 0.17, 0.17)
 
@@ -75,9 +87,9 @@ NOTE = ParagraphStyle("Note", parent=BODY, fontSize=8, leading=11, textColor=TEX
 HEADING = ParagraphStyle(
     "Heading",
     parent=BODY,
-    fontName="Helvetica-Bold",
-    fontSize=12,
-    leading=15,
+    fontName=DISPLAY,
+    fontSize=15,
+    leading=18,
     textColor=INK,
     spaceBefore=14,
     spaceAfter=6,
@@ -197,6 +209,27 @@ def _figures(rows: list[list[str]], widths: list[float], extra: list[tuple] | No
     return table
 
 
+def _mark(canvas, left: float, top: float) -> None:
+    """The app's mark, a lens over a signal, from ``frontend/public/favicon.svg``."""
+    canvas.saveState()
+    canvas.translate(left, top)
+    canvas.scale(0.5, -0.5)
+    canvas.setLineCap(1)
+    canvas.setLineJoin(1)
+    canvas.setStrokeColor(CHAMPAGNE)
+    canvas.setLineWidth(2.6)
+    canvas.circle(14, 14, 11)
+    canvas.setLineWidth(3.8)
+    canvas.line(22.4, 22.4, 28.8, 28.8)
+    canvas.setLineWidth(2.2)
+    signal = canvas.beginPath()
+    signal.moveTo(6.5, 14.5)
+    for x, y in ((9.5, 14.5), (11.5, 9), (14.9, 19.5), (17.5, 12), (18.7, 14.5), (21.5, 14.5)):
+        signal.lineTo(x, y)
+    canvas.drawPath(signal)
+    canvas.restoreState()
+
+
 def _page_furniture(participant_code: str, generated: str):
     """The heading of the first page, and a foot on every one."""
 
@@ -208,16 +241,19 @@ def _page_furniture(participant_code: str, generated: str):
 
     def first(canvas, doc) -> None:
         canvas.setFillColor(INK)
-        canvas.setFont("Helvetica-Bold", 22)
-        canvas.drawString(MARGIN, A4[1] - 17 * mm, "Session report")
-        canvas.setFont("Helvetica-Bold", 10)
-        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 17 * mm, "MyoLens")
-        canvas.setFillColor(TEXT_SECONDARY)
+        canvas.rect(0, A4[1] - HEADER, A4[0], HEADER, stroke=0, fill=1)
+        title, line = A4[1] - 20 * mm, A4[1] - 28 * mm
+        canvas.setFillColor(colors.white)
+        canvas.setFont(DISPLAY, 28)
+        canvas.drawString(MARGIN, title, "Session report")
+        canvas.setFont("Helvetica-Bold", 11)
+        canvas.drawRightString(A4[0] - MARGIN, title, "MyoLens")
+        width = canvas.stringWidth("MyoLens", "Helvetica-Bold", 11)
+        _mark(canvas, A4[0] - MARGIN - width - 22, title + 11)
+        canvas.setFillColor(NIGHT_SOFT)
         canvas.setFont("Helvetica", 10)
-        canvas.drawString(MARGIN, A4[1] - 24 * mm, f"Participant {participant_code}")
-        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 24 * mm, generated)
-        canvas.setStrokeColor(LINE)
-        canvas.line(MARGIN, A4[1] - HEADER, A4[0] - MARGIN, A4[1] - HEADER)
+        canvas.drawString(MARGIN, line, f"Participant {participant_code}")
+        canvas.drawRightString(A4[0] - MARGIN, line, generated)
         foot(canvas, doc)
 
     return first, foot

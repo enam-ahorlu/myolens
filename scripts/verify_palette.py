@@ -42,6 +42,15 @@ TASK = {
     "task/dns": "#A5451F",    # stair descent
     "task/stdup": "#6A2464",  # sit to stand
 }
+# The same four on midnight: the sign-in picture and the review stage. They never carry text, so
+# they answer to the graphical floor and to each other, not to white.
+TASK_ON_NIGHT = {
+    "night/wak": "#6A86CC",
+    "night/ups": "#6DBFA7",
+    "night/dns": "#DA7952",
+    "night/stdup": "#C9A5CB",
+}
+NIGHT = "#0B1A20"
 STATUS = {
     "status/flag": "#7F1D1D",  # refusal  - the system will not proceed
     "status/warn": "#B45309",  # advisory - the system proceeds, with a named caveat
@@ -262,21 +271,28 @@ def main() -> int:
             )
 
     # The timeline at its faintest: every task must still be visible against the track.
-    for name, colour in TASK.items():
-        rendered = composite(colour, TIMELINE_TRACK, CONFIDENCE_OPACITY_FLOOR)
-        ratio = contrast(rendered, TIMELINE_TRACK)
+    drawn = [(*item, TIMELINE_TRACK) for item in TASK.items()]
+    drawn += [(*item, NIGHT) for item in TASK_ON_NIGHT.items()]
+    for name, colour, track in drawn:
+        rendered = composite(colour, track, CONFIDENCE_OPACITY_FLOOR)
+        ratio = contrast(rendered, track)
         if ratio < MIN_GRAPHICAL_CONTRAST:
             failures.append(
                 f"{name} on the timeline at the confidence-opacity floor "
                 f"({CONFIDENCE_OPACITY_FLOOR:.2f}) renders as {rendered} and is {ratio:.2f}:1 "
-                f"against the track {TIMELINE_TRACK}, below WCAG 1.4.11's "
+                f"against the track {track}, below WCAG 1.4.11's "
                 f"{MIN_GRAPHICAL_CONTRAST}:1. The least-confident bout is the one the reviewer "
                 f"most needs to see."
             )
 
-    for a, b in itertools.combinations(TASK, 2):
+    pairs = [
+        (a, b, colours)
+        for colours in (TASK, TASK_ON_NIGHT)
+        for a, b in itertools.combinations(colours, 2)
+    ]
+    for a, b, colours in pairs:
         for vision in COMMON_VISION:
-            d = separation(TASK[a], TASK[b], vision)
+            d = separation(colours[a], colours[b], vision)
             if d < MIN_TASK_SEPARATION:
                 failures.append(
                     f"{a} and {b} are only dE {d:.1f} apart under {vision} "
@@ -284,7 +300,10 @@ def main() -> int:
                 )
 
     for vision in ALL_VISION:
-        d = separation(TASK["task/dns"], TASK["task/wak"], vision)
+        d = min(
+            separation(TASK["task/dns"], TASK["task/wak"], vision),
+            separation(TASK_ON_NIGHT["night/dns"], TASK_ON_NIGHT["night/wak"], vision),
+        )
         if d < MIN_DNS_WAK:
             failures.append(
                 f"DNS and WAK are only dE {d:.1f} apart under {vision} (floor {MIN_DNS_WAK}). "
@@ -300,14 +319,12 @@ def main() -> int:
         return 1
 
     weakest_common = min(
-        separation(TASK[a], TASK[b], v)
-        for a, b in itertools.combinations(TASK, 2)
-        for v in COMMON_VISION
+        separation(colours[a], colours[b], v) for a, b, colours in pairs for v in COMMON_VISION
     )
     dns_wak = min(separation(TASK["task/dns"], TASK["task/wak"], v) for v in ALL_VISION)
     faintest_timeline = min(
-        contrast(composite(c, TIMELINE_TRACK, CONFIDENCE_OPACITY_FLOOR), TIMELINE_TRACK)
-        for c in TASK.values()
+        contrast(composite(colour, track, CONFIDENCE_OPACITY_FLOOR), track)
+        for _, colour, track in drawn
     )
     print(
         f"OK  {len(everything)} colours clear WCAG AA on white text, {len(TEXT_PAIRS)} app-wide "
