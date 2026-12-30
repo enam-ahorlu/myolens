@@ -24,6 +24,7 @@ from app.domain.participants import AffectedSide, AgeBand, Sex, new_participant
 from app.main import app
 from app.middleware.rate_limit import InProcessRateLimiter, get_rate_limiter
 from app.routers import sessions as sessions_module
+from app.routers.session_report import _fmt
 from app.serving.predictor import CLASSES, Prediction
 from tests.fakes import FakeDocumentStore
 
@@ -937,3 +938,29 @@ def test_my_sessions_are_mine_newest_first_and_skip_deleted_participants():
     assert [s["id"] for s in client.get("/v1/sessions").json()] == [created[2], created[0]]
     assert _client_as(CLINICIAN_B, store, objects).get("/v1/sessions").json() == []
     _reset()
+
+
+def test_export_draws_excluded_bouts_and_a_session_with_nothing_left():
+    store = FakeDocumentStore()
+    objects = FakeObjectStore()
+    client, session_id, segmentation = _segmented_session(store, objects)
+    for bout in segmentation["bouts"]:
+        client.patch(
+            f"/v1/sessions/{session_id}/bouts/{bout['id']}",
+            json={"op": "exclude", "reason": "artefact"},
+        )
+    client.post(f"/v1/sessions/{session_id}/approve")
+
+    response = client.get(f"/v1/sessions/{session_id}/export")
+
+    assert response.status_code == 200
+    assert response.content[:5] == b"%PDF-"
+    _reset()
+
+
+@pytest.mark.parametrize(
+    ("value", "decimals", "shown"),
+    [(6.25, 1, "6.3"), (0.0, 1, "0.0"), (92.5, 0, "93"), (100.0, 0, "100"), (None, 1, "none")],
+)
+def test_the_report_rounds_as_the_screen_does(value, decimals, shown):
+    assert _fmt(value, decimals) == shown

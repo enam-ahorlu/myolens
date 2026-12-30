@@ -10,12 +10,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   api,
-  type AffectedSide,
-  type AgeBand,
   type CalibrationOut,
   type Participant,
   type SessionOut,
-  type Sex,
 } from "../lib/api";
 import { CalibrationTiles } from "../components/CalibrationTiles";
 import { CardTitle } from "../components/CardTitle";
@@ -24,9 +21,15 @@ import { Icon } from "../components/Icon";
 import { MovementStrip } from "../components/MovementStrip";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
+import {
+  EMPTY_DRAFT,
+  ParticipantFields,
+  completed,
+  draftOf,
+} from "../components/ParticipantFields";
 import { SessionStatusChip } from "../components/SessionStatusChip";
 import { SortHeader, type Sort } from "../components/SortHeader";
-import { AGE_BANDS, SEXES, SIDES, describeParticipant, formatBand } from "../lib/participants";
+import { describeParticipant } from "../lib/participants";
 import { formatDateTime, formatDuration } from "../lib/format";
 import { usePageTitle } from "../lib/pageTitle";
 
@@ -47,11 +50,7 @@ export function ParticipantDetailPage() {
   });
 
   const [editing, setEditing] = useState(false);
-  const [code, setCode] = useState("");
-  const [ageBand, setAgeBand] = useState<AgeBand>("30_44");
-  const [sex, setSex] = useState<Sex>("undisclosed");
-  const [side, setSide] = useState<AffectedSide>("none");
-  const [notes, setNotes] = useState("");
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -88,28 +87,19 @@ export function ParticipantDetailPage() {
 
   function startEditing() {
     if (!participant) return;
-    setCode(participant.code);
-    setAgeBand(participant.age_band);
-    setSex(participant.sex);
-    setSide(participant.affected_side);
-    setNotes(participant.notes);
+    setDraft(draftOf(participant));
     setSaveError(null);
     setEditing(true);
   }
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
-    if (!participantId) return;
+    const input = completed(draft);
+    if (!participantId || !input) return;
     setSaveError(null);
     setSaving(true);
     try {
-      const updated = await api.editParticipant(participantId, {
-        code,
-        age_band: ageBand,
-        sex,
-        affected_side: side,
-        notes,
-      });
+      const updated = await api.editParticipant(participantId, input);
       setParticipant(updated);
       setEditing(false);
     } catch (err) {
@@ -296,38 +286,7 @@ export function ParticipantDetailPage() {
           <PageHeader title={`Edit ${participant.code}`} icon="edit" crumb={allParticipants} />
           <section className="card">
             <form onSubmit={(event) => void handleSave(event)}>
-              <label htmlFor="edit-code">Code</label>
-              <input id="edit-code" required value={code} onChange={(e) => setCode(e.target.value)} />
-              <label htmlFor="edit-age-band">Age band</label>
-              <select
-                id="edit-age-band"
-                value={ageBand}
-                onChange={(e) => setAgeBand(e.target.value as AgeBand)}
-              >
-                {AGE_BANDS.map((band) => (
-                  <option key={band} value={band}>
-                    {formatBand(band)}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="edit-sex">Sex</label>
-              <select id="edit-sex" value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
-                {SEXES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="edit-side">Affected side</label>
-              <select id="edit-side" value={side} onChange={(e) => setSide(e.target.value as AffectedSide)}>
-                {SIDES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <label htmlFor="edit-notes">Notes</label>
-              <textarea id="edit-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <ParticipantFields draft={draft} onChange={setDraft} />
               {saveError && (
                 <p role="alert">
                   {saveError}

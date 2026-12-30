@@ -9,14 +9,17 @@ test would want to exercise independent of the response models it's built from.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import TYPE_CHECKING
 
+from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -42,23 +45,182 @@ INTENDED_USE_STATEMENT = (
 )
 
 
+#: The colours of ``frontend/src/styles/tokens.css``, so the page and the screen look like one
+#: product. Kept in step by hand, like the statement above.
+INK = colors.HexColor("#0A3140")
+BRAND = colors.HexColor("#0F5C73")
+ON_INK_SOFT = colors.HexColor("#BBD6DF")
+TEXT = colors.HexColor("#131619")
+TEXT_SECONDARY = colors.HexColor("#56616A")
+LINE = colors.HexColor("#DDE7EB")
+SUBTLE = colors.HexColor("#EDF1F3")
+EXCLUDED = colors.HexColor("#ACB5BB")
+WARN = colors.HexColor("#B45309")
+WARN_TINT = colors.HexColor("#FFFAEB")
+
+MOVEMENTS = {
+    "DNS": ("Stair descent", colors.HexColor("#B4400F")),
+    "STDUP": ("Sit to stand", colors.HexColor("#701A75")),
+    "UPS": ("Stair ascent", colors.HexColor("#115E59")),
+    "WAK": ("Level walking", colors.HexColor("#1D4ED8")),
+}
+
+MARGIN = 18 * mm
+WIDTH = A4[0] - 2 * MARGIN
+HEADER = 30 * mm
+#: The results table: the movement, four short figures, and two co-contraction figures.
+RESULT_COLUMNS = (0.18, 0.09, 0.13, 0.13, 0.13, 0.17, 0.17)
+
+BODY = ParagraphStyle("Body", fontName="Helvetica", fontSize=9, leading=13, textColor=TEXT)
+NOTE = ParagraphStyle("Note", parent=BODY, fontSize=8, leading=11, textColor=TEXT_SECONDARY)
+HEADING = ParagraphStyle(
+    "Heading",
+    parent=BODY,
+    fontName="Helvetica-Bold",
+    fontSize=12,
+    leading=15,
+    textColor=INK,
+    spaceBefore=14,
+    spaceAfter=6,
+)
+NOTICE = ParagraphStyle(
+    "Notice",
+    parent=BODY,
+    fontSize=8.5,
+    leading=12,
+    borderColor=WARN,
+    borderWidth=0.75,
+    borderPadding=7,
+    borderRadius=4,
+    backColor=WARN_TINT,
+)
+
+EXPLANATIONS = (
+    "<b>%CAL</b> is a muscle's signal as a share of its own peak in this person's calibration. "
+    "Compare it within this session only. <b>Time active</b> is the share of windows above 15% of "
+    "that peak. <b>Co-contraction</b> runs from 0 (only one side works) to 100 (both equally): at "
+    "the knee, rectus femoris and vastus medialis against semimembranosus; at the ankle, tibialis "
+    "anterior against gastrocnemius and soleus. Windows where both sides rest are left out, and "
+    "the count shows how many remained. <b>Model confidence</b> is from before any correction, and "
+    "is not the chance of being right."
+)
+
+
 def _fmt(value: float | None, decimals: int = 1) -> str:
-    """A missing metric (a dead calibration channel, or a null CCI) prints as an em dash, never
-    as a blank cell or a stray "None" -- G1's "every field populated" means every field has
-    *something* legible in it, including an explicit statement that a value doesn't exist."""
+    """A missing metric (a dead calibration channel, or a null CCI) prints as "none", never as a
+    blank cell or a stray "None" -- G1's "every field populated" means every field has *something*
+    legible in it, including an explicit statement that a value doesn't exist."""
     if value is None:
-        return "—"
-    return f"{value:.{decimals}f}"
+        return "none"
+    # Halves round up, as they do on screen. Python's own formatting rounds 6.25 down to 6.2.
+    exact = Decimal(value).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+    return f"{exact}"
 
 
 def _cci_cell(cci: object) -> str:
     value = cci.value  # type: ignore[attr-defined]
-    if value is None:
-        windows_total = cci.windows_total  # type: ignore[attr-defined]
-        return f"null (0/{windows_total} windows qualified)"
     windows_used = cci.windows_used  # type: ignore[attr-defined]
     windows_total = cci.windows_total  # type: ignore[attr-defined]
-    return f"{value:.1f} ({windows_used}/{windows_total} windows)"
+    return f"{_fmt(value)}\n{windows_used} of {windows_total} windows"
+
+
+def _movement(task: str) -> tuple[str, colors.Color]:
+    return MOVEMENTS.get(task, (task, EXCLUDED))
+
+
+def _timeline(bouts: list[Bout], duration_ms: float) -> Drawing:
+    """The approved movements in order, the same strip the review screen shows."""
+    drawing = Drawing(WIDTH, 12 * mm)
+    drawing.add(Rect(0, 5 * mm, WIDTH, 7 * mm, fillColor=SUBTLE, strokeColor=None))
+    for bout in bouts:
+        left = WIDTH * bout.start_ms / duration_ms
+        drawing.add(
+            Rect(
+                left,
+                5 * mm,
+                WIDTH * (min(bout.end_ms, duration_ms) - bout.start_ms) / duration_ms,
+                7 * mm,
+                fillColor=EXCLUDED if bout.excluded else _movement(bout.task)[1],
+                strokeColor=colors.white,
+                strokeWidth=0.5,
+            )
+        )
+    for share, anchor in ((0.0, "start"), (0.5, "middle"), (1.0, "end")):
+        drawing.add(
+            String(
+                WIDTH * share,
+                1 * mm,
+                f"{duration_ms * share / 1000:.1f} s",
+                fontName="Helvetica",
+                fontSize=8,
+                fillColor=TEXT_SECONDARY,
+                textAnchor=anchor,
+            )
+        )
+    return drawing
+
+
+def _facts(rows: list[list[str]]) -> Table:
+    """Names on the left, values on the right. Plain strings, so no value is read as markup."""
+    table = Table(rows, colWidths=[45 * mm, WIDTH - 45 * mm])
+    table.setStyle(
+        TableStyle(
+            [
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("TEXTCOLOR", (0, 0), (0, -1), TEXT_SECONDARY),
+                ("TEXTCOLOR", (1, 0), (1, -1), TEXT),
+                ("LEFTPADDING", (0, 0), (0, -1), 0),
+                ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE),
+            ]
+        )
+    )
+    return table
+
+
+def _figures(rows: list[list[str]], widths: list[float], extra: list[tuple] | None = None) -> Table:
+    """A table of numbers: right-aligned, under headings that repeat on a new page."""
+    table = Table(rows, colWidths=widths, repeatRows=1)
+    table.setStyle(
+        TableStyle(
+            [
+                ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                ("LEADING", (0, 0), (-1, -1), 10.5),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+                ("BACKGROUND", (0, 0), (-1, 0), SUBTLE),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("TEXTCOLOR", (0, 0), (-1, -1), TEXT),
+                ("LINEBELOW", (0, 0), (-1, -1), 0.4, LINE),
+                *(extra or []),
+            ]
+        )
+    )
+    return table
+
+
+def _page_furniture(participant_code: str, generated: str):
+    """The band at the top of the first page, and a foot on every one."""
+
+    def foot(canvas, doc) -> None:
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(TEXT_SECONDARY)
+        canvas.drawString(MARGIN, 10 * mm, "MyoLens. Not a medical device.")
+        canvas.drawRightString(A4[0] - MARGIN, 10 * mm, f"Page {doc.page}")
+
+    def first(canvas, doc) -> None:
+        canvas.setFillColor(INK)
+        canvas.rect(0, A4[1] - HEADER, A4[0], HEADER, stroke=0, fill=1)
+        canvas.setFillColor(colors.white)
+        canvas.setFont("Helvetica-Bold", 18)
+        canvas.drawString(MARGIN, A4[1] - 15 * mm, "Session report")
+        canvas.setFillColor(ON_INK_SOFT)
+        canvas.setFont("Helvetica", 10)
+        canvas.drawString(MARGIN, A4[1] - 22 * mm, f"Participant {participant_code}")
+        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 15 * mm, "MyoLens")
+        canvas.drawRightString(A4[0] - MARGIN, A4[1] - 22 * mm, generated)
+        foot(canvas, doc)
+
+    return first, foot
 
 
 def render_session_report_pdf(
@@ -72,133 +234,121 @@ def render_session_report_pdf(
     """G1: participant code, session metadata, segmentation summary, metric tables, model
     version and artefact hash, calibration version, and the intended-use statement -- every
     field the requirement names, in one document."""
-    styles = getSampleStyleSheet()
-    title_style = styles["Title"]
-    heading_style = styles["Heading2"]
-    body_style = styles["BodyText"]
-    banner_style = ParagraphStyle(
-        "IntendedUse",
-        parent=body_style,
-        borderColor=colors.HexColor("#B4400F"),
-        borderWidth=1,
-        borderPadding=8,
-        backColor=colors.HexColor("#FDF2EC"),
-    )
-
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        topMargin=18 * mm,
-        bottomMargin=18 * mm,
-        leftMargin=18 * mm,
-        rightMargin=18 * mm,
+        topMargin=MARGIN,
+        bottomMargin=MARGIN,
+        # The frame pads its content by 6 points, so the content itself starts at MARGIN.
+        leftMargin=MARGIN - 6,
+        rightMargin=MARGIN - 6,
         title=f"MyoLens session report: {session.id}",
     )
 
-    story: list[object] = []
-    story.append(Paragraph("MyoLens Segmentation Report", title_style))
-    story.append(
-        Paragraph(
-            f"Generated {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 6))
-    story.append(Paragraph(INTENDED_USE_STATEMENT, banner_style))
-    story.append(Spacer(1, 12))
-
-    story.append(Paragraph("Session", heading_style))
     excluded_count = sum(1 for b in bouts if b.excluded)
-    metadata_rows = [
-        ["Participant code", participant_code],
-        ["Session ID", session.id],
-        ["Recorded", f"{session.duration_seconds:.1f} s ({session.sample_count} samples)"],
-        ["Status", session.status.value],
-        ["Model version", session.model_version or "—"],
-        ["Model hash", session.model_hash or "—"],
-        ["Calibration version", str(session.calibration_version)],
-        ["Calibration difficulty band", calibration.difficulty_band],
-        ["Learned from", f"{len(session.learned_from)} earlier checked recording(s)"],
-        [
-            "Segmentation summary",
-            (
-                f"{len(bouts)} bout(s) total, {excluded_count} excluded, "
-                f"{metrics.flagged_count} flagged for review"
-            ),
-        ],
-    ]
-    metadata_table = Table(metadata_rows, colWidths=[55 * mm, 110 * mm])
-    metadata_table.setStyle(
-        TableStyle(
+    story: list[object] = [
+        Spacer(1, HEADER - MARGIN + 8 * mm),
+        Paragraph(INTENDED_USE_STATEMENT, NOTICE),
+        Spacer(1, 8),
+        Paragraph("Session", HEADING),
+        _facts(
             [
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("TEXTCOLOR", (0, 0), (0, -1), colors.HexColor("#555555")),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.25, colors.HexColor("#DDDDDD")),
+                ["Participant code", participant_code],
+                ["Uploaded", session.created_at.strftime("%d %b %Y, %H:%M UTC")],
+                [
+                    "Length",
+                    f"{session.duration_seconds:.1f} s ({session.sample_count:,} samples)",
+                ],
+                ["Status", session.status.value.capitalize()],
+                [
+                    "Movements found",
+                    f"{len(bouts)} bouts, {excluded_count} excluded, "
+                    f"{metrics.flagged_count} flagged for review",
+                ],
+            ]
+        ),
+        Paragraph("Movements over time", HEADING),
+        _timeline(bouts, session.duration_seconds * 1000.0),
+    ]
+    if excluded_count:
+        story.append(Paragraph("Grey parts were excluded, and no result uses them.", NOTE))
+
+    story.append(Paragraph("Results", HEADING))
+    if not metrics.tasks:
+        story.append(Paragraph("Every bout in this session is excluded, so there are none.", BODY))
+    else:
+        names = [_movement(task.task) for task in metrics.tasks]
+        rows = [
+            [
+                "Movement",
+                "Bouts",
+                "Total time",
+                "Model\nconfidence",
+                "Correction\nrate",
+                "Co-contraction,\nknee",
+                "Co-contraction,\nankle",
+            ]
+        ]
+        for (name, _), task in zip(names, metrics.tasks, strict=True):
+            rows.append(
+                [
+                    name,
+                    str(task.bout_count),
+                    f"{_fmt(task.bout_duration_total_s)} s",
+                    f"{_fmt(task.model_confidence_mean * 100, 0)}%",
+                    f"{_fmt(task.correction_rate_pct)}%",
+                    _cci_cell(task.cci_knee),
+                    _cci_cell(task.cci_ankle),
+                ]
+            )
+        # The movement's own colour, as on screen, always beside its name.
+        marks = [
+            ("LINEBEFORE", (0, row), (0, row), 4, colour)
+            for row, (_, colour) in enumerate(names, start=1)
+        ]
+        story += [
+            _figures(rows, [share * WIDTH for share in RESULT_COLUMNS], marks),
+            Spacer(1, 6),
+            Paragraph(EXPLANATIONS, NOTE),
+        ]
+
+        columns = [50 * mm] + [(WIDTH - 50 * mm) / len(names)] * len(names)
+        for title, field in (
+            ("Mean strength of each muscle, %CAL", "amp_mean"),
+            ("Peak strength of each muscle, %CAL", "amp_peak"),
+            ("Time each muscle was active, %", "duty_cycle"),
+        ):
+            values = [getattr(task, field) for task in metrics.tasks]
+            rows = [["Muscle", *(name for name, _ in names)]]
+            rows += [
+                [channel.removeprefix("sEMG: "), *(_fmt(column[index]) for column in values)]
+                for index, channel in enumerate(metrics.channels)
+            ]
+            story.append(KeepTogether([Paragraph(title, HEADING), _figures(rows, columns)]))
+
+    story.append(
+        KeepTogether(
+            [
+                Paragraph("How it was made", HEADING),
+                _facts(
+                    [
+                        ["Session ID", session.id],
+                        ["Model version", session.model_version or "none"],
+                        ["Model hash", session.model_hash or "none"],
+                        [
+                            "Calibration",
+                            f"Version {session.calibration_version}, "
+                            f"{calibration.difficulty_band} difficulty",
+                        ],
+                        ["Learned from", f"{len(session.learned_from)} earlier checked recordings"],
+                    ]
+                ),
             ]
         )
     )
-    story.append(metadata_table)
-    story.append(Spacer(1, 14))
 
-    story.append(Paragraph("Metrics — §3.3, approved segmentation only", heading_style))
-    if not metrics.tasks:
-        story.append(
-            Paragraph(
-                "No task has an approved, non-excluded bout in this session.",
-                body_style,
-            )
-        )
-    for task_metrics in metrics.tasks:
-        story.append(Paragraph(task_metrics.task, styles["Heading3"]))
-
-        summary_rows = [
-            ["Bouts", str(task_metrics.bout_count)],
-            ["Total bout duration", f"{task_metrics.bout_duration_total_s:.1f} s"],
-            ["Mean confidence (pre-correction)", f"{task_metrics.model_confidence_mean:.2f}"],
-            ["Correction rate", f"{task_metrics.correction_rate_pct:.1f} %"],
-            ["CCI (knee: RF+VM vs SM)", _cci_cell(task_metrics.cci_knee)],
-            ["CCI (ankle: TA vs LG+MG+SOL)", _cci_cell(task_metrics.cci_ankle)],
-        ]
-        summary_table = Table(summary_rows, colWidths=[55 * mm, 110 * mm])
-        summary_table.setStyle(
-            TableStyle(
-                [
-                    ("FONTSIZE", (0, 0), (-1, -1), 9),
-                    ("TEXTCOLOR", (0, 0), (0, -1), colors.HexColor("#555555")),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ]
-            )
-        )
-        story.append(summary_table)
-        story.append(Spacer(1, 4))
-
-        channel_rows = [["Channel", "Mean %CAL", "Peak %CAL", "Duty cycle %"]]
-        for channel, mean, peak, duty in zip(
-            metrics.channels,
-            task_metrics.amp_mean,
-            task_metrics.amp_peak,
-            task_metrics.duty_cycle,
-            strict=True,
-        ):
-            channel_rows.append([channel, _fmt(mean), _fmt(peak), _fmt(duty)])
-        channel_table = Table(channel_rows, colWidths=[55 * mm, 38 * mm, 38 * mm, 34 * mm])
-        channel_table.setStyle(
-            TableStyle(
-                [
-                    ("FONTSIZE", (0, 0), (-1, -1), 8.5),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F2F2F2")),
-                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#DDDDDD")),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                    ("TOPPADDING", (0, 0), (-1, -1), 3),
-                ]
-            )
-        )
-        story.append(channel_table)
-        story.append(Spacer(1, 12))
-
-    doc.build(story)
+    generated = f"Generated {datetime.now(UTC).strftime('%d %b %Y, %H:%M UTC')}"
+    first, later = _page_furniture(participant_code, generated)
+    doc.build(story, onFirstPage=first, onLaterPages=later)
     return buffer.getvalue()

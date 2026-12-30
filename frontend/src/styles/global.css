@@ -588,9 +588,17 @@ ul.tiles .tile {
 }
 
 ul.tags {
+  padding: 0;
+  gap: var(--space-3);
+  list-style: none;
   margin: var(--space-4) 0;
   display: flex;
   flex-wrap: wrap;
+}
+
+section[id],
+.trio[id] {
+  scroll-margin-top: var(--space-5);
 }
 
 ul.tags li {
@@ -1215,8 +1223,35 @@ ul:where([aria-label]) li {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .dialog[open],
+  .file-picker + [role="alert"],
+  .working,
+  details[open] > :not(summary) {
+    animation: arrive var(--gentle) ease-out;
+  }
+
+  .dialog[open]::backdrop {
+    animation: appear var(--gentle) ease-out;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .bout-row,
+  .segmented button {
+    transition: background-color var(--quick), color var(--quick);
+  }
+
   .loading__line {
     animation: breathe 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--space-3);
   }
 }
 

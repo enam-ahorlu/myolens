@@ -6,24 +6,28 @@
  * wraps every route except `/login`, so an unauthenticated visitor never sees a page's worth of
  * failed API calls before being redirected.
  */
-import { useEffect, useRef } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Footer } from "./components/Footer";
 import { Mark } from "./components/Icon";
 import { IntendedUseBanner } from "./components/IntendedUseBanner";
+import { Loading } from "./components/Loading";
 import { RequireAuth } from "./components/RequireAuth";
 import { AuthProvider, useAuth } from "./lib/auth";
-import { AdminPage } from "./pages/AdminPage";
-import { CalibrationPage } from "./pages/CalibrationPage";
-import { HelpPage } from "./pages/HelpPage";
-import { LoginPage } from "./pages/LoginPage";
-import { ModelCardPage } from "./pages/ModelCardPage";
-import { ParticipantDetailPage } from "./pages/ParticipantDetailPage";
-import { ParticipantsPage } from "./pages/ParticipantsPage";
-import { SessionPage } from "./pages/SessionPage";
+
+// Each page loads its own code the first time it is opened.
+const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })));
+const CalibrationPage = lazy(() => import("./pages/CalibrationPage").then((m) => ({ default: m.CalibrationPage })));
+const HelpPage = lazy(() => import("./pages/HelpPage").then((m) => ({ default: m.HelpPage })));
+const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
+const ModelCardPage = lazy(() => import("./pages/ModelCardPage").then((m) => ({ default: m.ModelCardPage })));
+const ParticipantDetailPage = lazy(() => import("./pages/ParticipantDetailPage").then((m) => ({ default: m.ParticipantDetailPage })));
+const ParticipantsPage = lazy(() => import("./pages/ParticipantsPage").then((m) => ({ default: m.ParticipantsPage })));
+const SessionPage = lazy(() => import("./pages/SessionPage").then((m) => ({ default: m.SessionPage })));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
 
 function TopBar() {
-  const { user, signOut } = useAuth();
+  const { user, isAdmin, signOut } = useAuth();
   return (
     <div className="top-bar">
       <Link to="/" className="top-bar__home">
@@ -35,10 +39,8 @@ function TopBar() {
           <NavLink to="/" end>
             Participants
           </NavLink>
-          {/* Always shown when signed in (A4): the backend, not this link's visibility, is the
-              authorisation boundary -- a non-admin who follows it sees the same 403 the API
-              returns, worded the same way. */}
-          <NavLink to="/admin">Admin</NavLink>
+          {/* A convenience, not the lock: the backend refuses everyone else at /admin (A4). */}
+          {isAdmin && <NavLink to="/admin">Admin</NavLink>}
           <NavLink to="/help">Help</NavLink>
           <span className="top-bar__email">{user.email}</span>
           <button type="button" className="link-button" onClick={() => void signOut()}>
@@ -81,62 +83,71 @@ export default function App() {
           <IntendedUseBanner />
         </header>
         <main id="main" tabIndex={-1}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/help" element={<HelpPage />} />
-            <Route path="/model-card" element={<ModelCardPage />} />
-            <Route
-              path="/"
-              element={
-                <RequireAuth>
-                  <ParticipantsPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/participants/:participantId"
-              element={
-                <RequireAuth>
-                  <ParticipantDetailPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/participants/:participantId/calibration"
-              element={
-                <RequireAuth>
-                  <CalibrationPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/participants/:participantId/session"
-              element={
-                <RequireAuth>
-                  <SessionPage />
-                </RequireAuth>
-              }
-            />
-            {/* The same screen, addressed by an existing recording rather than starting a new one.
-                One component, because reopening a session and having just made one are the same
-                state -- GET /v1/sessions/{sid} returns exactly what POST .../segment returns. */}
-            <Route
-              path="/participants/:participantId/session/:sessionId"
-              element={
-                <RequireAuth>
-                  <SessionPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <RequireAuth>
-                  <AdminPage />
-                </RequireAuth>
-              }
-            />
-          </Routes>
+          <Suspense
+            fallback={
+              <div className="page">
+                <Loading what="the page" />
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/help" element={<HelpPage />} />
+              <Route path="/model-card" element={<ModelCardPage />} />
+              <Route
+                path="/"
+                element={
+                  <RequireAuth>
+                    <ParticipantsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/participants/:participantId"
+                element={
+                  <RequireAuth>
+                    <ParticipantDetailPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/participants/:participantId/calibration"
+                element={
+                  <RequireAuth>
+                    <CalibrationPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/participants/:participantId/session"
+                element={
+                  <RequireAuth>
+                    <SessionPage />
+                  </RequireAuth>
+                }
+              />
+              {/* The same screen, addressed by an existing recording rather than starting a new one.
+                  One component, because reopening a session and having just made one are the same
+                  state -- GET /v1/sessions/{sid} returns exactly what POST .../segment returns. */}
+              <Route
+                path="/participants/:participantId/session/:sessionId"
+                element={
+                  <RequireAuth>
+                    <SessionPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RequireAuth>
+                    <AdminPage />
+                  </RequireAuth>
+                }
+              />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
         </main>
         <Footer />
       </BrowserRouter>
