@@ -501,8 +501,9 @@ ul[aria-label] li {
     z-index: 1;
   }
 
-  .bout-row {
-    scroll-margin-top: var(--review-panel-height);
+  /* Anything scrolled or tabbed to stops below the pinned panel, never behind it (WCAG 2.4.11). */
+  html:has(.review-panel) {
+    scroll-padding-top: var(--review-panel-height);
   }
 }
 
