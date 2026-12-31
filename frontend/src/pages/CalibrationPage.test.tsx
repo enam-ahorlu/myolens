@@ -85,6 +85,7 @@ describe("CalibrationPage", () => {
         { fault: "hum", channel: "sEMG: rectus femoris" },
         { fault: "units", channel: null },
       ],
+      agreement: null,
     });
 
     renderPage();
@@ -95,6 +96,29 @@ describe("CalibrationPage", () => {
     expect(screen.getByText(/typical difficulty/)).toBeInTheDocument();
     expect(screen.getByText("Insufficient")).toBeInTheDocument();
     expect(screen.getAllByText("Calibrated")).toHaveLength(3);
+    expect(screen.queryByText(/of this calibration correctly/)).not.toBeInTheDocument();
+  });
+
+  it("says how much of the calibration the models name correctly, without a pass mark", async () => {
+    getActiveCalibration.mockResolvedValue({
+      id: "c1",
+      participant_id: "p1",
+      version: 1,
+      created_at: "2026-12-31T00:00:00Z",
+      per_task: {},
+      envelope_peak: [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      mahalanobis: 6.2,
+      difficulty_band: "typical",
+      ood_flag: false,
+      active: true,
+      signal_warnings: [],
+      agreement: 0.816,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText(/names 82% of this calibration correctly/)).toBeInTheDocument();
+    expect(screen.getByText(/no pass mark/)).toBeInTheDocument();
   });
 
   it("flags an out-of-distribution active calibration rather than hiding it", async () => {

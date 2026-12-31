@@ -31,6 +31,7 @@ export async function addCalibratedParticipant(page: Page) {
   await page.getByLabel("Calibration CSV").setInputFiles(demo("demo_Sub13_calibration.csv.gz"));
   await page.locator("form button[type=submit]").click();
   await expect(page.getByText("Calibrated", { exact: true })).toHaveCount(4);
+  await expect(page.getByText(/names \d+% of this calibration correctly/)).toBeVisible();
   await page.getByRole("link", { name: /participant e2e-1/i }).click();
   await page.getByRole("link", { name: /upload a session/i }).click();
 }

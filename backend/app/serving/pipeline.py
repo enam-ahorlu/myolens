@@ -11,21 +11,27 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from app.domain.calibration_capture import TaskBlock
 from app.domain.features import extract_freq72
 from app.domain.normalisation import (
     ReferenceStatistics,
     blend,
     envelope_moments,
     feature_moments,
+    zscore_envelopes,
+    zscore_features,
 )
 from app.domain.personal_model import PersonalModel
 from app.domain.signal import bandpass_filter, linear_envelope
-from app.domain.windowing import ModelWindows
+from app.domain.windowing import MODEL_SAMPLES, ModelWindows
 from app.serving.onnx_predictor import EnsemblePredictor
-from app.serving.predictor import N_CLASSES, N_FEATURES, Prediction
+from app.serving.predictor import CLASSES, N_CLASSES, N_FEATURES, Prediction
 
 #: Windows held in memory at a time. About 18 MB per copy.
 SLICE_WINDOWS = 256
+
+#: Windows of each movement that ``calibration_agreement`` looks at, as in the test behind it.
+AGREEMENT_WINDOWS = 40
 
 
 @dataclass(frozen=True)
@@ -105,3 +111,33 @@ def predict_session(
     return SessionPrediction(
         Prediction(probabilities, last.model_version, last.model_hash), envelope
     )
+
+
+def calibration_agreement(blocks: list[TaskBlock], ensemble: EnsemblePredictor) -> float:
+    """How often the models name the movement the participant was asked for, from 0 to 1.
+
+    The first ``AGREEMENT_WINDOWS`` windows of each movement are scaled together and classified
+    without any clean-up. The share named correctly is averaged over the movements, so a long
+    stretch of one counts no more than a short one of another.
+    """
+    taken = dict.fromkeys(CLASSES, 0)
+    features, envelopes, labels = [], [], []
+    for block in blocks:
+        wanted = AGREEMENT_WINDOWS - taken.get(block.task, AGREEMENT_WINDOWS)
+        if wanted <= 0 or len(block.signal) < MODEL_SAMPLES:
+            continue
+        filtered = bandpass_filter(block.signal)
+        cut = ModelWindows(filtered)[:wanted]
+        features.append(extract_freq72(cut))
+        envelopes.append(ModelWindows(linear_envelope(filtered), average=2)[:wanted])
+        labels += [CLASSES.index(block.task)] * len(cut)
+        taken[block.task] += len(cut)
+    if not labels:
+        raise ValueError("no block of the calibration is long enough for the models")
+
+    named = ensemble.predict(
+        zscore_features(np.concatenate(features)),
+        zscore_envelopes(np.concatenate(envelopes).transpose(0, 2, 1)),
+    ).probabilities.argmax(axis=1)
+    truth = np.array(labels)
+    return float(np.mean([(named[truth == c] == c).mean() for c in np.unique(truth)]))

@@ -106,6 +106,18 @@ export function CalibrationPage() {
           </p>
           <SignalWarnings warnings={active.signal_warnings} />
           <CalibrationTiles perTask={active.per_task} counts />
+          {active.agreement != null && (
+            <p>
+              <strong>
+                MyoLens names {Math.round(active.agreement * 100)}% of this calibration correctly.
+              </strong>{" "}
+              <span className="muted">
+                In a test with 20 people, those with a lower figure tended to get less accurate
+                session labels. There is no pass mark. If it looks low, check the electrode
+                positions and review the session’s labels with extra care.
+              </span>
+            </p>
+          )}
           {usable && (
             <Link className="button" to={`/participants/${participantId}/session`}>
               Next: upload a session
