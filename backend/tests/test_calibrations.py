@@ -399,3 +399,25 @@ def test_a_clinician_cannot_read_another_clinician_s_calibration():
 
     assert response.status_code == 404
     _reset()
+
+
+@pytest.mark.parametrize("tasks", [("DNS", "STDUP", "UPS", "WAK"), ("DNS", "STDUP")])
+def test_agreement_is_kept_only_when_all_four_movements_are_calibrated(
+    monkeypatch: pytest.MonkeyPatch, tasks: tuple[str, ...]
+):
+    monkeypatch.setattr(calibrations_module, "get_ensemble", lambda _artefact_dir: None)
+    monkeypatch.setattr(calibrations_module, "calibration_agreement", lambda _b, _e: 0.75)
+    store, objects = FakeDocumentStore(), FakeObjectStore()
+    participant_id = _register_participant(store)
+    name = _object("calibration", participant_id, "one")
+    objects.put(name, _synthetic_calibration_csv(sufficient_tasks=tasks))
+    client = _client_as(CLINICIAN_A, store, objects)
+
+    created = client.post(
+        "/v1/calibrations", json={"participant_id": participant_id, "object_name": name}
+    )
+    assert created.status_code == 201
+    active = client.get(f"/v1/participants/{participant_id}/calibration/active").json()
+
+    assert active["agreement"] == created.json()["agreement"] == (0.75 if len(tasks) == 4 else None)
+    _reset()

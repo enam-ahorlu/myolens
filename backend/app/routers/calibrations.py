@@ -45,7 +45,9 @@ from app.domain.signal_quality import check_signal
 from app.domain.windowing import MODEL_SAMPLES
 from app.errors import NotCalibrated, OutOfDistribution
 from app.routers.signal_warnings import SignalWarningOut
-from app.serving.pipeline import reference_statistics
+from app.serving.onnx_predictor import get_ensemble
+from app.serving.pipeline import calibration_agreement, reference_statistics
+from app.serving.predictor import CLASSES
 
 router = APIRouter(tags=["calibrations"])
 
@@ -88,6 +90,8 @@ class CalibrationOut(BaseModel):
     ood_flag: bool
     active: bool
     signal_warnings: list[SignalWarningOut]
+    #: Share of the calibration the models name correctly, from 0 to 1. A hint, with no pass mark.
+    agreement: float | None
 
     @staticmethod
     def from_domain(record: CalibrationRecord) -> CalibrationOut:
@@ -106,6 +110,7 @@ class CalibrationOut(BaseModel):
             ood_flag=record.ood_flag,
             active=record.active,
             signal_warnings=[SignalWarningOut.from_domain(w) for w in record.signal_warnings or ()],
+            agreement=record.agreement,
         )
 
 
@@ -170,6 +175,14 @@ def create_calibration(
     band = difficulty_band(distance, settings.ood_threshold)
     ood_flag = distance >= settings.ood_threshold
 
+    # Tested with all four movements only, so nothing is said about a capture that lacks one.
+    complete = all(task in assessment and assessment[task].sufficient for task in CLASSES)
+    agreement = (
+        calibration_agreement(blocks, get_ensemble(str(Path(settings.artefact_dir).resolve())))
+        if complete and not ood_flag
+        else None
+    )
+
     previous = load_active(store, participant.id)
     next_version = 1 if previous is None else previous.version + 1
 
@@ -189,6 +202,7 @@ def create_calibration(
         if capture.features.shape[0]
         else None,
         signal_warnings=tuple(check_signal(np.concatenate([b.signal for b in blocks]))),
+        agreement=agreement,
     )
 
     # C5: supersede, never overwrite. The previous active record is flipped, not deleted.

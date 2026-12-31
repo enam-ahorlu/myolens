@@ -63,6 +63,9 @@ class CalibrationRecord:
     statistics: ReferenceStatistics | None = None
     #: Faults found in the raw signal at upload. ``None`` on records made before the checks.
     signal_warnings: tuple[SignalWarning, ...] | None = None
+    #: Share of the capture the models name correctly, from 0 to 1. ``None`` on older records, on
+    #: refused ones, and unless all four movements are calibrated, which is how it was tested.
+    agreement: float | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -82,6 +85,7 @@ class CalibrationRecord:
             "signalWarnings": None
             if self.signal_warnings is None
             else [w.to_document() for w in self.signal_warnings],
+            "agreement": self.agreement,
         }
 
     @staticmethod
@@ -105,6 +109,7 @@ class CalibrationRecord:
             signal_warnings=None
             if doc.get("signalWarnings") is None
             else tuple(SignalWarning.from_document(w) for w in doc["signalWarnings"]),
+            agreement=doc.get("agreement"),
         )
 
 
@@ -121,6 +126,7 @@ def new_calibration_record(
     ood_flag: bool,
     statistics: ReferenceStatistics | None = None,
     signal_warnings: tuple[SignalWarning, ...] | None = None,
+    agreement: float | None = None,
 ) -> CalibrationRecord:
     return CalibrationRecord(
         id=str(uuid4()),
@@ -137,6 +143,7 @@ def new_calibration_record(
         active=True,
         statistics=statistics,
         signal_warnings=signal_warnings,
+        agreement=agreement,
     )
 
 

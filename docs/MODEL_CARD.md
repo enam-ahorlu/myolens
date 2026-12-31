@@ -134,6 +134,13 @@ These are not the served models. The same method was trained on each dataset's o
 
 More than half of the wrong slices lie within 250 ms of a change of movement. The start and end of a bout are therefore less certain than its label.
 
+### Agreement with the calibration
+
+The calibration page shows how much of a calibration the models name correctly, averaged over the four movements (the first 40 slices of each). It was tested on 31 December 2026 on ten people from each of the two continuous datasets, with six-muscle models trained on a third, not with the live models.
+
+- **As a hint, it passed.** Its rank correlation with the person's later session score was 0.55 (0.5 was asked for).
+- **As an alarm, it failed.** A limit set on one dataset questioned 6 of 20 correct recordings, and in the other direction caught only 6% of recordings with their channels out of order. MyoLens therefore shows the figure without a pass mark and refuses nothing because of it.
+
 ### Known failure modes
 
 - **Walking is recognised less well in older people.** On 30-second treadmill recordings from another laboratory, the served models labelled 97% of the time as walking in 70 adults aged 20 to 38, and 79% in 70 people aged 65 to 84 (71% in the men, 87% in the women). Walking speed did not explain it. Those sessions held only walking and two channels were filled by a neighbouring sensor, for both groups alike. The training data stops at age 33. Check every bout by hand in older people.

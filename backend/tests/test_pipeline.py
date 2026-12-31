@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from app.adapters.firestore_repo import COLLECTIONS
 from app.config import Normalisation, get_settings
+from app.domain.calibration_capture import TaskBlock, parse_calibration_csv
 from app.domain.features import extract_freq72
 from app.domain.normalisation import (
     ReferenceStatistics,
@@ -23,7 +25,14 @@ from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.windowing import MODEL_SAMPLES, ModelWindows
 from app.routers import sessions as sessions_module
 from app.serving.onnx_predictor import load_ensemble
-from app.serving.pipeline import SLICE_WINDOWS, predict_session, reference_statistics
+from app.serving.pipeline import (
+    AGREEMENT_WINDOWS,
+    SLICE_WINDOWS,
+    calibration_agreement,
+    predict_session,
+    reference_statistics,
+)
+from app.serving.predictor import CLASSES
 from tests.test_session_integrity import segmented  # noqa: F401  (fixture)
 from tests.test_sessions import _fake_ensemble  # noqa: F401  (autouse fixture)
 
@@ -123,3 +132,37 @@ def test_blending_is_off_by_default_and_uses_the_calibration_when_on(segmented, 
     assert client.post(f"/v1/sessions/{sid}/segment").status_code == 200
     assert used == [1]
     assert store.get(COLLECTIONS.SESSIONS, sid)["normalisation"] == "blend"
+
+
+class _AlwaysNames:
+    """Stands in for the models: calls every window the same movement, and counts them."""
+
+    def __init__(self, task: str) -> None:
+        self.task, self.seen = task, 0
+
+    def predict(self, features, envelopes):
+        assert features.shape[1:] == (72,) and envelopes.shape[1:] == (9, 480)
+        self.seen = len(features)
+        probabilities = np.zeros((len(features), 4))
+        probabilities[:, CLASSES.index(self.task)] = 1.0
+        return SimpleNamespace(probabilities=probabilities)
+
+
+def test_agreement_counts_every_movement_alike_however_long():
+    long, short = RNG.normal(size=(240 * 100, 9)), RNG.normal(size=(240 * 25, 9))
+    too_short = TaskBlock("DNS", RNG.normal(size=(MODEL_SAMPLES - 1, 9)))
+    blocks = [TaskBlock("WAK", long), too_short, TaskBlock("UPS", short), TaskBlock("rest", long)]
+    models = _AlwaysNames("WAK")
+    assert calibration_agreement(blocks, models) == 0.5
+    assert models.seen == AGREEMENT_WINDOWS + 24
+
+
+@pytest.mark.skipif(
+    not (ARTEFACTS / "svm_freq72.onnx").exists(), reason="ONNX artefacts not present"
+)
+def test_the_real_models_agree_with_the_demo_calibration_until_its_channels_are_mixed_up():
+    demo = next((ARTEFACTS / "demo").glob("*calibration.csv.gz")).read_bytes()
+    blocks, ensemble = parse_calibration_csv(demo), load_ensemble(ARTEFACTS)
+    mixed = [TaskBlock(b.task, b.signal[:, ::-1].copy()) for b in blocks]
+    assert calibration_agreement(blocks, ensemble) > 0.8
+    assert calibration_agreement(mixed, ensemble) < 0.6

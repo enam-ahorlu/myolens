@@ -186,6 +186,8 @@ export interface CalibrationOut {
   ood_flag: boolean;
   active: boolean;
   signal_warnings: SignalWarningOut[];
+  /** Share of the calibration the models name correctly, 0 to 1. `null` when it was not measured. */
+  agreement: number | null;
 }
 
 // ---- Sessions, segmentation (D1-D8) --------------------------------------------------------
