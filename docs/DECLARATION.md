@@ -60,7 +60,8 @@ healthy adults under ethics approval **SIAT-IRB-210315-H0555**. No data from thi
 users forms part of it.
 
 The dataset's second corpus used in the thesis, ENABL3S, is **not** shipped: at seven channels
-and 1 kHz it violates this application's montage contract. That exclusion is deliberate and is
+and 1 kHz it violates this application's montage contract. Since version 3.0.0 the models learn from it and
+from three other public datasets, none of them shipped (ADR-011). That exclusion is deliberate and is
 evidence that the contract is enforced rather than declared.
 
 ## 5. Third-party components

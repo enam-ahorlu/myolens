@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 INTENDED_USE_STATEMENT = (
     "Not a medical device. MyoLens proposes a segmentation for a clinician to review and "
     "correct. It is not for diagnosis, treatment, or clinical decision-making. The model was "
-    "developed on 40 healthy adults and has not been validated on any clinical population. "
+    "developed on healthy adults only and has not been validated on any clinical population. "
     "Amplitudes are normalised to this participant's own calibration (%CAL) and are not "
     "comparable across sessions."
 )

@@ -24,7 +24,7 @@ describe("the intended-use banner", () => {
 
   it("names the population the model was developed on", () => {
     render(<IntendedUseBanner />);
-    expect(screen.getByRole("note")).toHaveTextContent(/40 healthy adults/i);
+    expect(screen.getByRole("note")).toHaveTextContent(/developed on healthy adults only and have not been validated/i);
   });
 
   it("says amplitudes are not comparable across sessions", () => {

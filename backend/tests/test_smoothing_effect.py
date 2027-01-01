@@ -245,7 +245,8 @@ def test_d6_leaves_roughly_one_bout_per_true_bout(measurement):
     """Fragments per true bout is the metric a reviewer feels directly."""
     frag_u = _mean(measurement, "unsmoothed", "fragments_per_true_bout")
     frag_s = _mean(measurement, "smoothed", "fragments_per_true_bout")
-    assert frag_u > 4.0, f"baseline should be badly over-segmented; got {frag_u:.2f}"
+    # Relative to the baseline, which improves with the models: 4.03 before ADR-011, 3.75 with it.
+    assert frag_s < 0.5 * frag_u, f"D6 should halve it at least; got {frag_u:.2f} -> {frag_s:.2f}"
     assert frag_s < 2.0, f"D6 should land near one bout per true bout; got {frag_s:.2f}"
 
 

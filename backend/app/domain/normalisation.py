@@ -1,7 +1,7 @@
 """Transductive, whole-session normalisation (ADR-003, MODEL_CARD.md §5).
 
 Neither ONNX graph performs normalisation internally, and no fitted normaliser ships with
-them — the thesis's headline 0.858 macro-F1, and MyoLens's 0.935, come from the *transductive*
+them — the thesis's headline 0.858 macro-F1, and MyoLens's 0.930, come from the *transductive*
 regime, where every recording (including held-out ones) is standardised by its own statistics.
 MyoLens reproduces that condition by computing statistics from the assessment session itself, over
 the whole uploaded recording (ADR-003). ``MYOLENS_NORMALISATION=blend`` blends them equally with
