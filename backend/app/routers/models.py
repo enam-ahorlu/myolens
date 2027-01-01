@@ -21,11 +21,12 @@ from app.serving.onnx_predictor import CLASSES, get_ensemble
 
 router = APIRouter(tags=["operations"])
 
-#: Not derivable from the manifest, which records only held-out figures. 0.935 is the soft-vote
-#: ensemble on 500 ms windows under transductive per-subject normalisation, LOSO over 40 subjects
-#: (ADR-009) -- the configuration this service serves. The thesis's figures used 250 ms windows:
-#: 0.858 in the same regime, and 0.817 under causal normalisation, which MyoLens does not use.
-LOSO_TRANSDUCTIVE_MACRO_F1 = 0.935
+#: Not derivable from the manifest, which records only held-out figures. 0.930 is the soft-vote
+#: ensemble on 500 ms windows under transductive per-subject normalisation, over 40 subjects left
+#: out in groups of eight (ADR-011) -- the recipe this service serves. The thesis's figures used
+#: 250 ms windows: 0.858 in the same regime, and 0.817 under causal normalisation, which MyoLens
+#: does not use.
+LOSO_TRANSDUCTIVE_MACRO_F1 = 0.930
 LOSO_CAUSAL_MACRO_F1 = 0.817
 
 #: ADR-006, off by default: 250 ms windows, statistics blended with the calibration.
@@ -40,8 +41,8 @@ INTENDED_USE_STATEMENT = (
     "tasks, which the operator reviews and corrects, and then reports task-conditioned muscle "
     "activation and co-activation metrics computed on the approved segmentation.\n\n"
     "MyoLens is not a medical device and is not intended for diagnosis, treatment, or clinical "
-    "decision-making. Its classification model was developed on recordings from 40 healthy "
-    "adults (SIAT-LLMD; Wei et al., 2023) and has not been validated on any clinical "
+    "decision-making. Its classification models were developed on recordings from healthy "
+    "adults in five public datasets and have not been validated on any clinical "
     "population. It is intended for able-bodied and mildly-impaired ambulatory adults, using "
     "the specified nine-channel unilateral lower-limb montage only.\n\n"
     "Amplitude metrics are normalised to the participant's own within-session calibration "
@@ -131,13 +132,12 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
     p95 = ood.get("training_pool_self_distance", {}).get("p95")
     return [
         "Level walking (WAK), stair ascent (UPS) and stair descent (DNS) are the harder classes, "
-        "at 0.91 to 0.92 F1 against 0.99 for sit to stand. Descent is recognised least often: 90% "
-        "of its windows, the rest spread over the other three. Bouts "
+        "at 0.90 to 0.92 F1 against 0.99 for sit to stand. Bouts "
         "without a clear lead are flagged for review rather than trusted outright.",
         f"Bouts whose movement leads the next most likely one by less than {settings.review_lead} "
         "in probability are surfaced first for review, before any metric is computed on them. In a "
-        "test on continuous sessions this caught 62% of the wrong bouts, so an unflagged bout can "
-        "still be wrong.",
+        "test on other laboratories' sessions this caught 82% of the wrong bouts, so an unflagged "
+        "bout can still be wrong.",
         "Segmentation is refused outright beyond the Mahalanobis out-of-distribution threshold "
         f"({settings.ood_threshold})"
         + (
@@ -146,9 +146,9 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
             else ""
         )
         + " -- a recording unlike anything the model trained on is rejected, not guessed at.",
-        "The model was developed on 40 healthy adults (SIAT-LLMD) under a single montage and "
-        "has not been validated on any clinical or impaired-gait population; reported accuracy "
-        "does not describe performance outside that cohort.",
+        "The models were developed on healthy adults only. All nine muscles come from one dataset "
+        "(SIAT-LLMD, 37 people); four others add continuous sessions with four to six of them. "
+        "They have not been validated on any clinical or impaired-gait population.",
         "There is no rest class. Rest appears in the training data only within the sit-to-stand "
         "recordings, where it is 86.5% of windows, so sitting or standing still is usually "
         "labelled sit to stand. Exclude those bouts, or read their duration with care.",
@@ -203,9 +203,9 @@ def current_model_card() -> ModelCardResponse:
             LosoRegime(
                 regime="transductive",
                 label=(
-                    "Leave-one-subject-out over 40 subjects, normalisation statistics computed "
-                    "over the whole recording being analysed, every window scored. The models "
-                    "see 500 ms around each window; with the thesis's 250 ms the figure was 0.858."
+                    "40 subjects, left out of training in groups of eight, normalisation "
+                    "statistics computed over the whole recording, every window scored. Each "
+                    "recording holds one movement, so sessions with changes score differently."
                 ),
                 macro_f1=LOSO_TRANSDUCTIVE_MACRO_F1,
                 n_subjects=40,

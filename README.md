@@ -18,8 +18,8 @@ The classifier is infrastructure. The metrics are the product. The human is in t
 > and co-activation metrics computed on the approved segmentation.
 >
 > MyoLens is **not a medical device** and is **not intended for diagnosis, treatment, or clinical
-> decision-making.** Its classification model was developed on recordings from 40 healthy adults
-> (SIAT-LLMD; Wei et al., 2023) and has not been validated on any clinical population. It is
+> decision-making.** Its classification models were developed on recordings from healthy adults in
+> five public datasets and have not been validated on any clinical population. It is
 > intended for able-bodied and mildly-impaired ambulatory adults, using the specified nine-channel
 > unilateral lower-limb montage only.
 >
@@ -29,7 +29,7 @@ The classifier is infrastructure. The metrics are the product. The human is in t
 
 ## Why the human is in the loop
 
-The serving ensemble reaches a macro-F1 of **0.935** on single windows (leave-one-subject-out,
+The serving ensemble reaches a macro-F1 of **0.930** on single windows (people left out of training,
 n = 40, transductive normalisation). That is good enough to propose a segmentation and wrong often
 enough that no metric should be computed from it unreviewed. Five behaviours enforce that and
 are **never** removed:
@@ -125,6 +125,8 @@ npm run dev
 
 SIAT-LLMD (Wei et al., 2023, *Scientific Data* 10:358, doi:10.1038/s41597-023-02263-3),
 released under CC0 1.0 Universal. 40 healthy adults, ethics approval SIAT-IRB-210315-H0555.
+The models also learn from ENABL3S, MyPredict 1 and 3, and Camargo et al.; see section 3 of the
+[model card](docs/MODEL_CARD.md). Only SIAT-LLMD recordings are in this repository.
 No data from this application's users forms part of it.
 
 ## Declaration

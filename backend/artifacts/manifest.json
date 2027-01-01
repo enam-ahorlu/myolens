@@ -1,5 +1,5 @@
 {
-  "created_utc": "2026-12-29T13:06:36Z",
+  "created_utc": "2027-01-01T12:26:01Z",
   "labels": [
     "DNS",
     "STDUP",
@@ -173,12 +173,12 @@
     "note": "Inference and the reference outputs are computed on CPU because Cloud Run serves on CPU. Reported holdout figures are therefore the figures the deployed model produces."
   },
   "inputs": {
-    "note": "Cut from the SIAT-LLMD recordings with the same windows, labels, filters and features as before, 960 samples per window. Script: final_models.py, which calls the thesis's prepare_deployment_artifacts.py functions."
+    "note": "24,000 slices of 500 ms at 1920 Hz from five public datasets (ADR-011). Channels that a recording lacks are zero after scaling. Script: final_nine.py, which calls the thesis's prepare_deployment_artifacts.py functions."
   },
   "models": {
     "svm": {
       "file": "svm_freq72.onnx",
-      "sha256": "6f1be9ad80a8dc03e24c602e051acdd391a4c36b4490b03da167b1059d8a622c",
+      "sha256": "de482232b7c7c904743cbdd0005daf8fdf4c6cc3f92fe4e6a324788e65bd5add",
       "params": {
         "kernel": "rbf",
         "C": 1.0,
@@ -195,16 +195,16 @@
         "dtype": "float32",
         "expects": "per-session z-scored Freq-72 features"
       },
-      "fit_seconds": 42.0,
+      "fit_seconds": 77.9,
       "holdout": {
-        "macro_f1": 0.8347752312137323,
-        "balanced_acc": 0.8323730444898931,
+        "macro_f1": 0.8369123468272763,
+        "balanced_acc": 0.8394202814594452,
         "n_windows": 1983
       }
     },
     "resnet_se_cd": {
       "file": "resnet_se_cd.onnx",
-      "sha256": "21430eadcf5e2b8826f7b54d40333eb387bd97b3f606680e60c3cdf39f3a7ea9",
+      "sha256": "719200605c5d6ac497786f2d56dfab61e5206ffb4323057169714c47dd9a111e",
       "params": {
         "arch": "EMGResNet1D",
         "use_se": true,
@@ -218,12 +218,19 @@
         "chandrop_p": 0.2,
         "chandrop_rescaling": false,
         "val_subjects": [
+          1,
           5,
-          16,
-          20,
-          29,
-          33,
-          39
+          12,
+          15,
+          21,
+          26,
+          34,
+          37,
+          "190",
+          "192",
+          "MP103",
+          "MP107",
+          "MP308"
         ]
       },
       "input": {
@@ -240,10 +247,10 @@
         "name": "logits",
         "note": "apply softmax in the service"
       },
-      "fit_seconds": 74.1,
+      "fit_seconds": 108.7,
       "holdout": {
-        "macro_f1": 0.9311271930926681,
-        "balanced_acc": 0.9361376177601927,
+        "macro_f1": 0.9188832385946527,
+        "balanced_acc": 0.9165055491401102,
         "n_windows": 1983
       }
     }
@@ -256,14 +263,14 @@
     "rule": "unweighted arithmetic mean of probability vectors, then argmax",
     "reference": "ensemble_v2_combine.soft_vote with weights=None",
     "holdout": {
-      "macro_f1": 0.9294110530871188,
-      "balanced_acc": 0.928435815473247,
+      "macro_f1": 0.936480870180475,
+      "balanced_acc": 0.9319779569124944,
       "n_windows": 1983
     }
   },
   "reference_outputs": {
     "file": "reference_outputs.npz",
-    "sha256": "9e0d3cc8f8e1b99f317d9f7426463f9382bc36ec9cedc8253859543af824ad9e",
+    "sha256": "5709352b020a35ed065d4b463a0f187997bd94a6b09b4a9c2c360a5f2bae0738",
     "n_windows": 200
   },
   "ood_guard": {
@@ -295,6 +302,29 @@
         "max": 19.116232364191223
       }
     },
-    "note": "Computed in the same run as the models. app/config.py's ood_threshold=12.0 is close to the training pool's 95th percentile."
+    "note": "Unchanged from version 2.0.0: the distance is measured to the same 37 SIAT-LLMD people, all nine channels. app/config.py's ood_threshold=12.0 is close to the training pool's 95th percentile."
+  },
+  "training_sets": {
+    "SIAT-LLMD": {
+      "people": 37,
+      "slices": 12000,
+      "channels": 9,
+      "note": "half of the slices cut down to the channels of one of the other sets"
+    },
+    "ENABL3S": {
+      "people": 10,
+      "slices": 4000,
+      "channels": 5
+    },
+    "MyPredict 1 and 3": {
+      "people": 20,
+      "slices": 4000,
+      "channels": 4
+    },
+    "Camargo": {
+      "people": 22,
+      "slices": 4000,
+      "channels": 6
+    }
   }
-}
+}

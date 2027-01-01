@@ -76,7 +76,7 @@ def test_the_card_reports_the_loso_figures_with_their_regimes_named():
 
     regimes = {r["regime"]: r for r in body["loso_accuracy"]}
     assert set(regimes) == {"transductive", "causal"}
-    assert regimes["transductive"]["macro_f1"] == 0.935
+    assert regimes["transductive"]["macro_f1"] == 0.930
     assert regimes["causal"]["macro_f1"] == 0.817
     assert all(r["n_subjects"] == 40 for r in regimes.values())
 
