@@ -1,6 +1,6 @@
 # Model Card: MyoLens Movement Segmentation Ensemble
 
-**Version** `3.0.0` · **Built** 2027-01-01T12:26:01Z · **Status** verified, not clinically validated
+**Version** `3.1.0` · **Built** 2027-01-01T17:35:05Z · **Status** verified, not clinically validated
 
 ---
 
@@ -10,8 +10,8 @@ A two-member soft-vote ensemble that assigns one of four lower-limb movement cla
 
 | Member | File | SHA-256 (first 16) | Size |
 |---|---|---|---|
-| SVM (Freq-72, RBF) | `svm_freq72.onnx` | `de482232b7c7c904` | 4,482 KB |
-| ResNet-SE + channel dropout | `resnet_se_cd.onnx` | `719200605c5d6ac4` | 133 KB |
+| SVM (Freq-72, RBF) | `svm_freq72.onnx` | `38234cba73e463f9` | 4,917 KB |
+| ResNet-SE + channel dropout | `resnet_se_cd.onnx` | `a5a8caa79024c849` | 133 KB |
 | ResNet external weights | `resnet_se_cd.onnx.data` | | 2,170 KB |
 
 **Both ResNet files must be deployed together.** The `.onnx` holds the graph; the weights live in the sidecar `.data`. Shipping one without the other fails at load time.
@@ -39,7 +39,7 @@ A two-member soft-vote ensemble that assigns one of four lower-limb movement cla
 
 ## 3. Training data
 
-24,000 windows of 500 ms from healthy adults in five public datasets (ADR-011). Only SIAT-LLMD has all nine muscles. A muscle that a recording lacks is zero after scaling, and half of the SIAT-LLMD windows are cut down to another set's muscles.
+26,400 windows of 500 ms from healthy adults in six public datasets (ADR-011, ADR-012). Only SIAT-LLMD has all nine muscles. A muscle that a recording lacks is zero after scaling, and half of the SIAT-LLMD windows are cut down to another set's muscles.
 
 | Dataset | People | Windows | Muscles used | Licence |
 |---|---|---|---|---|
@@ -47,8 +47,9 @@ A two-member soft-vote ensemble that assigns one of four lower-limb movement cla
 | ENABL3S (Hu et al., 2018, doi:10.6084/m9.figshare.5362627) | 10 | 4,000 | 5 | none stated on its page |
 | MyPredict 1 and 3 (Schulte, 4TU.ResearchData, MyPredict 1: doi:10.4121/20418720) | 10 and 10 | 4,000 | 4 | CC BY 4.0 |
 | Camargo et al. (2021, Mendeley Data, fcgm3chfff, k9kvm5tn3f, jj3r5f9pnf) | 22 | 4,000 | 6 | CC BY 4.0 |
+| Van Criekinge et al. (2023, doi:10.1038/s41597-023-02767-y), able-bodied people of 50 and over, walking only | 45 | 2,400 | 4 | CC0 1.0 |
 
-The four continuous datasets were cut into windows, filtered and scaled. Their recordings are not in this repository.
+The five other datasets were cut into windows, filtered and scaled. Their recordings are not in this repository.
 
 **SIAT-LLMD**. Wei, W., Tan, F., Zhang, H., Mao, H., Fu, M., Samuel, O. W., & Li, G. (2023). Surface electromyogram, kinematic, and kinetic dataset of lower limb walking for movement intent recognition. *Scientific Data*, 10, 358. https://doi.org/10.1038/s41597-023-02263-3
 
@@ -56,7 +57,7 @@ The four continuous datasets were cut into windows, filtered and scaled. Their r
 - Licence **CC0 1.0 Universal**, a public-domain dedication. Redistribution is unrestricted and attribution is not legally required; it is given here as a matter of academic practice and to satisfy examination Rule 6.
 - 26,347 windows in the whole dataset, across the four classes: STDUP 14,686 (55.7%), UPS 4,550, DNS 4,069, WAK 3,042
 
-**Split.** Trained on **37 SIAT-LLMD subjects** and everyone in the other datasets above (MyPredict 1 and 3 may share people). Subjects **10, 13 and 22** were held out entirely and never contributed to training, validation or model selection. The thesis identifies one of the three as among the hardest, one among the easiest and one middling. Thirteen of the people trained on formed the deep model's early-stopping validation set (listed in `manifest.json`).
+**Split.** Trained on **37 SIAT-LLMD subjects** and everyone in the other datasets above (MyPredict 1 and 3 may share people). Subjects **10, 13 and 22** were held out entirely and never contributed to training, validation or model selection. The thesis identifies one of the three as among the hardest, one among the easiest and one middling. Twenty of the people trained on formed the deep model's early-stopping validation set (listed in `manifest.json`).
 
 ---
 
@@ -115,24 +116,24 @@ Subjects 10, 13, 22 · n = 1,983 windows · computed on CPU, the serving device.
 
 | Model | Macro-F1 | Balanced accuracy |
 |---|---|---|
-| SVM Freq-72 | 0.8369 | 0.8394 |
-| ResNet-SE+CD | 0.9189 | 0.9165 |
-| **Soft-vote ensemble** | **0.9365** | **0.9320** |
+| SVM Freq-72 | 0.8366 | 0.8402 |
+| ResNet-SE+CD | 0.9355 | 0.9313 |
+| **Soft-vote ensemble** | **0.9510** | **0.9472** |
 
 **n = 3 subjects. This is indicative, not a substitute for the figure over 40 subjects below.** With a ~29 percentage-point spread in per-subject difficulty, three subjects cannot characterise the distribution.
 
 ### Subjects left out (n = 40)
 
-| Configuration | Version 3.0.0, served | Version 2.0.0 | 250 ms, the thesis |
+| Configuration | Version 3.1.0, served | Version 2.0.0 | 250 ms, the thesis |
 |---|---|---|---|
-| SVM Freq-72, per-subject norm | 0.807 | 0.827 | 0.777 |
-| ResNet-SE+CD | 0.925 | 0.935 | 0.840 |
-| **Soft-vote ensemble, transductive** | **0.930** | 0.935 | 0.858 |
+| SVM Freq-72, per-subject norm | 0.806 | 0.827 | 0.777 |
+| ResNet-SE+CD | 0.913 | 0.935 | 0.840 |
+| **Soft-vote ensemble, transductive** | **0.918** | 0.935 | 0.858 |
 | Soft-vote ensemble, causal 100-window buffer | not measured | not measured | 0.817 |
 
-Single windows, without the clean-up. Version 3.0.0 was tested at 1000 Hz with people left out in groups of eight, the other two one at a time; in the same set-up version 2.0.0's recipe scores 0.932. The network figures are the mean of two or three seeds. In SIAT-LLMD each recording holds one movement, so on continuous sessions the gain from 500 ms is smaller: 1.9 and 3.8 points on two other datasets, with the clean-up (ADR-009).
+Single windows, without the clean-up. Version 3.1.0 was tested with people left out in groups of eight and two seeds, the other two one at a time, so the columns are not fully alike. In the same test the recipe of version 3.0.0 scores 0.924. MyoLens showed 0.930 for it, from an earlier test at 1000 Hz with three seeds, where version 2.0.0's recipe scored 0.932. In SIAT-LLMD each recording holds one movement, so on continuous sessions the gain from 500 ms is smaller: 1.9 and 3.8 points on two other datasets, with the clean-up (ADR-009).
 
-**0.930 is the figure MyoLens reports**, because whole-session transductive normalisation is the regime MyoLens actually runs in. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
+**0.918 is the figure MyoLens reports**, because whole-session transductive normalisation is the regime MyoLens actually runs in. **0.817 is the figure a real-time wearable would see**, and it is quoted alongside so no reader assumes the number transfers to a device. Reporting the causal figure here would understate the system, which is no more honest than overstating it.
 
 ### Continuous sessions from another laboratory
 
@@ -145,6 +146,8 @@ The served recipe, with the judged dataset left out of training, its own four to
 | Camargo | 22 | 0.871 | 0.968 | 1.5% | 8.4% |
 
 **One rule of the first test failed.** Against the same training without the continuous recordings, the gain was 16.6 points on ENABL3S and 6.4 on MyPredict 3, but only 0.3 on Camargo, where 1.5 was asked (ADR-011). The gain with all nine muscles in a continuous session is not known, because no public recording has them.
+
+**Version 3.1.0 on the same datasets.** Older walkers were added to the training data (ADR-012). On a part of each dataset (12 circuits, 2 trials, or every third recording per person; two seeds) the recipe scores 0.771, 0.872 and 0.973 in the order of the table, against 0.751, 0.876 and 0.967 for the recipe of version 3.0.0 on the same parts.
 
 ### Continuous sessions from the same laboratory (two datasets)
 
@@ -166,10 +169,10 @@ The calibration page shows how much of a calibration the models name correctly, 
 
 ### Known failure modes
 
-- **Walking is recognised less well in older people.** On 30-second treadmill recordings from another laboratory, version 3.0.0 labelled 99.7% of the time as walking in 70 adults aged 20 to 38, and 87% in 70 people aged 65 to 84 (81% in the men, 92% in the women). Version 2.0.0 gave 97% and 79%. The missed time is nearly all labelled stairs up. Walking speed did not explain it. Those sessions held only walking and two channels were filled by a neighbouring sensor, for both groups alike. Check every bout by hand in older people.
-- **Stroke survivors' walking is recognised less well.** The served models have not been tested on patients, because no public recordings hold all nine channels. Six-channel models built the same way, trained on 10 healthy adults and tested on another laboratory's overground walking, labelled 90% of the time as walking on the affected leg of 44 stroke survivors and 88% on the other leg, against 99% in 45 able-bodied people aged 50 and over. The people who needed physical support to walk scored lowest, at 84%. The wrong labels were stairs up and stairs down. Stairs and sit-to-stand are untested in patients.
-- **A second test of age found no gap.** The same six-channel models scored 99% in 28 able-bodied people aged 65 and over and 100% in 27 under 40. So the gap above may come from the served models' own training data or from that treadmill set-up, and the advice to check older people's bouts by hand stands.
-- **Stairs and level walking are the harder classes**, at 0.90 to 0.92 F1 against 0.99 for sit-to-stand on SIAT-LLMD.
+- **Walking is recognised less well in older people.** On 30-second treadmill recordings from another laboratory, version 3.1.0 labels 99.9% of the time as walking in 70 adults aged 20 to 38, and 93% in 70 people aged 65 to 84 (91% in the men, 96% in the women). Version 3.0.0 gave 99.7% and 87%, version 2.0.0 97% and 79% (ADR-012). The missed time is mostly labelled stairs up. Walking speed did not explain the gap. Those sessions held only walking and two channels were filled by a neighbouring sensor, for both groups alike. Older people's stairs and sit-to-stand are untested. Check every bout by hand in older people.
+- **Stroke survivors' walking is recognised less well.** In recordings with four of the nine muscles, overground, the served models label 96% of the time as walking on the affected leg of 44 stroke survivors, and as much on the other leg (version 3.0.0: 91% on both). In those who need a helping hand to walk it was 91% on the affected leg, as the mean of two training runs. Healthy older people from the same laboratory are in the training data, so part of this gain may come from the laboratory. Stairs and sit-to-stand are untested in patients. Training on stroke survivors themselves was tried and dropped: their recordings hold only walking, and stairs got worse in healthy people.
+- **A second test of age found no gap.** Six-channel models trained on 10 healthy adults scored 99% in 28 able-bodied people aged 65 and over and 100% in 27 under 40. So the gap above may come from the training data of the version then served or from that treadmill set-up, and the advice to check older people's bouts by hand stands.
+- **Stairs and level walking are the harder classes**, at 0.89 to 0.90 F1 against 0.99 for sit-to-stand on SIAT-LLMD.
 - **Subject difficulty is a property of the data, not the model**, the same subjects are hard for every model tried (cross-model correlation r = 0.74–0.83). MyoLens surfaces a predicted-difficulty band from the OOD distance for this reason.
 - **Per-window classification alone produces physiologically impossible transitions.** MyoLens averages the probabilities of nine neighbouring windows, applies a 5-window majority vote and joins bouts under 0.75 s to a neighbour before constructing bouts (ADR-007). This layer is not part of the model.
 - **Sit-to-stand is 55.7% of the SIAT-LLMD windows.** Its high score is not imbalance inflation, precision and recall are both high and closely matched, and downsampling it by 74% moved its F1 by under 1.2 pp.
@@ -206,7 +209,7 @@ Seed 42 throughout. `cudnn.deterministic = True`, `cudnn.benchmark = False`, wit
 
 **Channel dropout, p = 0.2**, applied to training batches only, per sample and per channel, broadcast across all 480 points. **There is deliberately no `1/(1-p)` rescaling**, surviving channels are not scaled up, so training-time input energy sits about 20% below inference-time. This looks like a defect and is not: it is the configuration under which the thesis's 84.0% was obtained, and changing it would invalidate the comparison.
 
-Version 3.0.0 was made by `final_nine.py`, with the same functions. Version 2.0.0 was made by `final_models.py`, which calls the training and export functions of the thesis's `prepare_deployment_artifacts.py` on 500 ms windows. Version 1.0.0: `python prepare_deployment_artifacts.py --root . --out <dir>` in the thesis environment, then `verify_onnx_equivalence.py --artifacts <dir>` in the 3.12 environment.
+Version 3.1.0 was made by `older_train.py` and version 3.0.0 by `final_nine.py`, with the same functions. Version 2.0.0 was made by `final_models.py`, which calls the training and export functions of the thesis's `prepare_deployment_artifacts.py` on 500 ms windows. Version 1.0.0: `python prepare_deployment_artifacts.py --root . --out <dir>` in the thesis environment, then `verify_onnx_equivalence.py --artifacts <dir>` in the 3.12 environment.
 
 ---
 

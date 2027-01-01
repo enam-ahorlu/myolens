@@ -1,5 +1,5 @@
 {
-  "created_utc": "2027-01-01T12:26:01Z",
+  "created_utc": "2027-01-01T17:35:05Z",
   "labels": [
     "DNS",
     "STDUP",
@@ -173,12 +173,12 @@
     "note": "Inference and the reference outputs are computed on CPU because Cloud Run serves on CPU. Reported holdout figures are therefore the figures the deployed model produces."
   },
   "inputs": {
-    "note": "24,000 slices of 500 ms at 1920 Hz from five public datasets (ADR-011). Channels that a recording lacks are zero after scaling. Script: final_nine.py, which calls the thesis's prepare_deployment_artifacts.py functions."
+    "note": "26,400 slices of 500 ms at 1920 Hz from six public datasets (ADR-011, ADR-012). Channels that a recording lacks are zero after scaling. Script: older_train.py, which calls the thesis's prepare_deployment_artifacts.py functions."
   },
   "models": {
     "svm": {
       "file": "svm_freq72.onnx",
-      "sha256": "de482232b7c7c904743cbdd0005daf8fdf4c6cc3f92fe4e6a324788e65bd5add",
+      "sha256": "38234cba73e463f99f3bf64231464e703e5e83d4ce0a2acfd1ee2dcf0078e28a",
       "params": {
         "kernel": "rbf",
         "C": 1.0,
@@ -195,16 +195,16 @@
         "dtype": "float32",
         "expects": "per-session z-scored Freq-72 features"
       },
-      "fit_seconds": 77.9,
+      "fit_seconds": 99,
       "holdout": {
-        "macro_f1": 0.8369123468272763,
-        "balanced_acc": 0.8394202814594452,
+        "macro_f1": 0.8365908738932956,
+        "balanced_acc": 0.8401956656194309,
         "n_windows": 1983
       }
     },
     "resnet_se_cd": {
       "file": "resnet_se_cd.onnx",
-      "sha256": "719200605c5d6ac497786f2d56dfab61e5206ffb4323057169714c47dd9a111e",
+      "sha256": "a5a8caa79024c8490eacecd59d503602cc66afa39c0eae1c80abb99a2c9d95f0",
       "params": {
         "arch": "EMGResNet1D",
         "use_se": true,
@@ -218,19 +218,26 @@
         "chandrop_p": 0.2,
         "chandrop_rescaling": false,
         "val_subjects": [
-          1,
           5,
-          12,
           15,
-          21,
-          26,
-          34,
-          37,
+          23,
+          31,
+          35,
+          "188",
           "190",
           "192",
-          "MP103",
-          "MP107",
-          "MP308"
+          "MP101",
+          "MP304",
+          "MP308",
+          "MP310",
+          "AB12",
+          "AB23",
+          "VC010",
+          "VC015",
+          "VC016",
+          "VC019",
+          "VC026",
+          "VC056"
         ]
       },
       "input": {
@@ -247,10 +254,10 @@
         "name": "logits",
         "note": "apply softmax in the service"
       },
-      "fit_seconds": 108.7,
+      "fit_seconds": 93,
       "holdout": {
-        "macro_f1": 0.9188832385946527,
-        "balanced_acc": 0.9165055491401102,
+        "macro_f1": 0.9355456030280334,
+        "balanced_acc": 0.931303794198952,
         "n_windows": 1983
       }
     }
@@ -263,14 +270,14 @@
     "rule": "unweighted arithmetic mean of probability vectors, then argmax",
     "reference": "ensemble_v2_combine.soft_vote with weights=None",
     "holdout": {
-      "macro_f1": 0.936480870180475,
-      "balanced_acc": 0.9319779569124944,
+      "macro_f1": 0.9509890657675035,
+      "balanced_acc": 0.9472315252627093,
       "n_windows": 1983
     }
   },
   "reference_outputs": {
     "file": "reference_outputs.npz",
-    "sha256": "5709352b020a35ed065d4b463a0f187997bd94a6b09b4a9c2c360a5f2bae0738",
+    "sha256": "8743ff953af564e0738521a3b318f86e8a021ea1c56ee4acab27b8357d657eff",
     "n_windows": 200
   },
   "ood_guard": {
@@ -302,7 +309,7 @@
         "max": 19.116232364191223
       }
     },
-    "note": "Unchanged from version 2.0.0: the distance is measured to the same 37 SIAT-LLMD people, all nine channels. app/config.py's ood_threshold=12.0 is close to the training pool's 95th percentile."
+    "note": "Unchanged since version 2.0.0: the distance is measured to the same 37 SIAT-LLMD people, all nine channels. app/config.py's ood_threshold=12.0 is close to the training pool's 95th percentile."
   },
   "training_sets": {
     "SIAT-LLMD": {
@@ -325,6 +332,12 @@
       "people": 22,
       "slices": 4000,
       "channels": 6
+    },
+    "Van Criekinge": {
+      "people": 45,
+      "slices": 2400,
+      "channels": 4,
+      "note": "able-bodied, aged 50 and over, walking only"
     }
   }
 }

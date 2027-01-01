@@ -21,12 +21,12 @@ from app.serving.onnx_predictor import CLASSES, get_ensemble
 
 router = APIRouter(tags=["operations"])
 
-#: Not derivable from the manifest, which records only held-out figures. 0.930 is the soft-vote
+#: Not derivable from the manifest, which records only held-out figures. 0.918 is the soft-vote
 #: ensemble on 500 ms windows under transductive per-subject normalisation, over 40 subjects left
 #: out in groups of eight (ADR-011) -- the recipe this service serves. The thesis's figures used
 #: 250 ms windows: 0.858 in the same regime, and 0.817 under causal normalisation, which MyoLens
 #: does not use.
-LOSO_TRANSDUCTIVE_MACRO_F1 = 0.930
+LOSO_TRANSDUCTIVE_MACRO_F1 = 0.918
 LOSO_CAUSAL_MACRO_F1 = 0.817
 
 #: ADR-006, off by default: 250 ms windows, statistics blended with the calibration.
@@ -42,7 +42,7 @@ INTENDED_USE_STATEMENT = (
     "activation and co-activation metrics computed on the approved segmentation.\n\n"
     "MyoLens is not a medical device and is not intended for diagnosis, treatment, or clinical "
     "decision-making. Its classification models were developed on recordings from healthy "
-    "adults in five public datasets and have not been validated on any clinical "
+    "adults in six public datasets and have not been validated on any clinical "
     "population. It is intended for able-bodied and mildly-impaired ambulatory adults, using "
     "the specified nine-channel unilateral lower-limb montage only.\n\n"
     "Amplitude metrics are normalised to the participant's own within-session calibration "
@@ -133,7 +133,7 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
     p95 = ood.get("training_pool_self_distance", {}).get("p95")
     return [
         "Level walking (WAK), stair ascent (UPS) and stair descent (DNS) are the harder classes, "
-        "at 0.90 to 0.92 F1 against 0.99 for sit to stand. Bouts "
+        "at 0.89 to 0.90 F1 against 0.99 for sit to stand. Bouts "
         "without a clear lead are flagged for review rather than trusted outright.",
         f"Bouts whose movement leads the next most likely one by less than {settings.review_lead} "
         "in probability are surfaced first for review, before any metric is computed on them. In a "
@@ -148,11 +148,11 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
         )
         + " -- a recording unlike anything the model trained on is rejected, not guessed at.",
         "The models were developed on healthy adults only. All nine muscles come from one dataset "
-        "(SIAT-LLMD, 37 people); four others add continuous sessions with four to six of them. "
+        "(SIAT-LLMD, 37 people); five others add continuous sessions with four to six of them. "
         "They have not been validated on any clinical or impaired-gait population.",
-        "Walking is recognised less well in older people: 87% of the time at ages 65 to 84 against "
-        "99.7% at 20 to 38, in treadmill recordings of 140 people. The rest was mostly labelled "
-        "stair ascent. Check every bout by hand in older people.",
+        "Walking is recognised less well in older people: 93% of the time at ages 65 to 84 against "
+        "99.9% at 20 to 38, in treadmill recordings of 140 people. The rest was mostly labelled "
+        "stair ascent, and their stairs are untested. Check every bout by hand in older people.",
         "There is no rest class. Rest appears in the training data only within the sit-to-stand "
         "recordings, where it is 86.5% of windows, so sitting or standing still is usually "
         "labelled sit to stand. Exclude those bouts, or read their duration with care.",
