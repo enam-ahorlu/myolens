@@ -39,6 +39,7 @@ from app.domain.calibration_record import (
     load_active,
     new_calibration_record,
 )
+from app.domain.import_format import ImportFormat
 from app.domain.ood_guard import get_ood_stats
 from app.domain.ownership import load_owned_participant, verify_upload_object
 from app.domain.signal_quality import check_signal
@@ -60,6 +61,8 @@ class CalibrationCreate(BaseModel):
     #: Returned by POST /v1/uploads/sign. Verified -- shape, minting clinician, participant and
     #: byte size -- by verify_upload_object before anything is read from the bucket.
     object_name: str = Field(min_length=1, max_length=512)
+    #: How the file is laid out, when it is an export rather than MyoLens's own format (ADR-013).
+    import_format: ImportFormat | None = None
 
 
 class TaskCalibrationOut(BaseModel):
@@ -142,7 +145,7 @@ def create_calibration(
     # byte ceiling -- all established before a single byte is downloaded.
     verify_upload_object(objects, user, body.object_name, body.participant_id, "calibration")
     csv_bytes = objects.read_bytes(body.object_name)
-    blocks = parse_calibration_csv(csv_bytes)
+    blocks = parse_calibration_csv(csv_bytes, body.import_format)
     capture = analyse_capture(blocks)
 
     assessment = assess(
@@ -203,6 +206,7 @@ def create_calibration(
         else None,
         signal_warnings=tuple(check_signal(np.concatenate([b.signal for b in blocks]))),
         agreement=agreement,
+        import_format=body.import_format,
     )
 
     # C5: supersede, never overwrite. The previous active record is flipped, not deleted.

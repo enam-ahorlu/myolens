@@ -175,7 +175,7 @@ a long recording.
 
 ### 2.6 Assumptions
 
-- Recordings are exported with the exact channel names and order in §3.1.
+- Recordings hold the nine muscles in §3.1, under any column names, with the person able to say which is which.
 - The operator is a trained professional who can recognise a movement task from a signal trace.
 - Accounts are provisioned by an administrator; there is no self-registration.
 - The examiner's browser is a current Chrome, Edge or Firefox.
@@ -209,6 +209,11 @@ is more likely to be a different electrode placement than a typo, and the failur
 is a silently mis-ordered montage: every metric computes cleanly, every number is wrong, and
 nothing in the output looks unusual. Rejection is recoverable in thirty seconds; a silent
 reordering is not recoverable at all, because nobody knows to look.
+
+**Another layout is described, not guessed** (ADR-013, January 2027). A file with other names, another
+order, unit or sampling rate is accepted once the person has said which column holds each muscle.
+MyoLens may suggest the time column, never a muscle, and refuses a file whose headings differ from the
+description. Rates from 1500 to 4000 Hz are converted to 1920 Hz; others are refused.
 
 ENABL3S, the thesis's second corpus, is **not** shipped: seven channels at 1 kHz cannot satisfy
 this contract. That exclusion is evidence the contract is enforced rather than declared.
@@ -341,7 +346,7 @@ marginal cost is near zero.
 | ID | Requirement | Pri | Acceptance |
 |---|---|---|---|
 | D1 | Browser uploads direct to Cloud Storage via V4 signed URL; the API receives an object name | Must | A 100 MB session uploads successfully (CON-1) |
-| D2 | Accept CSV and gzipped CSV; hard cap 10 minutes | Must | Longer → a clear rejection, not a crash. Byte ceilings are checked *before* the object is downloaded and again before it is decompressed, so "not a crash" holds for an oversized or highly-compressed object as well as a long one. A `Time` column that shows a rate other than 1920 Hz (±1%) or a break in the recording, and any missing or non-numeric sample, → 422, `RECORDING_REJECTED`, saying which |
+| D2 | Accept CSV and gzipped CSV; hard cap 10 minutes | Must | Longer → a clear rejection, not a crash. Byte ceilings are checked *before* the object is downloaded and again before it is decompressed, so "not a crash" holds for an oversized or highly-compressed object as well as a long one. A `Time` column that shows a rate other than 1920 Hz (±1%), or outside 1500 to 4000 Hz in a described export (ADR-013), or a break in the recording, and any missing or non-numeric sample, → 422, `RECORDING_REJECTED`, saying which |
 | D3 | **Montage validation** server-side once the object lands | Must | Mismatch → 409, every violation named |
 | D4 | Pipeline: window → Freq-72 → whole-session z-score → ONNX ensemble | Must | The same input twice → byte-identical output |
 | D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted. Every movement counts as performed unless the operator unticks it |

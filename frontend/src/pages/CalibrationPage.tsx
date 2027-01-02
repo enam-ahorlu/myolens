@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, api, type CalibrationOut } from "../lib/api";
+import { ApiError, api, type CalibrationOut, type ImportFormat } from "../lib/api";
 import { CalibrationTiles } from "../components/CalibrationTiles";
 import { Icon } from "../components/Icon";
 import { Loading } from "../components/Loading";
@@ -54,11 +54,11 @@ export function CalibrationPage() {
     loadActive();
   }, [loadActive]);
 
-  async function register(objectName: string) {
+  async function register(objectName: string, format: ImportFormat | null) {
     if (!participantId) return;
     setSubmitNotice(null);
     try {
-      const record = await api.createCalibration(participantId, objectName);
+      const record = await api.createCalibration(participantId, objectName, format);
       setActive(record);
       setSubmitNotice(`Calibration version ${record.version} is saved and in use.`);
     } catch (err) {
@@ -148,8 +148,7 @@ export function CalibrationPage() {
       <section className="card">
         <h2 className="card__title">Upload a calibration</h2>
         <p className="muted">
-          A CSV with the nine muscle columns and a <code>label</code> column naming the movement in
-          each row. Record every movement several times, with breaks between. A new calibration
+          A CSV with the nine muscle columns and a column naming the movement in each row. Record every movement several times, with breaks between. A new calibration
           replaces the current one, which stays on record. <Link to="/help">More about the file</Link>
         </p>
         {submitNotice && <p role="status">{submitNotice}</p>}

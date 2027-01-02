@@ -124,7 +124,7 @@ def test_blending_is_off_by_default_and_uses_the_calibration_when_on(segmented, 
     # With the recording there, the statistics come from it.
     used = []
     stats = reference_statistics([RNG.normal(size=(3000, 9))])
-    monkeypatch.setattr(sessions_module, "parse_calibration_csv", lambda _raw: [])
+    monkeypatch.setattr(sessions_module, "parse_calibration_csv", lambda _raw, _format=None: [])
     monkeypatch.setattr(
         sessions_module, "reference_statistics", lambda _blocks: used.append(1) or stats
     )

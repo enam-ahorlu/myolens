@@ -21,6 +21,7 @@ const getActiveCalibration = vi.fn();
 const checkRecording = vi.fn();
 vi.mock("../lib/checkRecording", () => ({
   checkRecording: (file: File, kind: string) => checkRecording(file, kind),
+  layoutToDescribe: () => Promise.resolve(null),
 }));
 
 vi.mock("../lib/api", async () => {
