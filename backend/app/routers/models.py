@@ -153,6 +153,9 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
         "Walking is recognised less well in older people: 93% of the time at ages 65 to 84 against "
         "99.9% at 20 to 38, in treadmill recordings of 140 people. The rest was mostly labelled "
         "stair ascent, and their stairs are untested. Check every bout by hand in older people.",
+        "Stairs up can be read as walking in a new laboratory. In 119 men recorded on steps only "
+        "10 cm high, 45% of stair ascent was recognised and 36% was called walking. Check "
+        "stair-ascent and walking bouts by hand, above all on low steps.",
         "There is no rest class. Rest appears in the training data only within the sit-to-stand "
         "recordings, where it is 86.5% of windows, so sitting or standing still is usually "
         "labelled sit to stand. Exclude those bouts, or read their duration with care.",
