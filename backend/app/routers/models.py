@@ -121,9 +121,10 @@ def _missing_movement(settings) -> str:
             "before segmenting."
         )
     return (
-        "Accuracy falls when a session lacks a movement: by 7.8 points of macro-F1 over 40 "
-        "subjects, measured with the earlier 250 ms windows. Untick movements that were not "
-        "performed before segmenting."
+        "A recording cut down to a few movements is read less well, because the signal is scaled "
+        "by the session itself. Record the whole session, pauses included: then a missing "
+        "movement cost nothing measurable in 42 people. Untick movements that were not performed "
+        "before segmenting."
     )
 
 
@@ -149,6 +150,9 @@ def _failure_modes(manifest: dict, settings) -> list[str]:
         "The models were developed on healthy adults only. All nine muscles come from one dataset "
         "(SIAT-LLMD, 37 people); four others add continuous sessions with four to six of them. "
         "They have not been validated on any clinical or impaired-gait population.",
+        "Walking is recognised less well in older people: 87% of the time at ages 65 to 84 against "
+        "99.7% at 20 to 38, in treadmill recordings of 140 people. The rest was mostly labelled "
+        "stair ascent. Check every bout by hand in older people.",
         "There is no rest class. Rest appears in the training data only within the sit-to-stand "
         "recordings, where it is 86.5% of windows, so sitting or standing still is usually "
         "labelled sit to stand. Exclude those bouts, or read their duration with care.",
