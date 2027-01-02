@@ -19,6 +19,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.adapters.firestore_repo import COLLECTIONS, DocumentStore
+from app.domain.import_format import ImportFormat
 from app.domain.normalisation import ReferenceStatistics
 from app.domain.signal_quality import SignalWarning
 
@@ -66,6 +67,8 @@ class CalibrationRecord:
     #: Share of the capture the models name correctly, from 0 to 1. ``None`` on older records, on
     #: refused ones, and unless all four movements are calibrated, which is how it was tested.
     agreement: float | None = None
+    #: How the uploaded file is laid out, when it is not in MyoLens's own format (ADR-013).
+    import_format: ImportFormat | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -86,6 +89,7 @@ class CalibrationRecord:
             if self.signal_warnings is None
             else [w.to_document() for w in self.signal_warnings],
             "agreement": self.agreement,
+            "importFormat": None if self.import_format is None else self.import_format.model_dump(),
         }
 
     @staticmethod
@@ -110,6 +114,7 @@ class CalibrationRecord:
             if doc.get("signalWarnings") is None
             else tuple(SignalWarning.from_document(w) for w in doc["signalWarnings"]),
             agreement=doc.get("agreement"),
+            import_format=ImportFormat.from_document(doc.get("importFormat")),
         )
 
 
@@ -127,6 +132,7 @@ def new_calibration_record(
     statistics: ReferenceStatistics | None = None,
     signal_warnings: tuple[SignalWarning, ...] | None = None,
     agreement: float | None = None,
+    import_format: ImportFormat | None = None,
 ) -> CalibrationRecord:
     return CalibrationRecord(
         id=str(uuid4()),
@@ -144,6 +150,7 @@ def new_calibration_record(
         statistics=statistics,
         signal_warnings=signal_warnings,
         agreement=agreement,
+        import_format=import_format,
     )
 
 

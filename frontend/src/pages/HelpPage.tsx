@@ -37,15 +37,25 @@ export function HelpPage() {
         <h2 className="card__title">What a file needs</h2>
         <ul>
           <li>CSV, or CSV compressed as .gz, with the column names in the first row.</li>
-          <li>1920 samples a second. A Time column in seconds lets MyoLens check this.</li>
+          <li>
+            1500 to 4000 samples a second. MyoLens works at 1920 and converts other rates. A time
+            column lets it check the rate.
+          </li>
+          <li>
+            One column for each of the nine muscles. If your equipment uses other names or another
+            order, MyoLens asks which is which and remembers it in this browser.
+          </li>
           <li>No gaps or empty cells. MyoLens does not fill in missing signal.</li>
           <li>A session: one continuous recording of up to ten minutes.</li>
           <li>
-            A calibration: the same columns plus one called <code>label</code>, holding WAK for level
+            A calibration: the same columns plus one that names the movement in each row: WAK for level
             walking, UPS for stair ascent, DNS for stair descent or STDUP for sit to stand.
           </li>
         </ul>
-        <p>The nine muscle columns, in this order:</p>
+        <p>
+          A file that already has these columns, in this order, in millivolts and at 1920 samples a
+          second needs no questions:
+        </p>
         <ol className="columns">
           {CHANNELS.map((channel) => (
             <li key={channel}>

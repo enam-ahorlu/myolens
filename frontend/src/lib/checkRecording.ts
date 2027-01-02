@@ -8,6 +8,7 @@
  */
 
 import type { UploadKind } from "./api";
+import { findLayout, type Layout } from "./importLayout";
 import { CHANNELS } from "./montage";
 
 const HEAD_BYTES = 256 * 1024;
@@ -121,5 +122,27 @@ export async function checkRecording(file: File, kind: UploadKind): Promise<stri
     return [];
   } catch {
     return [];
+  }
+}
+
+/**
+ * The layout of a file that `checkRecording` cannot use as it is, if describing its columns would
+ * make it usable. `null` when it would not: no table of numbers, or MyoLens's own columns with
+ * some other fault.
+ */
+export async function layoutToDescribe(file: File): Promise<Layout | null> {
+  if (file.size === 0 || file.size > MAX_BYTES) return null;
+  try {
+    const layout = findLayout(await readHead(file));
+    if (!layout) return null;
+    const names = layout.columns.map((c) => c.name);
+    const own = names.filter((n) => n !== "Time" && n !== "label").join() === CHANNELS.join();
+    if (!own || layout.skip_lines > 0 || layout.delimiter !== ",") return layout;
+    const at = names.indexOf("Time");
+    return at >= 0 && rateProblem(layout.rows.map((r) => Number.parseFloat(r[at])).filter(Number.isFinite))
+      ? layout
+      : null;
+  } catch {
+    return null;
   }
 }

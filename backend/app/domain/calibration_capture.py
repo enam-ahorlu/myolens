@@ -25,12 +25,18 @@ import numpy as np
 from app.config import get_settings
 from app.domain.csv_upload import read_upload_frame
 from app.domain.features import extract_freq72
+from app.domain.import_format import ImportFormat, check_rate, read_export, to_serving_rate
 from app.domain.montage import validate_montage
 from app.domain.normalisation import zscore_features
-from app.domain.recording_checks import TIME_COLUMN, check_sampling_clock, extract_signal
+from app.domain.recording_checks import (
+    TIME_COLUMN,
+    check_sampling_clock,
+    extract_signal,
+    measure_rate,
+)
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.windowing import MODEL_SAMPLES, ModelWindows, sliding_windows
-from app.errors import MontageRejected
+from app.errors import MontageRejected, RecordingRejected
 
 LABEL_COLUMN = "label"
 
@@ -55,13 +61,15 @@ class CalibrationCapture:
     envelope_peaks: np.ndarray  # (n_windows_total, 9)
 
 
-def parse_calibration_csv(csv_bytes: bytes) -> list[TaskBlock]:
+def parse_calibration_csv(csv_bytes: bytes, fmt: ImportFormat | None = None) -> list[TaskBlock]:
     """Parse an uploaded calibration CSV into contiguous per-task blocks.
 
     Raises :class:`MontageRejected` if the channel columns don't match the frozen montage, or
     if no ``label`` column is present -- both are upload defects a clinician can fix, not
     programming errors, so they surface as the same 409 the session-upload path uses.
     """
+    if fmt is not None:
+        return _parse_export(csv_bytes, fmt)
     frame = read_upload_frame(csv_bytes, get_settings().max_upload_bytes)
 
     # The upload also carries a leading `Time` column and a trailing `label` column (see the
@@ -77,8 +85,26 @@ def parse_calibration_csv(csv_bytes: bytes) -> list[TaskBlock]:
 
     labels = frame[LABEL_COLUMN].astype(str).to_numpy()
     check_sampling_clock(frame, continuous=False)
-    signal = extract_signal(frame)
+    return _split_blocks(labels, extract_signal(frame))
 
+
+def _parse_export(csv_bytes: bytes, fmt: ImportFormat) -> list[TaskBlock]:
+    """A calibration in another layout (ADR-013). Each block is converted on its own, because the
+    recording may jump between two of them."""
+    if fmt.label is None:
+        raise MontageRejected([{"reason": "missing_label_column", "expected": LABEL_COLUMN}])
+    frame = read_export(csv_bytes, fmt, get_settings().max_upload_bytes)
+    rate = fmt.rate_hz or measure_rate(frame, continuous=False)
+    if rate is None:
+        raise RecordingRejected("This recording is empty.", [{"reason": "empty"}])
+    check_rate(rate)
+    blocks = _split_blocks(
+        frame[LABEL_COLUMN].to_numpy(), extract_signal(frame, first_row=fmt.skip_lines + 2)
+    )
+    return [TaskBlock(task=b.task, signal=to_serving_rate(b.signal, rate)) for b in blocks]
+
+
+def _split_blocks(labels: np.ndarray, signal: np.ndarray) -> list[TaskBlock]:
     # A new block starts wherever the label differs from the previous row.
     change_points = np.flatnonzero(labels[1:] != labels[:-1]) + 1
     boundaries = [0, *change_points.tolist(), len(labels)]

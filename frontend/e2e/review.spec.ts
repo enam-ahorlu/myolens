@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { addCalibratedParticipant, demo, signIn } from "./helpers";
 
@@ -63,33 +65,68 @@ test("only the movements left ticked are labelled", async ({ page }) => {
   await expect(rows.locator("td:first-child", { hasText: "Sit to stand" })).toHaveCount(0);
 });
 
-test("a recording at the wrong sampling rate is refused with the reason", async ({ page }) => {
+/** The demo session as another system would export it: volts, its own names and order, notes on top. */
+function exported(hz: number) {
+  const [head, ...rows] = gunzipSync(readFileSync(demo("demo_Sub13_session.csv.gz")))
+    .toString()
+    .trim()
+    .split("\n");
+  const order = [9, 1, 8, 2, 7, 3, 6, 4, 5];
+  const lines = rows.map((row, i) => {
+    const cells = row.split(",");
+    return [i / hz, ...order.map((c) => Number(cells[c]) / 1000)].join(",");
+  });
+  return {
+    muscles: head.split(",").slice(1).map((name) => name.trim().replace(/^sEMG: /, "")),
+    column: (muscle: number) => String(1 + order.indexOf(muscle + 1)),
+    file: {
+      name: "export.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        ["Label: recorded today", ["X[s]", ...order.map((_, i) => `EMG ${i + 1}`)].join(","), ...lines].join("\n"),
+      ),
+    },
+  };
+}
+
+test("an export in another layout is read once its columns are described", async ({ page }) => {
   await signIn(page);
   await addCalibratedParticipant(page);
+  const { file, muscles, column } = exported(2000);
+  await page.getByLabel("Session recording CSV").setInputFiles(file);
 
-  const header = [
-    "tensor fascia lata",
-    "rectus femoris",
-    "vastus medialis",
-    "semimembranosus",
-    "upper tibialis anterior",
-    "lower tibialis anterior",
-    "lateral gastrocnemius",
-    "medial gastrocnemius",
-    "soleus",
-  ].map((muscle) => `sEMG: ${muscle}`);
-  const rows = Array.from({ length: 3000 }, (_, i) =>
-    [i / 1000, ...header.map((_, c) => Math.sin(i * (c + 1)))].join(","),
-  );
-  await page.getByLabel("Session recording CSV").setInputFiles({
-    name: "1000hz.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from([["Time", ...header].join(","), ...rows].join("\n")),
-  });
+  const upload = page.getByRole("button", { name: "Upload", exact: true });
+  await expect(page.getByText("Choose a column for each muscle (9 to go).")).toBeVisible();
+  await expect(upload).toBeDisabled();
+  for (const [i, muscle] of muscles.entries()) {
+    await page.getByLabel(new RegExp(`^${muscle}$`, "i")).selectOption(column(i));
+  }
+  await expect(upload).toBeDisabled();
+  await page.getByLabel("Signals are in").selectOption("V");
+  await expect(page.getByText("2000 samples a second, which MyoLens converts to 1920.")).toBeVisible();
+  await upload.click();
+  await expect(page.getByText(/converted from your equipment/i)).toBeVisible();
+  await page.getByRole("button", { name: "Find the movements" }).click();
+  await expect(page.getByRole("img", { name: /highest activity/i })).toHaveCount(9);
 
-  await expect(page.getByRole("alert")).toContainText("1000 Hz");
+  // The next file with these columns needs no answers.
+  await page.getByRole("link", { name: /participant e2e-1/i }).click();
+  await page.getByRole("link", { name: /upload a session/i }).click();
+  await page.getByLabel("Session recording CSV").setInputFiles(file);
+  await expect(page.getByText(/your answers for the last file/i)).toBeVisible();
+  await expect(upload).toBeEnabled();
+});
+
+test("a rate MyoLens cannot use is refused before the upload", async ({ page }) => {
+  await signIn(page);
+  await addCalibratedParticipant(page);
+  const { file, muscles, column } = exported(1000);
+  await page.getByLabel("Session recording CSV").setInputFiles(file);
+  for (const [i, muscle] of muscles.entries()) {
+    await page.getByLabel(new RegExp(`^${muscle}$`, "i")).selectOption(column(i));
+  }
+  await expect(page.getByText(/1000 samples a second\. MyoLens takes 1500 to 4000/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Find the movements" })).toHaveCount(0);
 });
 
 test("a phone shows every page without sideways scrolling", async ({ page }) => {

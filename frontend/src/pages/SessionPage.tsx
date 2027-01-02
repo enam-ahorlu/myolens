@@ -24,6 +24,7 @@ import {
   type BoutCorrection,
   type BoutCorrectionOut,
   type BoutOut,
+  type ImportFormat,
   type SegmentationOut,
   type SessionOut,
   type UndoOut,
@@ -143,10 +144,10 @@ export function SessionPage() {
 
   const busy = phase !== "idle";
 
-  async function register(objectName: string) {
+  async function register(objectName: string, format: ImportFormat | null) {
     if (!participantId) return;
     setError(null);
-    const created = await api.createSession(participantId, objectName);
+    const created = await api.createSession(participantId, objectName, format);
     loadedId.current = created.id;
     setSession(created);
     // Give the recording its own address at once, so a refresh reopens it instead of losing it.
@@ -270,6 +271,7 @@ export function SessionPage() {
   const needsCard =
     session?.status === "uploaded" ||
     (session?.learned_from ?? 0) > 0 ||
+    session?.converted === true ||
     (session?.signal_warnings?.length ?? 0) > 0;
   const locked = session?.status === "approved";
   usePageTitle(recordedAt ? `Session, uploaded ${recordedAt}` : "Upload a session");
@@ -367,12 +369,13 @@ export function SessionPage() {
         <section className="card">
           <h2 className="card__title">What the file needs</h2>
           <p>
-            One column for each of these nine muscles, named and ordered the same way, recorded at
-            1920 Hz in millivolts. <Link to="/help">More about the file</Link>
+            A CSV with one column for each of these nine muscles, recorded at 1500 to 4000 samples a
+            second. If your equipment names or orders them differently, you say which is which after
+            choosing the file. <Link to="/help">More about the file</Link>
           </p>
           <ul aria-label="Muscles" className="tags">
             {PLACEMENT.map(({ channel }) => (
-              <li key={channel}>sEMG: {channel}</li>
+              <li key={channel}>{channel}</li>
             ))}
           </ul>
         </section>
@@ -382,6 +385,11 @@ export function SessionPage() {
         <section className="card">
           {session.status === "uploaded" && <h2 className="card__title">Find the movements</h2>}
           <SignalWarnings warnings={session.signal_warnings} />
+          {session.converted && (
+            <p className="muted">
+              Converted from your equipment’s export to the layout MyoLens works in.
+            </p>
+          )}
           {session.learned_from > 0 && (
             <p className="muted">
               Labelled with the help of {session.learned_from} earlier recordings you checked for

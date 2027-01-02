@@ -1254,6 +1254,19 @@ legend {
   border-radius: var(--radius-md);
 }
 
+.import__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0 var(--space-5);
+  margin: var(--space-4) 0 0;
+}
+
+.import select,
+.import input {
+  width: 100%;
+  min-width: 0;
+}
+
 /* The compact controls inside tables and toolbars, which no form rule reaches. */
 td select,
 td input,

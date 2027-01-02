@@ -154,6 +154,19 @@ export interface ParticipantInput {
 
 export type UploadKind = "calibration" | "session";
 
+/** How an export is laid out, when it is not in MyoLens's own format (ADR-013). */
+export interface ImportFormat {
+  skip_lines: number;
+  delimiter: "," | ";" | "\t";
+  decimal: "." | ",";
+  unit: "V" | "mV" | "uV";
+  muscles: { index: number; name: string }[];
+  time: { index: number; name: string } | null;
+  time_unit: "s" | "ms";
+  rate_hz: number | null;
+  label: { index: number; name: string } | null;
+}
+
 export interface SignUploadResponse {
   object_name: string;
   upload_url: string;
@@ -209,6 +222,8 @@ export interface SessionOut {
   signal_warnings: SignalWarningOut[];
   /** How many earlier checked recordings of this participant helped label this one. */
   learned_from: number;
+  /** The file was an export in another layout, which MyoLens converted. */
+  converted: boolean;
 }
 
 export interface BoutOut {
@@ -434,10 +449,14 @@ export const api = {
 
   // ---- Calibration (C1-C5) ------------------------------------------------------------------
 
-  createCalibration: (participantId: string, objectName: string) =>
+  createCalibration: (participantId: string, objectName: string, format: ImportFormat | null = null) =>
     request<CalibrationOut>("/v1/calibrations", {
       method: "POST",
-      body: JSON.stringify({ participant_id: participantId, object_name: objectName }),
+      body: JSON.stringify({
+        participant_id: participantId,
+        object_name: objectName,
+        import_format: format,
+      }),
     }),
 
   getActiveCalibration: (participantId: string) =>
@@ -445,10 +464,14 @@ export const api = {
 
   // ---- Sessions, segmentation (D1-D8) -------------------------------------------------------
 
-  createSession: (participantId: string, objectName: string) =>
+  createSession: (participantId: string, objectName: string, format: ImportFormat | null = null) =>
     request<SessionOut>("/v1/sessions", {
       method: "POST",
-      body: JSON.stringify({ participant_id: participantId, object_name: objectName }),
+      body: JSON.stringify({
+        participant_id: participantId,
+        object_name: objectName,
+        import_format: format,
+      }),
     }),
 
   segmentSession: (sessionId: string, performedTasks: string[], useChecked: boolean) =>

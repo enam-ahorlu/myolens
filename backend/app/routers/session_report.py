@@ -378,6 +378,12 @@ def render_session_report_pdf(
                             f"{calibration.difficulty_band} difficulty",
                         ],
                         ["Learned from", f"{len(session.learned_from)} earlier checked recordings"],
+                        [
+                            "Recording file",
+                            "In MyoLens's own layout"
+                            if session.import_format is None
+                            else "An equipment export, converted",
+                        ],
                     ]
                 ),
             ]

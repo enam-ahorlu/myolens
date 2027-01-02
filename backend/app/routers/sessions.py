@@ -47,6 +47,7 @@ from app.domain.calibration import restrict_to_calibrated
 from app.domain.calibration_capture import parse_calibration_csv
 from app.domain.calibration_record import CalibrationRecord, load_active
 from app.domain.envelope_trace import build_trace
+from app.domain.import_format import ImportFormat
 from app.domain.metrics import CoContractionResult, TaskMetrics, compute_task_metrics, percent_cal
 from app.domain.montage import MONTAGE
 from app.domain.normalisation import ReferenceStatistics
@@ -117,6 +118,8 @@ class SessionCreate(BaseModel):
     #: Returned by POST /v1/uploads/sign. Verified -- shape, minting clinician, participant and
     #: byte size -- by verify_upload_object before anything is read from the bucket.
     object_name: str = Field(min_length=1, max_length=512)
+    #: How the file is laid out, when it is an export rather than MyoLens's own format (ADR-013).
+    import_format: ImportFormat | None = None
 
 
 class SegmentRequest(BaseModel):
@@ -154,6 +157,8 @@ class SessionOut(BaseModel):
     signal_warnings: list[SignalWarningOut]
     #: How many earlier checked recordings of this participant helped label this one.
     learned_from: int
+    #: The file was an export in another layout, which MyoLens converted (ADR-013).
+    converted: bool
 
     @staticmethod
     def from_domain(session: Session) -> SessionOut:
@@ -174,6 +179,7 @@ class SessionOut(BaseModel):
                 SignalWarningOut.from_domain(w) for w in session.signal_warnings or ()
             ],
             learned_from=len(session.learned_from),
+            converted=session.import_format is not None,
         )
 
 
@@ -383,6 +389,11 @@ def _calibrated_tasks(calibration: CalibrationRecord | None) -> tuple[str, ...]:
     )
 
 
+def _read_signal(objects: ObjectStore, session: Session) -> np.ndarray:
+    """A registered session's samples, always read the way they were when it was uploaded."""
+    return parse_session_csv(objects.read_bytes(session.source_object), session.import_format)
+
+
 def _reference_statistics(
     calibration: CalibrationRecord, objects: ObjectStore
 ) -> ReferenceStatistics | None:
@@ -395,7 +406,9 @@ def _reference_statistics(
         return calibration.statistics
     if objects.size_bytes(calibration.source_object) is None:
         return None
-    blocks = parse_calibration_csv(objects.read_bytes(calibration.source_object))
+    blocks = parse_calibration_csv(
+        objects.read_bytes(calibration.source_object), calibration.import_format
+    )
     return reference_statistics([b.signal for b in blocks if len(b.signal) >= MODEL_SAMPLES])
 
 
@@ -414,7 +427,7 @@ def _personal_model(
 
     docs = store.query(COLLECTIONS.SESSIONS, participantId=participant_id, allChecked=True)
     labels: dict[str, np.ndarray] = {}
-    recordings: list[str] = []
+    recordings: list[Session] = []
     for session in sorted((Session.from_document(d) for d in docs), key=lambda s: s.created_at):
         bouts = [
             Bout.from_document(d) for d in store.query(COLLECTIONS.BOUTS, sessionId=session.id)
@@ -423,13 +436,13 @@ def _personal_model(
         if len(movements) < 2 or objects.size_bytes(session.source_object) is None:
             continue
         labels[session.id] = approved_labels(bouts, session.window_count or 0)
-        recordings.append(session.source_object)
+        recordings.append(session)
         if len(recordings) == RECORDINGS_NEEDED:
             break
     else:
         return None, False
 
-    scaled = [scaled_features(parse_session_csv(objects.read_bytes(name))) for name in recordings]
+    scaled = [scaled_features(_read_signal(objects, session)) for session in recordings]
     return (
         fit_personal_model(
             participant_id, list(labels), np.concatenate(scaled), np.concatenate([*labels.values()])
@@ -479,7 +492,7 @@ def create_session(
     # C3/C1: shape, minting clinician, participant and byte size, all before the download.
     verify_upload_object(objects, user, body.object_name, body.participant_id, "session")
     signal = parse_session_csv(
-        objects.read_bytes(body.object_name)
+        objects.read_bytes(body.object_name), body.import_format
     )  # raises MontageRejected / SessionTooLong
 
     session = new_session(
@@ -489,6 +502,7 @@ def create_session(
         sample_count=signal.shape[0],
         duration_seconds=signal.shape[0] / SAMPLING_RATE_HZ,
         signal_warnings=tuple(check_signal(signal)),
+        import_format=body.import_format,
     )
     store.set(COLLECTIONS.SESSIONS, session.id, session.to_document())
     _write_audit(
@@ -628,7 +642,7 @@ def segment_session(
     )
 
     # Never held in a variable: a ten-minute upload is about 100 MB that nothing needs once parsed.
-    signal = parse_session_csv(objects.read_bytes(session.source_object))
+    signal = _read_signal(objects, session)
 
     reference = (
         _reference_statistics(calibration, objects)
@@ -719,7 +733,7 @@ def get_session_envelope(
         calibration = _load_calibration_version(
             store, session.participant_id, session.calibration_version
         )
-        signal = parse_session_csv(objects.read_bytes(session.source_object))
+        signal = _read_signal(objects, session)
         trace = build_trace(
             linear_envelope(bandpass_filter(signal)),
             np.array(calibration.envelope_peak, dtype=np.float64),
@@ -993,7 +1007,7 @@ def _load_or_compute_metrics(
     # guarantees the pipeline is byte-identical for identical input, so the per-window envelope
     # this reproduces is exactly the one segmentation used, without a second array to keep in
     # sync with the bouts derived from it.
-    signal = parse_session_csv(objects.read_bytes(session.source_object))
+    signal = _read_signal(objects, session)
     filtered = bandpass_filter(signal)
     envelope = linear_envelope(filtered)
     env_windows = sliding_windows(envelope)  # (n_windows, 480, 9)
