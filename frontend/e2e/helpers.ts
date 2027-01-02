@@ -20,13 +20,17 @@ export async function signIn(page: Page) {
   await expect(page.getByLabel("Code")).toBeVisible();
 }
 
-export async function addCalibratedParticipant(page: Page) {
+export async function addParticipant(page: Page) {
   await page.getByLabel("Code").fill("E2E-1");
   await page.getByLabel("Age band").selectOption("30_44");
   await page.getByLabel("Sex").selectOption("undisclosed");
   await page.getByLabel("Affected side").selectOption("none");
   await page.locator("form button[type=submit]").click();
   await page.getByRole("link", { name: "E2E-1", exact: true }).click();
+}
+
+export async function addCalibratedParticipant(page: Page) {
+  await addParticipant(page);
   await page.getByRole("link", { name: /^calibration/i }).click();
   await page.getByLabel("Calibration CSV").setInputFiles(demo("demo_Sub13_calibration.csv.gz"));
   await page.locator("form button[type=submit]").click();

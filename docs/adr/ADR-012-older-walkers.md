@@ -1,6 +1,6 @@
 # ADR-012: Add older walkers to the training data
 
-**Status** Accepted when merged · **Date** 1 January 2027
+**Status** Accepted · **Date** 1 January 2027
 
 ## Context
 

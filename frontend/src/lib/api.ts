@@ -215,7 +215,11 @@ export interface SessionOut {
   sample_count: number;
   duration_seconds: number;
   model_version: string | null;
+  /** `null` once labelled means there was no calibration: each muscle is measured against its own
+   * peak in the recording. */
   calibration_version: number | null;
+  /** Only without a calibration: does the signal resemble what the models learned from? */
+  signal_check: "familiar" | "unfamiliar" | "not_checked" | null;
   window_count: number | null;
   /** Movements the labels were limited to. `null` before segmentation and on older sessions. */
   performed_tasks: string[] | null;
@@ -264,8 +268,8 @@ export interface SegmentationOut {
   undo: UndoOut | null;
 }
 
-/** Peak muscle activity per time bin, as a percentage of calibration. A channel is `null` when its
- * calibration recorded no usable signal. */
+/** Peak muscle activity per time bin, as a percentage of calibration, or of the recording's own peak
+ * where there was none. A channel is `null` when it has no usable peak. */
 export interface EnvelopeOut {
   session_id: string;
   bin_ms: number;
@@ -297,6 +301,8 @@ export interface CoContractionOut {
   value: number | null;
   windows_used: number;
   windows_total: number;
+  /** The figure cannot be trusted without a calibration, so it is not given. */
+  withheld: boolean;
 }
 
 export interface TaskMetricsOut {
@@ -307,7 +313,7 @@ export interface TaskMetricsOut {
   // divided by produced no usable signal.
   amp_mean: Array<number | null>;
   amp_peak: Array<number | null>;
-  duty_cycle: number[];
+  duty_cycle: Array<number | null>;
   cci_knee: CoContractionOut;
   cci_ankle: CoContractionOut;
   model_confidence_mean: number;
@@ -318,6 +324,8 @@ export interface SessionMetricsOut {
   session_id: string;
   channels: string[];
   flagged_count: number;
+  /** What the strengths are a percentage of: the calibration's peak or the recording's own. */
+  reference: "calibration" | "recording";
   tasks: TaskMetricsOut[];
 }
 

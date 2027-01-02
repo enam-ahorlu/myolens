@@ -24,9 +24,14 @@ export const GLOSSARY = {
     meaning:
       "How strong a muscle's signal is, as a share of that muscle's own peak in this person's calibration. Compare it within a session, not between sessions or people.",
   },
+  percentOwn: {
+    term: "% of own peak",
+    meaning:
+      "How strong a muscle's signal is, as a share of its highest level in this recording, because there was no calibration. It shows how a muscle's work differs between movements here, and nothing about another session.",
+  },
   duty: {
     term: "Time active (duty cycle)",
-    meaning: "The share of windows in which the muscle was above 15% of its calibration peak.",
+    meaning: "The share of windows in which the muscle was above 15% of its peak.",
   },
   cci: {
     term: "Co-contraction (CCI)",

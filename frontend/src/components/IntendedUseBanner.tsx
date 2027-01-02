@@ -42,8 +42,8 @@ export function IntendedUseBanner() {
         <p>
           MyoLens proposes a segmentation for a clinician to review and correct. It is not for
           diagnosis, treatment, or clinical decision-making. The models were developed on healthy
-          adults only and have not been validated on any clinical population. Amplitudes are normalised to
-          this participant&rsquo;s own calibration (%CAL) and are not comparable across sessions.
+          adults only and have not been validated on any clinical population. Strengths are shares of
+          this participant&rsquo;s own peak and are not comparable across sessions.
         </p>
       </details>
     </div>

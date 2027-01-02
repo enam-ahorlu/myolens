@@ -31,6 +31,7 @@ export function ReviewWorkspace({
   sessionId,
   bouts,
   calibratedTasks,
+  ownPeak,
   locked,
   undo,
   save,
@@ -41,6 +42,8 @@ export function ReviewWorkspace({
   /** In review order: least certain first. */
   bouts: BoutOut[];
   calibratedTasks: string[];
+  /** There was no calibration: signals are drawn against their own peak. */
+  ownPeak: boolean;
   locked: boolean;
   undo: UndoOut | null;
   save: SaveState;
@@ -234,6 +237,7 @@ export function ReviewWorkspace({
         />
         <SignalTraces
           sessionId={sessionId}
+          peak={ownPeak ? "own peak" : "calibration peak"}
           durationMs={durationMs}
           view={view}
           bouts={bouts}

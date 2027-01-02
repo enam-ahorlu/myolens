@@ -161,7 +161,7 @@ export function ParticipantsPage() {
               <h3 className="card__section">Data from all approved recordings</h3>
               <p className="muted">
                 For a spreadsheet or statistics program. Strength is a percentage of each
-                participant&rsquo;s own calibration, so it does not show who is stronger.
+                participant&rsquo;s own peak, so it does not show who is stronger.
               </p>
               <DataDownload sessions={approved} name="all" />
             </>

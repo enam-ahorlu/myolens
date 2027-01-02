@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
-import { addCalibratedParticipant, demo, signIn } from "./helpers";
+import { addCalibratedParticipant, addParticipant, demo, signIn } from "./helpers";
 
 test("a recording goes from upload to an exported report", async ({ page }) => {
   await signIn(page);
@@ -143,9 +143,24 @@ test("several files are labelled in one go, and their data comes out as a table"
     page.getByRole("button", { name: "Results (CSV)" }).click(),
   ]);
   const rows = readFileSync(await download.path(), "utf8").trimEnd().split("\r\n");
-  expect(rows[0]).toContain("vastus_medialis_mean_pct_cal");
+  expect(rows[0]).toContain("vastus_medialis_mean_pct");
   expect(rows.length).toBeGreaterThan(1);
   expect(rows.slice(1).every((row) => row.startsWith("E2E-1,walk-1,"))).toBe(true);
+});
+
+test("a recording can be labelled without a calibration", async ({ page }) => {
+  await signIn(page);
+  await addParticipant(page);
+  await page.getByRole("link", { name: /upload a session/i }).click();
+  await expect(page.getByText(/you can go on without one/i)).toBeVisible();
+  await page.getByLabel("Session recording CSV").setInputFiles(demo("demo_Sub13_session.csv.gz"));
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await page.getByRole("button", { name: "Find the movements" }).click();
+  await expect(page.getByText(/labelled without a calibration/i)).toBeVisible();
+  await expect(page.getByRole("img", { name: /% of own peak/i })).toHaveCount(9);
+  await page.getByRole("button", { name: "Approve segmentation" }).click();
+  await page.getByRole("button", { name: "Approve and lock" }).click();
+  await expect(page.getByRole("button", { name: "Mean strength (% of own peak)" })).toBeVisible();
 });
 
 test("a rate MyoLens cannot use is refused before the upload", async ({ page }) => {
