@@ -69,7 +69,7 @@ class Predictor(ABC):
     reproduced months later.
     """
 
-    #: Identifier recorded against every inference, e.g. ``"ensemble-3.0.0"``.
+    #: Identifier recorded against every inference, e.g. ``"ensemble-3.1.0"``.
     version: str
 
     @abstractmethod

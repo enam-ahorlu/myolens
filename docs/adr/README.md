@@ -18,4 +18,5 @@ A decision that had no plausible alternative is not an ADR, it is a fact. Those 
 | [ADR-008](ADR-008-review-flag-on-narrow-lead.md) | Flag bouts whose movement has only a narrow lead | Accepted |
 | [ADR-009](ADR-009-longer-model-windows.md) | Show the models 500 ms around each window | Accepted |
 | [ADR-010](ADR-010-learn-from-checked-recordings.md) | Learn from a participant's checked recordings | Accepted |
-| [ADR-011](ADR-011-learn-from-continuous-recordings.md) | Train the models on continuous recordings from other laboratories | Proposed |
+| [ADR-011](ADR-011-learn-from-continuous-recordings.md) | Train the models on continuous recordings from other laboratories | Accepted |
+| [ADR-012](ADR-012-older-walkers.md) | Add older walkers to the training data | Proposed |

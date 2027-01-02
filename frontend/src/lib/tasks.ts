@@ -71,7 +71,7 @@ export function confidenceOpacity(confidence: number): number {
  *
  * Not chronological, and that is the point. A chronological queue spends the clinician's
  * attention uniformly across bouts the model is sure about. This ordering is the mechanism by
- * which a macro-F1 of 0.930 becomes a usable clinical workflow, so it lives in a named, tested
+ * which a macro-F1 of 0.918 becomes a usable clinical workflow, so it lives in a named, tested
  * function rather than in a component's render.
  *
  * Sorting is stable on ties, so two equally uncertain bouts stay in time order relative to

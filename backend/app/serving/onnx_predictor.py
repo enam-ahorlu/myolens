@@ -57,7 +57,7 @@ class OnnxSvmPredictor(Predictor):
     """The Freq-72 SVM. ``probability=True`` at training time plus ``zipmap: False`` at export
     means the graph already emits a plain ``(N, 4)`` probability tensor — no softmax needed."""
 
-    version = "svm-freq72-3.0.0"
+    version = "svm-freq72-3.1.0"
 
     def __init__(self, model_path: Path) -> None:
         self._path = model_path
@@ -84,7 +84,7 @@ class OnnxResnetPredictor(Predictor):
     softmax is applied here, matching the manifest's ``"note": "apply softmax in the service"``.
     """
 
-    version = "resnet-se-cd-3.0.0"
+    version = "resnet-se-cd-3.1.0"
 
     def __init__(self, model_path: Path, weights_path: Path) -> None:
         # onnxruntime resolves the external-weights sidecar by the relative filename recorded
@@ -130,12 +130,12 @@ class OnnxResnetPredictor(Predictor):
 class EnsemblePredictor:
     """The de-scope lever's "on" configuration (``MYOLENS_PREDICTOR=ensemble``).
 
-    Unweighted soft vote, exactly as measured: SVM and ResNet-SE+CD together score 0.930
-    macro-F1 on people left out, against 0.807 and 0.925 individually (ADR-011). See
+    Unweighted soft vote, exactly as measured: SVM and ResNet-SE+CD together score 0.918
+    macro-F1 on people left out, against 0.806 and 0.913 individually (ADR-012). See
     ``soft_vote``'s docstring for why the vote is not weighted.
     """
 
-    version = "ensemble-3.0.0"
+    version = "ensemble-3.1.0"
 
     def __init__(self, svm: OnnxSvmPredictor, resnet: OnnxResnetPredictor) -> None:
         self.svm = svm

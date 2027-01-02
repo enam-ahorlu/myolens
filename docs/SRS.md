@@ -44,7 +44,7 @@ practice, calling explicitly for "intelligent systems with warnings" and "fool-p
 
 Automatic classification can remove most of that manual labour. It cannot remove the clinician,
 and the reason is measurable rather than philosophical: the serving ensemble reaches a macro-F1 of
-**0.930**, and before smoothing roughly one stair or walking window in eleven still carries the wrong
+**0.918**, and before smoothing roughly one stair or walking window in ten still carries the wrong
 label. Those figures describe *this* ensemble, on 500 ms windows (ADR-009, ADR-011), under *this* protocol,
 in healthy adults. The thesis's 250 ms ensemble measured 0.858 and its single classical models
 less; quoting their numbers against this system would be precisely the regime error FR-09 and
@@ -74,7 +74,7 @@ this application is §5.8.1 of that thesis, verbatim:
 
 MyoLens is that application, at that accuracy, and it exceeds the stated threshold instead of
 merely meeting it: §5.8.1 conditions its claim on "around 80%", and the serving ensemble measures
-0.930.
+0.918.
 
 It implements the first of the two named mechanisms literally, temporal smoothing (FR-06) as a
 nine-window average of the probabilities, a 5-window majority vote and a 0.75 s minimum bout. **The second it substitutes rather
@@ -131,7 +131,7 @@ This statement ships in the product, on every screen and in every export.
 >
 > MyoLens is **not a medical device** and is **not intended for diagnosis, treatment, or clinical
 > decision-making.** Its classification models were developed on recordings from healthy adults in
-> five public datasets and have not been validated on any clinical population. It is
+> six public datasets and have not been validated on any clinical population. It is
 > intended for able-bodied and mildly-impaired ambulatory adults, using the specified nine-channel
 > unilateral lower-limb montage only.
 >
@@ -279,7 +279,7 @@ The centrepiece of this specification. Every row's justification is a measuremen
 | **FR-06** | Per-window predictions shall be temporally smoothed: probabilities averaged over nine neighbouring windows, then a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Functional | **Must** | Named thesis future work, and one of the two mechanisms §5.8.1 conditions its claim on | §5.8.1, §5.13, §2.4.1 |
 | **FR-07** | Bouts whose movement leads the next most likely one by only a narrow margin shall be surfaced first for review | Functional | **Must** | Measured confusion structure, meaning the model's specific weakness | DNS→WAK confusion 12.5% (single classical models) → **6.6%** (serving ensemble); DNS the ensemble's weakest class at **F1 0.81** |
 | **FR-08** | No metric shall be computed or displayed before the operator approves the segmentation | Functional | **Must** | The ethical spine. Without it the tool is an oracle again | Design decision, following from FR-07's premise |
-| **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.930 is transductive (0.858 with the thesis's 250 ms windows); 0.817 is causal and does not describe this system | §5.11, §6.5, ADR-009, ADR-011 |
+| **FR-09** | Accuracy shall be reported with its measurement regime named | Functional | **Must** | 0.918 is transductive (0.858 with the thesis's 250 ms windows); 0.817 is causal and does not describe this system | §5.11, §6.5, ADR-009, ADR-011 |
 | **FR-10** | Model version, artefact hash and calibration version shall be recorded against every inference | Functional | **Must** | The deep model of record changed mid-thesis; results are only comparable when provenance is known | §5.2, §5.8 |
 | **NFR-01** | A 10-minute session shall process in ≤30 s | Performance | **Must** | Batch analysis, not a control cycle | n/a |
 | **NFR-02** | The serving ensemble shall exclude Random Forest | Performance | **Should** | RF dilutes the vote *and* dominates latency | On 250 ms windows, SVM + ResNet-SE+CD 0.858 > four-model 0.847; RF 30.5 ms/window |
@@ -393,7 +393,7 @@ laboratory protocol's task ordering, not physiology).
 | E9 | Undo corrections in reverse order, and bring an excluded bout back (December 2026) | Should | The earlier state returns exactly, also after a reload |
 | E10 | Mark each bout as checked (December 2026) | Should | Kept across a reload; "I checked every bout" needs all of them |
 
-E2 is the mechanism by which a 0.930 macro-F1 becomes a usable workflow. A chronological queue
+E2 is the mechanism by which a 0.918 macro-F1 becomes a usable workflow. A chronological queue
 would spend the clinician's attention uniformly across bouts the model is certain about.
 
 *Won't:* pixel-drag boundaries, undo/redo, bulk multi-select, collaborative review. Corrections
@@ -551,7 +551,7 @@ and attribution is not legally required; it is given anyway as a matter of acade
 because Examination Rule 6 requires datasets to be acknowledged. 40 healthy adults, ethics
 approval **SIAT-IRB-210315-H0555**.
 
-Since version 3.0.0 the models also learn from four other public datasets (ADR-011). Their recordings are
+Since version 3.0.0 the models also learn from other public datasets, five since version 3.1.0 (ADR-011, ADR-012). Their recordings are
 not in this repository. Sources and licences are in section 3 of the model card.
 
 Three subjects, 10, 13 and 22, chosen to span the measured difficulty range, were held out of
