@@ -120,6 +120,8 @@ class SessionCreate(BaseModel):
     object_name: str = Field(min_length=1, max_length=512)
     #: How the file is laid out, when it is an export rather than MyoLens's own format (ADR-013).
     import_format: ImportFormat | None = None
+    #: What the clinician calls this recording, for telling many apart and for the data export.
+    code: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 
 class SegmentRequest(BaseModel):
@@ -159,6 +161,7 @@ class SessionOut(BaseModel):
     learned_from: int
     #: The file was an export in another layout, which MyoLens converted (ADR-013).
     converted: bool
+    code: str | None
 
     @staticmethod
     def from_domain(session: Session) -> SessionOut:
@@ -180,6 +183,7 @@ class SessionOut(BaseModel):
             ],
             learned_from=len(session.learned_from),
             converted=session.import_format is not None,
+            code=session.code,
         )
 
 
@@ -503,6 +507,7 @@ def create_session(
         duration_seconds=signal.shape[0] / SAMPLING_RATE_HZ,
         signal_warnings=tuple(check_signal(signal)),
         import_format=body.import_format,
+        code=body.code,
     )
     store.set(COLLECTIONS.SESSIONS, session.id, session.to_document())
     _write_audit(

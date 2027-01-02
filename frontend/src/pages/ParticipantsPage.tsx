@@ -10,6 +10,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, api, type Participant, type SessionOut } from "../lib/api";
+import { DataDownload } from "../components/DataDownload";
 import { Icon } from "../components/Icon";
 import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
@@ -81,6 +82,7 @@ export function ParticipantsPage() {
     }
   }
 
+  const approved = (sessions ?? []).filter((s) => s.status === "approved");
   const shown = (participants ?? []).filter((p) =>
     p.code.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -153,6 +155,16 @@ export function ParticipantsPage() {
                 </li>
               ))}
             </ul>
+          )}
+          {approved.length > 0 && (
+            <>
+              <h3 className="card__section">Data from all approved recordings</h3>
+              <p className="muted">
+                For a spreadsheet or statistics program. Strength is a percentage of each
+                participant&rsquo;s own calibration, so it does not show who is stronger.
+              </p>
+              <DataDownload sessions={approved} name="all" />
+            </>
           )}
         </section>
       </div>

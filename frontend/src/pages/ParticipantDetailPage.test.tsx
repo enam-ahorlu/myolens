@@ -210,7 +210,7 @@ describe("ParticipantDetailPage recordings list", () => {
 
     const open = await screen.findByRole("link", { name: /open/i });
     expect(open).toHaveAttribute("href", "/participants/p1/session/s1");
-    expect(screen.getByText(/approved/i)).toBeInTheDocument();
+    expect(screen.getByText("Approved")).toBeInTheDocument();
   });
 
   it("sorts the recordings by date or by length", async () => {

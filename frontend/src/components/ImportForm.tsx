@@ -11,6 +11,8 @@ export function ImportForm({
   kept,
   onChange,
   disabled,
+  id = "import",
+  files = 1,
 }: {
   layout: Layout;
   kind: UploadKind;
@@ -19,6 +21,10 @@ export function ImportForm({
   kept: boolean;
   onChange: (answers: Answers) => void;
   disabled: boolean;
+  /** Tells two of these on one page apart. */
+  id?: string;
+  /** How many files this describes. */
+  files?: number;
 }) {
   const set = (change: Partial<Answers>) => onChange({ ...answers, ...change });
   const result = describe(layout, kind, answers);
@@ -37,7 +43,9 @@ export function ImportForm({
 
   return (
     <fieldset className="import" disabled={disabled}>
-      <legend>What do the columns hold?</legend>
+      <legend>
+        What do the columns hold{files > 1 ? ` in these ${files} files` : ""}?
+      </legend>
       <p className="muted">
         {kept
           ? "Filled in with your answers for the last file with these columns. Check that the electrodes were connected the same way."
@@ -46,9 +54,9 @@ export function ImportForm({
       <div className="import__grid">
         {PLACEMENT.map(({ channel }, i) => (
           <div className="field" key={channel}>
-            <label htmlFor={`import-${i}`}>{channel[0].toUpperCase() + channel.slice(1)}</label>
+            <label htmlFor={`${id}-${i}`}>{channel[0].toUpperCase() + channel.slice(1)}</label>
             <select
-              id={`import-${i}`}
+              id={`${id}-${i}`}
               value={answers.muscles[i]}
               onChange={(e) =>
                 set({ muscles: answers.muscles.map((m, j) => (j === i ? chosen(e.target.value) : m)) })
@@ -60,9 +68,9 @@ export function ImportForm({
           </div>
         ))}
         <div className="field">
-          <label htmlFor="import-time">Time</label>
+          <label htmlFor={`${id}-time`}>Time</label>
           <select
-            id="import-time"
+            id={`${id}-time`}
             value={answers.time}
             onChange={(e) =>
               set({ time: e.target.value === "none" ? "none" : chosen(e.target.value) })
@@ -75,9 +83,9 @@ export function ImportForm({
         </div>
         {answers.time === "none" ? (
           <div className="field">
-            <label htmlFor="import-rate">Samples per second</label>
+            <label htmlFor={`${id}-rate`}>Samples per second</label>
             <input
-              id="import-rate"
+              id={`${id}-rate`}
               type="number"
               step="any"
               value={answers.rate_hz}
@@ -86,9 +94,9 @@ export function ImportForm({
           </div>
         ) : (
           <div className="field">
-            <label htmlFor="import-time-unit">Time is in</label>
+            <label htmlFor={`${id}-time-unit`}>Time is in</label>
             <select
-              id="import-time-unit"
+              id={`${id}-time-unit`}
               value={answers.time_unit}
               onChange={(e) => set({ time_unit: e.target.value as Answers["time_unit"] })}
             >
@@ -98,9 +106,9 @@ export function ImportForm({
           </div>
         )}
         <div className="field">
-          <label htmlFor="import-unit">Signals are in</label>
+          <label htmlFor={`${id}-unit`}>Signals are in</label>
           <select
-            id="import-unit"
+            id={`${id}-unit`}
             value={answers.unit}
             onChange={(e) => set({ unit: e.target.value as Answers["unit"] })}
           >
@@ -112,9 +120,9 @@ export function ImportForm({
         </div>
         {kind === "calibration" && (
           <div className="field">
-            <label htmlFor="import-label">Movement</label>
+            <label htmlFor={`${id}-label`}>Movement</label>
             <select
-              id="import-label"
+              id={`${id}-label`}
               value={answers.label}
               onChange={(e) => set({ label: chosen(e.target.value) })}
             >

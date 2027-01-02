@@ -189,6 +189,23 @@ def test_create_session_registers_a_valid_upload():
     _reset()
 
 
+def test_a_recording_keeps_the_code_it_was_given_and_refuses_one_that_could_be_a_name():
+    store = FakeDocumentStore()
+    objects = FakeObjectStore()
+    participant_id = _register_participant(store)
+    name = _object("session", participant_id, "one")
+    objects.put(name, _session_csv())
+    client = _client_as(CLINICIAN_A, store, objects)
+    body = {"participant_id": participant_id, "object_name": name}
+
+    named = client.post("/v1/sessions", json={**body, "code": "walk_01"}).json()
+    assert named["code"] == "walk_01"
+    assert client.get(f"/v1/sessions/{named['id']}").json()["session"]["code"] == "walk_01"
+    assert client.post("/v1/sessions", json=body).json()["code"] is None
+    assert client.post("/v1/sessions", json={**body, "code": "Jane Doe"}).status_code == 422
+    _reset()
+
+
 def test_create_session_rejects_a_montage_mismatch():
     store = FakeDocumentStore()
     objects = FakeObjectStore()

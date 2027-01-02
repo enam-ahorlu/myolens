@@ -224,6 +224,8 @@ export interface SessionOut {
   learned_from: number;
   /** The file was an export in another layout, which MyoLens converted. */
   converted: boolean;
+  /** What the clinician calls this recording, if they chose to keep its file name. */
+  code: string | null;
 }
 
 export interface BoutOut {
@@ -464,13 +466,19 @@ export const api = {
 
   // ---- Sessions, segmentation (D1-D8) -------------------------------------------------------
 
-  createSession: (participantId: string, objectName: string, format: ImportFormat | null = null) =>
+  createSession: (
+    participantId: string,
+    objectName: string,
+    format: ImportFormat | null = null,
+    code: string | null = null,
+  ) =>
     request<SessionOut>("/v1/sessions", {
       method: "POST",
       body: JSON.stringify({
         participant_id: participantId,
         object_name: objectName,
         import_format: format,
+        code,
       }),
     }),
 

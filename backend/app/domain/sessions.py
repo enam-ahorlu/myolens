@@ -52,6 +52,9 @@ class Session:
     learned_from: tuple[str, ...] = ()
     #: How the uploaded file is laid out, when it is not in MyoLens's own format (ADR-013).
     import_format: ImportFormat | None = None
+    #: What the clinician calls this recording. Held to the participant code's alphabet, and only
+    #: ever sent when they say the name identifies nobody.
+    code: str | None = None
 
     def to_document(self) -> dict[str, Any]:
         return {
@@ -75,6 +78,7 @@ class Session:
             "allChecked": self.all_checked,
             "learnedFrom": list(self.learned_from),
             "importFormat": None if self.import_format is None else self.import_format.model_dump(),
+            "code": self.code,
         }
 
     @staticmethod
@@ -100,6 +104,7 @@ class Session:
             all_checked=doc.get("allChecked", False),
             learned_from=tuple(doc.get("learnedFrom", ())),
             import_format=ImportFormat.from_document(doc.get("importFormat")),
+            code=doc.get("code"),
         )
 
 
@@ -112,6 +117,7 @@ def new_session(
     duration_seconds: float,
     signal_warnings: tuple[SignalWarning, ...] | None = None,
     import_format: ImportFormat | None = None,
+    code: str | None = None,
 ) -> Session:
     return Session(
         id=str(uuid4()),
@@ -124,6 +130,7 @@ def new_session(
         status=SessionStatus.UPLOADED,
         signal_warnings=signal_warnings,
         import_format=import_format,
+        code=code,
     )
 
 

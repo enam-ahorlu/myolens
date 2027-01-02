@@ -117,6 +117,37 @@ test("an export in another layout is read once its columns are described", async
   await expect(upload).toBeEnabled();
 });
 
+test("several files are labelled in one go, and their data comes out as a table", async ({ page }) => {
+  await signIn(page);
+  await addCalibratedParticipant(page);
+  const buffer = readFileSync(demo("demo_Sub13_session.csv.gz"));
+  const file = (name: string, content = buffer) => ({ name, mimeType: "application/gzip", buffer: content });
+  await page
+    .getByLabel("Session recording CSV")
+    .setInputFiles([file("walk 1.csv.gz"), file("notes.csv", Buffer.from("hello\n")), file("walk 2.csv.gz")]);
+  await page.getByLabel(/keep the file names/i).check();
+  const files = page.getByRole("list", { name: "Files" });
+  await expect(files.getByText(/cannot be used/i)).toHaveCount(1);
+  await page.getByRole("button", { name: "Upload and label 2 files" }).click();
+  await expect(files.getByText(/ready to review/i)).toHaveCount(2);
+
+  await files.getByRole("link", { name: "walk 1.csv.gz" }).click();
+  await page.getByRole("button", { name: "Approve segmentation" }).click();
+  await page.getByRole("button", { name: "Approve and lock" }).click();
+  await expect(page.getByRole("button", { name: "Download PDF report" })).toBeVisible();
+
+  await page.getByRole("link", { name: /participant e2e-1/i }).click();
+  await expect(page.getByText("walk-2")).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Results (CSV)" }).click(),
+  ]);
+  const rows = readFileSync(await download.path(), "utf8").trimEnd().split("\r\n");
+  expect(rows[0]).toContain("vastus_medialis_mean_pct_cal");
+  expect(rows.length).toBeGreaterThan(1);
+  expect(rows.slice(1).every((row) => row.startsWith("E2E-1,walk-1,"))).toBe(true);
+});
+
 test("a rate MyoLens cannot use is refused before the upload", async ({ page }) => {
   await signIn(page);
   await addCalibratedParticipant(page);

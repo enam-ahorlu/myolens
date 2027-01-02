@@ -16,12 +16,17 @@ export function FilePicker({
   file,
   onChoose,
   disabled,
+  more = 0,
+  multiple = false,
 }: {
   id: string;
   label: string;
   file: File | null;
-  onChoose: (file: File | null) => void;
+  onChoose: (files: File[]) => void;
   disabled: boolean;
+  /** How many files were chosen besides this one. */
+  more?: number;
+  multiple?: boolean;
 }) {
   return (
     <div className={file ? "file-picker file-picker--chosen" : "file-picker"}>
@@ -31,10 +36,16 @@ export function FilePicker({
       <div className="file-picker__text">
         <label htmlFor={id}>{label}</label>
         <span className="file-picker__name">
-          {file ? `${file.name} (${size(file.size)})` : "Drop a file here, or choose one"}
+          {!file
+            ? multiple
+              ? "Drop files here, or choose them"
+              : "Drop a file here, or choose one"
+            : more > 0
+              ? `${more + 1} files`
+              : `${file.name} (${size(file.size)})`}
         </span>
         <span className="file-picker__hint">
-          {file ? "Choose again to replace it" : "CSV, or CSV compressed as .gz"}
+          {file ? `Choose again to replace ${more > 0 ? "them" : "it"}` : "CSV, or CSV compressed as .gz"}
         </span>
       </div>
       <input
@@ -43,7 +54,8 @@ export function FilePicker({
         id={id}
         type="file"
         accept={UPLOAD_ACCEPT}
-        onChange={(event) => onChoose(event.target.files?.[0] ?? null)}
+        multiple={multiple}
+        onChange={(event) => onChoose([...(event.target.files ?? [])])}
         disabled={disabled}
       />
     </div>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, type SessionMetricsOut } from "../lib/api";
 import { TASK_LABEL, isTask } from "../lib/tasks";
+import { saveFile } from "../lib/dataExport";
+import { DataDownload } from "./DataDownload";
 import { Glossary } from "./Glossary";
 import { Icon } from "./Icon";
 import { Loading } from "./Loading";
@@ -33,7 +35,13 @@ function fmtCci(cci: SessionMetricsOut["tasks"][number]["cci_knee"]) {
  *
  * One table across movements, because the question asked of these numbers is how a muscle differs
  * between them. One card per movement made the reader carry figures from one table to the next. */
-export function SessionResults({ sessionId }: { sessionId: string }) {
+export function SessionResults({
+  sessionId,
+  participantId,
+}: {
+  sessionId: string;
+  participantId: string;
+}) {
   const [metrics, setMetrics] = useState<SessionMetricsOut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -61,12 +69,7 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
     try {
       setExporting(true);
       const blob = await api.exportSession(sessionId);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `myolens-session-${sessionId}.pdf`;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(blob, `myolens-session-${sessionId}.pdf`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Export failed. Please try again.");
     } finally {
@@ -180,6 +183,10 @@ export function SessionResults({ sessionId }: { sessionId: string }) {
               <Icon name="download" /> {exporting ? "Preparing PDF…" : "Download PDF report"}
             </button>
           </p>
+          <DataDownload
+            sessions={[{ id: sessionId, participant_id: participantId }]}
+            name={`session-${sessionId}`}
+          />
         </>
       )}
     </section>
