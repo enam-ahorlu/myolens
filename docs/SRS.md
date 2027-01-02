@@ -354,6 +354,8 @@ marginal cost is near zero.
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |
 | D8 | Review flags: the bout's movement leads the next most likely one by less than 0.28 in averaged probability (ADR-008) | Must | Flagged bouts surface first |
 | D9 | After five recordings marked as fully checked, a model of the participant joins the vote (ADR-010) | Should | Only that participant's own recordings count, the session says so, and it can be switched off |
+| D10 | Upload and label several recordings of one participant in one go (January 2027) | Should | A file that fails is named with its reason and does not stop the others; every recording still waits for its own review |
+| D11 | Optional recording code, taken from the file name only when the clinician says it names nobody (January 2027) | Should | Letters, digits, `-` and `_` only; off by default |
 
 D6 is a **named contribution**, not plumbing, and its effect has been measured rather than
 asserted. The thesis evaluates classification at *window* level only; it never asks what those
@@ -421,7 +423,9 @@ are discrete operations on window indices.
 |---|---|---|---|
 | G1 | PDF containing participant code, session metadata, segmentation summary, metric tables, model version and artefact hash, calibration version, and the intended-use statement | Should | Every field populated |
 
-*Won't:* CSV export, DOCX, email, digital signature, branding.
+| G2 | Results and movement times of approved recordings as CSV, for one recording, a participant or all of a clinician's participants (January 2027) | Should | The same figures as the results page; fails as a whole if one recording cannot be read |
+
+*Won't:* DOCX, email, digital signature, branding.
 
 #### H · Registry and audit
 
@@ -505,7 +509,6 @@ reason, because an exclusion without one is an omission.
 | Fuzzy montage mapping | A silently wrong channel order is the worst available failure |
 | Consent or document upload | Contradicts *not a clinical record system* |
 | Administrative analytics | Not assessed |
-| CSV export | Traded to fund B4 |
 
 ### 4.4 The five that are never removed
 

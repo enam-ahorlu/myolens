@@ -66,6 +66,20 @@ export function HelpPage() {
       </section>
 
       <section className="card">
+        <h2 className="card__title">Many recordings, and your own statistics</h2>
+        <p>
+          You can choose several files of one participant at once. MyoLens labels them in turn, and
+          each waits for your review.
+        </p>
+        <p>
+          Approved recordings can be downloaded as CSV tables, from a recording, a participant or the
+          participants page. <strong>Results</strong> has one row for each movement in each
+          recording. <strong>Movement times</strong> has one row for each bout, with what the model
+          said and what you decided.
+        </p>
+      </section>
+
+      <section className="card">
         <h2 className="card__title">What the words mean</h2>
         <Glossary />
       </section>

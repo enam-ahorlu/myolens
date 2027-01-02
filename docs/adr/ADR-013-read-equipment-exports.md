@@ -1,6 +1,6 @@
 # ADR-013: Read recordings as the equipment exports them
 
-**Status** Accepted when merged · **Date** 2 January 2027
+**Status** Accepted · **Date** 2 January 2027
 
 ## Context
 

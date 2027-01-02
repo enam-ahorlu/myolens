@@ -20,4 +20,5 @@ A decision that had no plausible alternative is not an ADR, it is a fact. Those 
 | [ADR-010](ADR-010-learn-from-checked-recordings.md) | Learn from a participant's checked recordings | Accepted |
 | [ADR-011](ADR-011-learn-from-continuous-recordings.md) | Train the models on continuous recordings from other laboratories | Accepted |
 | [ADR-012](ADR-012-older-walkers.md) | Add older walkers to the training data | Proposed |
-| [ADR-013](ADR-013-read-equipment-exports.md) | Read recordings as the equipment exports them | Accepted when merged |
+| [ADR-013](ADR-013-read-equipment-exports.md) | Read recordings as the equipment exports them | Accepted |
+| [ADR-014](ADR-014-data-out-and-many-files.md) | Results as data, and many files at once | Accepted when merged |

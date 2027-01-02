@@ -15,7 +15,9 @@ import {
   type Answers,
   type Layout,
 } from "../lib/importLayout";
+import { recordingCode } from "../lib/recordingCode";
 import { PRACTICE_CODE, exampleFile } from "../lib/practice";
+import { BatchUpload } from "./BatchUpload";
 import { FilePicker } from "./FilePicker";
 import { ImportForm } from "./ImportForm";
 
@@ -31,9 +33,13 @@ export function RecordingUpload({
   participantId: string;
   label: string;
   /** Hands the uploaded file to the backend. An error it throws is shown here. */
-  register: (objectName: string, format: ImportFormat | null) => Promise<void>;
+  register: (objectName: string, format: ImportFormat | null, code: string | null) => Promise<void>;
 }) {
   const [file, setFile] = useState<File | null>(null);
+  // More than one file is a batch, which has its own steps.
+  const [batch, setBatch] = useState<File[] | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [keepName, setKeepName] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   // Set while the file is an export whose columns have to be described.
   const [asked, setAsked] = useState<{ layout: Layout; answers: Answers; kept: boolean } | null>(null);
@@ -64,6 +70,11 @@ export function RecordingUpload({
     setAsked(null);
     setError(null);
     if (next) await inspect(next);
+  }
+
+  function pick(files: File[]) {
+    setBatch(files.length > 1 ? files : null);
+    void choose(files.length > 1 ? null : (files[0] ?? null));
   }
 
   /** Whether the file can be sent as it is. If not, says why or asks about its columns. */
@@ -103,7 +114,7 @@ export function RecordingUpload({
       await api.putToSignedUrl(signed.upload_url, contentType, file, setSent);
 
       setPhase("registering");
-      await register(signed.object_name, format);
+      await register(signed.object_name, format, keepName ? recordingCode(file.name) : null);
       if (asked) keepAnswers(asked.layout, kind, asked.answers);
       void choose(null);
     } catch (err) {
@@ -121,10 +132,34 @@ export function RecordingUpload({
       <FilePicker
         id={`${kind}-file`}
         label={label}
-        file={file}
-        onChoose={(next) => void choose(next)}
-        disabled={busy}
+        file={batch?.[0] ?? file}
+        more={batch ? batch.length - 1 : 0}
+        multiple={kind === "session"}
+        onChoose={pick}
+        disabled={busy || batchBusy}
       />
+      {kind === "session" && (file || batch) && (
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={keepName}
+            onChange={(event) => setKeepName(event.target.checked)}
+            disabled={busy || batchBusy}
+          />
+          {batch ? "Keep the file names with the recordings" : "Keep the file name with the recording"}.
+          Tick this only if {batch ? "they identify" : "it identifies"} nobody.
+        </label>
+      )}
+      {batch && (
+        <BatchUpload
+          // Choosing again starts a new batch.
+          key={batch.map((f) => `${f.name}${f.size}${f.lastModified}`).join()}
+          files={batch}
+          participantId={participantId}
+          keepNames={keepName}
+          onBusy={setBatchBusy}
+        />
+      )}
       {problems.length > 0 && (
         <div role="alert">
           <strong>This file cannot be used yet.</strong>
@@ -158,7 +193,7 @@ export function RecordingUpload({
           </p>
         </div>
       )}
-      <div className="row">
+      {!batch && <div className="row">
         <button type="submit" disabled={!file || busy || problems.length > 0 || (asked !== null && !format)}>
           {busy ? "Uploading…" : "Upload"}
         </button>
@@ -171,7 +206,7 @@ export function RecordingUpload({
             Use the example recording
           </button>
         )}
-      </div>
+      </div>}
     </form>
   );
 }

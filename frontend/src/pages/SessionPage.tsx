@@ -33,6 +33,7 @@ import { Loading } from "../components/Loading";
 import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { SaveState } from "../components/CorrectionPanel";
+import { MovementChoice } from "../components/MovementChoice";
 import { RecordingSteps } from "../components/RecordingSteps";
 import { RecordingUpload } from "../components/RecordingUpload";
 import { ReviewWorkspace } from "../components/ReviewWorkspace";
@@ -144,10 +145,10 @@ export function SessionPage() {
 
   const busy = phase !== "idle";
 
-  async function register(objectName: string, format: ImportFormat | null) {
+  async function register(objectName: string, format: ImportFormat | null, code: string | null) {
     if (!participantId) return;
     setError(null);
-    const created = await api.createSession(participantId, objectName, format);
+    const created = await api.createSession(participantId, objectName, format, code);
     loadedId.current = created.id;
     setSession(created);
     // Give the recording its own address at once, so a refresh reopens it instead of losing it.
@@ -286,6 +287,7 @@ export function SessionPage() {
         facts={
           session
             ? [
+                ...(session.code ? [{ label: "File", value: session.code }] : []),
                 { label: "Length", value: formatDuration(session.duration_seconds) },
                 { label: "Samples", value: session.sample_count.toLocaleString("en-GB") },
                 ...(session.window_count != null
@@ -352,7 +354,7 @@ export function SessionPage() {
           <h2 className="card__title">Upload a recording</h2>
           <p className="muted">
             One continuous recording, up to ten minutes. Next, MyoLens finds the movements in it for
-            you to check.
+            you to check. You can choose several files at once.
           </p>
           {participantId && (
             <RecordingUpload
@@ -410,36 +412,13 @@ export function SessionPage() {
           )}
           {session.status === "uploaded" && (
             <>
-              <fieldset disabled={busy}>
-                <legend>Movements performed in this recording</legend>
-                {TASKS.map((task) => (
-                  <label key={task} className="row">
-                    <input
-                      type="checkbox"
-                      checked={performed.includes(task)}
-                      onChange={(event) =>
-                        setPerformed((prev) =>
-                          TASKS.filter((t) => (t === task ? event.target.checked : prev.includes(t))),
-                        )
-                      }
-                    />
-                    {TASK_LABEL[task]}
-                  </label>
-                ))}
-                <p className="muted">
-                  Untick any movement that did not happen, so nothing is labelled as it. Leave a
-                  movement ticked if you are not sure.
-                </p>
-              </fieldset>
-              <label className="row">
-                <input
-                  type="checkbox"
-                  checked={useChecked}
-                  onChange={(event) => setUseChecked(event.target.checked)}
-                  disabled={busy}
-                />
-                Learn from this participant&rsquo;s checked recordings, once there are five
-              </label>
+              <MovementChoice
+                performed={performed}
+                onPerformed={setPerformed}
+                useChecked={useChecked}
+                onUseChecked={setUseChecked}
+                disabled={busy}
+              />
               <button
                 type="button"
                 className="button"
@@ -552,7 +531,7 @@ export function SessionPage() {
         </ConfirmDialog>
       )}
 
-      {locked && session && <SessionResults sessionId={session.id} />}
+      {locked && session && <SessionResults sessionId={session.id} participantId={session.participant_id} />}
       {session && <p className="muted">Session {session.id}</p>}
     </div>
   );

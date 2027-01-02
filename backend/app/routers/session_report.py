@@ -378,6 +378,7 @@ def render_session_report_pdf(
                             f"{calibration.difficulty_band} difficulty",
                         ],
                         ["Learned from", f"{len(session.learned_from)} earlier checked recordings"],
+                        *([["Recording code", session.code]] if session.code else []),
                         [
                             "Recording file",
                             "In MyoLens's own layout"

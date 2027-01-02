@@ -107,13 +107,14 @@ export function rateOf(layout: Layout, column: number, unit: "s" | "ms"): number
   return mean > 0 ? (unit === "ms" ? 1000 : 1) / mean : null;
 }
 
-const key = (layout: Layout, kind: UploadKind) =>
+/** The same for two files exactly when one description fits both. */
+export const layoutKey = (layout: Layout, kind: UploadKind) =>
   `myolens.layout.${kind}.${JSON.stringify([layout.delimiter, layout.decimal, layout.columns.map((c) => c.name)])}`;
 
 /** The answers to start from, and whether they come from the last file with these columns. */
 export function startingAnswers(layout: Layout, kind: UploadKind): { answers: Answers; kept: boolean } {
   try {
-    const kept = localStorage.getItem(key(layout, kind));
+    const kept = localStorage.getItem(layoutKey(layout, kind));
     if (kept) return { answers: JSON.parse(kept) as Answers, kept: true };
   } catch {
     // Storage is switched off. Every file is then described afresh.
@@ -136,7 +137,7 @@ export function startingAnswers(layout: Layout, kind: UploadKind): { answers: An
 
 export function keepAnswers(layout: Layout, kind: UploadKind, answers: Answers): void {
   try {
-    localStorage.setItem(key(layout, kind), JSON.stringify(answers));
+    localStorage.setItem(layoutKey(layout, kind), JSON.stringify(answers));
   } catch {
     // As above.
   }

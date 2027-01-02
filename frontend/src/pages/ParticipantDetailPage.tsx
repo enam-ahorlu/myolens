@@ -16,6 +16,7 @@ import {
 } from "../lib/api";
 import { CalibrationTiles } from "../components/CalibrationTiles";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { DataDownload } from "../components/DataDownload";
 import { Icon } from "../components/Icon";
 import { MovementStrip } from "../components/MovementStrip";
 import { Loading } from "../components/Loading";
@@ -125,6 +126,7 @@ export function ParticipantDetailPage() {
   const ordered = [...(sessions ?? [])].sort(
     (a, b) => (a[sort.by] < b[sort.by] ? -1 : a[sort.by] > b[sort.by] ? 1 : 0) * (sort.down ? -1 : 1),
   );
+  const approved = ordered.filter((s) => s.status === "approved");
   const needsCalibration = neverCalibrated || calibration?.ood_flag === true;
 
   const allParticipants = (
@@ -227,7 +229,10 @@ export function ParticipantDetailPage() {
                 <tbody>
                   {ordered.map((session) => (
                     <tr key={session.id}>
-                      <td>{formatDateTime(session.created_at)}</td>
+                      <td>
+                        {formatDateTime(session.created_at)}
+                        {session.code && <span className="muted cell__note">{session.code}</span>}
+                      </td>
                       <td className="cell--spare cell--strip">
                         {session.status !== "uploaded" && <MovementStrip sessionId={session.id} />}
                       </td>
@@ -244,6 +249,17 @@ export function ParticipantDetailPage() {
                   ))}
                 </tbody>
               </table>
+            )}
+            {approved.length > 0 && (
+              <>
+                <h3 className="card__section">Data from approved recordings</h3>
+                <p className="muted">
+                  For a spreadsheet or statistics program. Strength is a percentage of the
+                  calibration, so compare it only between recordings with the same calibration
+                  version.
+                </p>
+                <DataDownload sessions={approved} name={participant.code} />
+              </>
             )}
           </section>
           <div className="row">
