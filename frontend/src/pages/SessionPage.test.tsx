@@ -514,7 +514,7 @@ describe("SessionPage", () => {
   it("shows the muscle signals and highlights the selected bout", async () => {
     await getToReview();
     expect(await screen.findByRole("img", { name: /soleus: highest activity 100%/i })).toBeInTheDocument();
-    expect(screen.getByText(/no usable calibration signal/i)).toBeInTheDocument();
+    expect(screen.getByText(/no usable signal/i)).toBeInTheDocument();
     const before = document.querySelector(".traces__active")?.getAttribute("x");
     fireEvent.click(row("b1"));
     expect(document.querySelector(".traces__active")?.getAttribute("x")).not.toBe(before);
@@ -748,8 +748,16 @@ describe("SessionPage file picker", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("value", "40");
   });
 
-  it("asks for a calibration first when there is none", async () => {
+  it("says what a missing calibration changes, and lets the upload go on", async () => {
     getActiveCalibration.mockRejectedValue(new ApiError(412, "not_calibrated", "None.", []));
+    renderPage();
+    expect(await screen.findByText(/you can go on without one/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/session recording csv/i)).toBeInTheDocument();
+    expect(screen.queryByText("Calibrate")).not.toBeInTheDocument();
+  });
+
+  it("asks for a new calibration when the last one could not be used", async () => {
+    getActiveCalibration.mockResolvedValue({ ood_flag: true });
     renderPage();
     expect(await screen.findByRole("link", { name: /go to calibration/i })).toHaveAttribute(
       "href",

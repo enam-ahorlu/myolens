@@ -2,7 +2,7 @@
  * Muscle activity per channel, on the same time axis as the segmentation timeline.
  *
  * A reviewer was asked to correct bouts without seeing any signal. Each row is one muscle's
- * envelope as a percentage of its calibration peak. All rows share one vertical scale, so a quiet
+ * envelope as a percentage of its calibration peak, or its own peak without a calibration. All rows share one vertical scale, so a quiet
  * muscle looks quiet. The signal takes the colour of the movement it is labelled as, so a relabel
  * shows in the signal itself. The highlighted band is the selected bout.
  *
@@ -44,6 +44,7 @@ function areaPath(values: number[], ceiling: number): string {
 
 export function SignalTraces({
   sessionId,
+  peak,
   durationMs,
   view = { start: 0, end: durationMs },
   bouts,
@@ -52,6 +53,8 @@ export function SignalTraces({
   onPick,
 }: {
   sessionId: string;
+  /** What the percentages are of, in words. */
+  peak: string;
   /** End of the timeline above, so both share one axis. */
   durationMs: number;
   /** The stretch on screen. The whole recording when left out. */
@@ -139,7 +142,7 @@ export function SignalTraces({
                 viewBox={`${toX(view.start)} 0 ${toX(length)} ${HEIGHT}`}
                 preserveAspectRatio="none"
                 role="img"
-                aria-label={`${label}: highest activity ${highest}% of calibration peak`}
+                aria-label={`${label}: highest activity ${highest}% of ${peak}`}
                 onClick={handleClick}
               >
                 {activeBout && (
@@ -163,7 +166,7 @@ export function SignalTraces({
                 )}
               </svg>
             ) : (
-              <span className="time-row__empty">No usable calibration signal</span>
+              <span className="time-row__empty">No usable signal</span>
             )}
           </div>
         );
@@ -179,7 +182,7 @@ export function SignalTraces({
         </div>
       </div>
       <figcaption className="muted">
-        Muscle activity, % of calibration peak (0 to {Math.round(ceiling)}% on every row). Click a
+        Muscle activity, % of {peak} (0 to {Math.round(ceiling)}% on every row). Click a
         signal to select the bout there.
       </figcaption>
     </figure>

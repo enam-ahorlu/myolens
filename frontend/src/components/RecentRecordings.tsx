@@ -12,7 +12,7 @@ const SHOWN = 5;
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
   { icon: "addPerson", title: "Register", text: "Add a participant by code, never by name." },
-  { icon: "dial", title: "Calibrate", text: "Upload a short labelled recording of each movement." },
+  { icon: "dial", title: "Calibrate", text: "Best, but optional: a short labelled recording of each movement." },
   { icon: "upload", title: "Upload", text: "Add a session. MyoLens finds the movements in it." },
   { icon: "chart", title: "Review", text: "Check the movements, approve, and read the results." },
 ];

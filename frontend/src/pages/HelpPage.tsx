@@ -48,7 +48,7 @@ export function HelpPage() {
           <li>No gaps or empty cells. MyoLens does not fill in missing signal.</li>
           <li>A session: one continuous recording of up to ten minutes.</li>
           <li>
-            A calibration: the same columns plus one that names the movement in each row: WAK for level
+            A calibration, if you make one: the same columns plus one that names the movement in each row: WAK for level
             walking, UPS for stair ascent, DNS for stair descent or STDUP for sit to stand.
           </li>
         </ul>

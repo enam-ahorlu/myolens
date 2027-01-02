@@ -43,8 +43,7 @@ INTENDED_USE_STATEMENT = (
     "Not a medical device. MyoLens proposes a segmentation for a clinician to review and "
     "correct. It is not for diagnosis, treatment, or clinical decision-making. The model was "
     "developed on healthy adults only and has not been validated on any clinical population. "
-    "Amplitudes are normalised to this participant's own calibration (%CAL) and are not "
-    "comparable across sessions."
+    "Strengths are shares of this participant's own peak and are not comparable across sessions."
 )
 
 
@@ -106,9 +105,25 @@ NOTICE = ParagraphStyle(
     backColor=WARN_TINT,
 )
 
-EXPLANATIONS = (
+OWN_PEAK = (
+    "<b>% of own peak</b> is a muscle's signal as a share of its highest level in this recording, "
+    "because there was no calibration. It says how a muscle's work differs between movements here, "
+    "and nothing about another session. "
+)
+PERCENT_CAL = (
     "<b>%CAL</b> is a muscle's signal as a share of its own peak in this person's calibration. "
-    "Compare it within this session only. <b>Time active</b> is the share of windows above 15% of "
+    "Compare it within this session only. "
+)
+WITHHELD = (
+    "<b>Not shown</b>: without a calibration, this figure needs a recording that holds all four "
+    "movements. Ankle co-contraction is also shown when the recording holds only level walking."
+)
+UNFAMILIAR = (
+    "The signal differs from the recordings the models learned from, so the movements found here "
+    "may be wrong more often than usual."
+)
+EXPLANATIONS = (
+    "<b>Time active</b> is the share of windows above 15% of "
     "that peak. <b>Co-contraction</b> runs from 0 (only one side works) to 100 (both equally): at "
     "the knee, rectus femoris and vastus medialis against semimembranosus; at the ankle, tibialis "
     "anterior against gastrocnemius and soleus. Windows where both sides rest are left out, and "
@@ -132,6 +147,8 @@ def _cci_cell(cci: object) -> str:
     value = cci.value  # type: ignore[attr-defined]
     windows_used = cci.windows_used  # type: ignore[attr-defined]
     windows_total = cci.windows_total  # type: ignore[attr-defined]
+    if cci.withheld:  # type: ignore[attr-defined]
+        return "Not shown"
     return f"{_fmt(value)}\n{windows_used} of {windows_total} windows"
 
 
@@ -263,7 +280,7 @@ def render_session_report_pdf(
     *,
     participant_code: str,
     session: Session,
-    calibration: CalibrationRecord,
+    calibration: CalibrationRecord | None,
     bouts: list[Bout],
     metrics: SessionMetricsOut,
 ) -> bytes:
@@ -346,15 +363,23 @@ def render_session_report_pdf(
         story += [
             _figures(rows, [share * WIDTH for share in RESULT_COLUMNS], marks),
             Spacer(1, 6),
-            Paragraph(EXPLANATIONS, NOTE),
+            Paragraph((PERCENT_CAL if calibration else OWN_PEAK) + EXPLANATIONS, NOTE),
         ]
+        withheld = [t for t in metrics.tasks if t.cci_knee.withheld or t.cci_ankle.withheld]
+        if withheld:
+            story += [Spacer(1, 4), Paragraph(WITHHELD, NOTE)]
+        if session.signal_check == "unfamiliar":
+            story += [Spacer(1, 4), Paragraph(UNFAMILIAR, NOTICE)]
+        unit = "%CAL" if calibration else "% of own peak"
 
         columns = [50 * mm] + [(WIDTH - 50 * mm) / len(names)] * len(names)
         for title, field in (
-            ("Mean strength of each muscle, %CAL", "amp_mean"),
-            ("Peak strength of each muscle, %CAL", "amp_peak"),
+            (f"Mean strength of each muscle, {unit}", "amp_mean"),
+            (f"Peak strength of each muscle, {unit}", "amp_peak"),
             ("Time each muscle was active, %", "duty_cycle"),
         ):
+            if field == "duty_cycle" and any(task.cci_knee.withheld for task in metrics.tasks):
+                continue  # withheld together with knee co-contraction
             values = [getattr(task, field) for task in metrics.tasks]
             rows = [["Muscle", *(name for name, _ in names)]]
             rows += [
@@ -375,7 +400,9 @@ def render_session_report_pdf(
                         [
                             "Calibration",
                             f"Version {session.calibration_version}, "
-                            f"{calibration.difficulty_band} difficulty",
+                            f"{calibration.difficulty_band} difficulty"
+                            if calibration
+                            else "None. Each muscle is measured against its own peak here",
                         ],
                         ["Learned from", f"{len(session.learned_from)} earlier checked recordings"],
                         *([["Recording code", session.code]] if session.code else []),

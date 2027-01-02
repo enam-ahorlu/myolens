@@ -90,7 +90,8 @@ export function SessionPage() {
   const navigate = useNavigate();
   // The recording this page already holds, so moving to its own address does not fetch it again.
   const loadedId = useRef<string | null>(null);
-  const [needsCalibration, setNeedsCalibration] = useState(false);
+  // "unusable" stops a recording from being labelled; "none" only leaves some figures out.
+  const [calibration, setCalibration] = useState<"ok" | "none" | "unusable">("ok");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -126,17 +127,17 @@ export function SessionPage() {
     };
   }, [sessionId, applySegmentation]);
 
-  // Said before the upload, because without a calibration the recording could not be labelled.
+  // Said before the upload, because it decides which results the recording can give.
   useEffect(() => {
     if (sessionId || !participantId) return;
     let cancelled = false;
     api
       .getActiveCalibration(participantId)
-      .then((calibration) => {
-        if (!cancelled) setNeedsCalibration(calibration.ood_flag);
+      .then(({ ood_flag }) => {
+        if (!cancelled) setCalibration(ood_flag ? "unusable" : "ok");
       })
       .catch((err: unknown) => {
-        if (!cancelled) setNeedsCalibration(err instanceof ApiError && err.code === "not_calibrated");
+        if (!cancelled && err instanceof ApiError && err.code === "not_calibrated") setCalibration("none");
       });
     return () => {
       cancelled = true;
@@ -269,8 +270,11 @@ export function SessionPage() {
       ? session.performed_tasks
       : null;
   // Once labelled there is often nothing to say here beyond what the page header says.
+  const ownPeak =
+    session != null && session.status !== "uploaded" && session.calibration_version === null;
   const needsCard =
     session?.status === "uploaded" ||
+    ownPeak ||
     (session?.learned_from ?? 0) > 0 ||
     session?.converted === true ||
     (session?.signal_warnings?.length ?? 0) > 0;
@@ -299,12 +303,13 @@ export function SessionPage() {
         }
         steps={
           <RecordingSteps
+            calibrated={!ownPeak && (sessionId !== undefined || calibration !== "none")}
             current={
               session?.status === "approved"
                 ? "Results"
                 : session?.status === "segmented"
                   ? "Review"
-                  : !sessionId && needsCalibration
+                  : !sessionId && calibration === "unusable"
                     ? "Calibrate"
                     : "Upload"
             }
@@ -335,12 +340,26 @@ export function SessionPage() {
         </section>
       )}
 
-      {!sessionId && needsCalibration && (
+      {!sessionId && calibration === "none" && (
+        <section className="card notice">
+          <h2 className="card__title">No calibration yet</h2>
+          <p>
+            You can go on without one. MyoLens then measures each muscle against its own peak in the
+            recording, and shows co-contraction and time active only if the recording holds all four
+            movements.
+          </p>
+          <Link className="button button--secondary" to={`/participants/${participantId}/calibration`}>
+            Calibrate first instead
+          </Link>
+        </section>
+      )}
+
+      {!sessionId && calibration === "unusable" && (
         <section className="card notice">
           <h2 className="card__title">Calibrate first</h2>
           <p>
-            This participant has no calibration that can be used, and MyoLens cannot find the
-            movements without one.
+            This participant’s calibration could not be used, so their signal needs another look
+            before a session is labelled.
           </p>
           <Link className="button" to={`/participants/${participantId}/calibration`}>
             Go to calibration
@@ -390,6 +409,19 @@ export function SessionPage() {
           {session.converted && (
             <p className="muted">
               Converted from your equipment’s export to the layout MyoLens works in.
+            </p>
+          )}
+          {session.signal_check === "unfamiliar" && (
+            <p role="alert">
+              This signal differs from the recordings the models learned from. Check every bout, and
+              check the electrodes before recording again.
+            </p>
+          )}
+          {ownPeak && (
+            <p className="muted">
+              Labelled without a calibration, so each muscle is measured against its own peak here.
+              {session.signal_check === "not_checked" &&
+                " MyoLens could not check whether the signal looks as expected, because that needs both walking and sit to stand."}
             </p>
           )}
           {session.learned_from > 0 && (
@@ -447,6 +479,7 @@ export function SessionPage() {
               sessionId={session.id}
               bouts={bouts}
               calibratedTasks={calibratedTasks}
+              ownPeak={ownPeak}
               locked={locked}
               undo={undo}
               save={save}

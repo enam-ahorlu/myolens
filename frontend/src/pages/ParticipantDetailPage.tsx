@@ -179,7 +179,10 @@ export function ParticipantDetailPage() {
           <section className="card">
             <h2 className="card__title">Calibration</h2>
             {neverCalibrated && (
-              <p>Start with a calibration. MyoLens cannot find the movements in a session without one.</p>
+              <p>
+                Best done first, but you can go on without one. Strength is then a share of each
+                muscle’s own peak in the recording, and some figures may be left out.
+              </p>
             )}
             {calibration?.ood_flag && (
               <p>The current calibration cannot be used. Upload a new one first.</p>
@@ -199,7 +202,7 @@ export function ParticipantDetailPage() {
                 </span>
                 <p>No recordings yet.</p>
                 <p className="muted">
-                  {needsCalibration
+                  {calibration?.ood_flag
                     ? "Calibrate first, then upload a session."
                     : "Upload a session, and MyoLens finds the movements in it."}
                 </p>
@@ -256,7 +259,7 @@ export function ParticipantDetailPage() {
                 <p className="muted">
                   For a spreadsheet or statistics program. Strength is a percentage of the
                   calibration, so compare it only between recordings with the same calibration
-                  version.
+                  version, and never between recordings made without one.
                 </p>
                 <DataDownload sessions={approved} name={participant.code} />
               </>

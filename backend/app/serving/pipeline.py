@@ -38,6 +38,7 @@ AGREEMENT_WINDOWS = 40
 class SessionPrediction:
     prediction: Prediction
     envelope: np.ndarray  # (n_samples, 9), before normalisation
+    features: np.ndarray  # (n_windows, 72), scaled by the session's own statistics
 
 
 def windowed_features(filtered: np.ndarray) -> np.ndarray:
@@ -105,11 +106,12 @@ def predict_session(
         )
         probabilities[part] = last.probabilities
 
+    own_scaled = (features - own_stats.mean) / own_stats.scale
     if personal is not None:
-        probabilities = personal.vote(probabilities, (features - own_stats.mean) / own_stats.scale)
+        probabilities = personal.vote(probabilities, own_scaled)
 
     return SessionPrediction(
-        Prediction(probabilities, last.model_version, last.model_hash), envelope
+        Prediction(probabilities, last.model_version, last.model_hash), envelope, own_scaled
     )
 
 

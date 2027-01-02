@@ -126,3 +126,11 @@ class ModelWindows:
 def exceeds_duration_cap(n_samples: int) -> bool:
     """True when a recording is longer than the accepted maximum."""
     return n_samples / SAMPLING_RATE_HZ > MAX_SESSION_SECONDS
+
+
+def window_peaks(envelope: np.ndarray) -> np.ndarray:
+    """Each window's amplitude, ``(n_windows, n_channels)``: the peak of its envelope.
+
+    The reference level pools the same figure, so a percentage of it compares like with like.
+    """
+    return sliding_windows(envelope).max(axis=1)

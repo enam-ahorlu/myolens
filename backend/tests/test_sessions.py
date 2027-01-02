@@ -229,20 +229,91 @@ def test_create_session_rejects_a_montage_mismatch():
     _reset()
 
 
-def test_segment_requires_a_calibration():
-    store = FakeDocumentStore()
-    objects = FakeObjectStore()
-    participant_id = _register_participant(store)
-    objects.put(_object("session", participant_id, "one"), _session_csv())
-    client = _client_as(CLINICIAN_A, store, objects)
+def _uncalibrated_session(
+    monkeypatch: pytest.MonkeyPatch, order: tuple[str, ...]
+) -> tuple[TestClient, FakeDocumentStore, str, dict]:
+    """A segmented session of someone with no calibration, holding these movements in turn."""
 
-    created = client.post(
-        "/v1/sessions",
-        json={
-            "participant_id": participant_id,
-            "object_name": _object("session", participant_id, "one"),
-        },
-    ).json()
+    class Scripted:
+        def predict(self, features: np.ndarray, envelopes: np.ndarray) -> Prediction:
+            n = features.shape[0]
+            turn = np.minimum(np.arange(n) * len(order) // n, len(order) - 1)
+            rows = np.full((n, N), 0.05)
+            rows[np.arange(n), [CLASSES.index(order[i]) for i in turn]] = 0.85
+            return Prediction(probabilities=rows, model_version="fake", model_hash="deadbeef")
+
+    monkeypatch.setattr(sessions_module, "get_ensemble", lambda _dir: Scripted())
+    store, objects = FakeDocumentStore(), FakeObjectStore()
+    participant_id = _register_participant(store)
+    name = _object("session", participant_id, "one")
+    objects.put(name, _session_csv(24000))
+    client = _client_as(CLINICIAN_A, store, objects)
+    body = {"participant_id": participant_id, "object_name": name}
+    created = client.post("/v1/sessions", json=body).json()
+    response = client.post(f"/v1/sessions/{created['id']}/segment")
+    assert response.status_code == 200
+    return client, store, created["id"], response.json()
+
+
+def test_without_a_calibration_every_movement_can_be_found_and_figures_are_of_own_peak(monkeypatch):
+    client, _store, session_id, found = _uncalibrated_session(monkeypatch, CLASSES)
+    assert found["session"]["calibration_version"] is None
+    assert found["session"]["signal_check"] in ("familiar", "unfamiliar")
+    assert {b["task"] for b in found["bouts"]} == set(CLASSES) == set(found["calibrated_tasks"])
+    envelope = client.get(f"/v1/sessions/{session_id}/envelope").json()
+    assert max(envelope["channels"][MONTAGE[0]]) >= 100.0
+
+    client.post(f"/v1/sessions/{session_id}/approve")
+    metrics = client.get(f"/v1/sessions/{session_id}/metrics").json()
+    assert metrics["reference"] == "recording"
+    assert all(t["cci_knee"]["value"] is not None for t in metrics["tasks"])
+    assert all(None not in t["duty_cycle"] for t in metrics["tasks"])
+    # The level is the 99th percentile, so the highest window is at or just above 100%.
+    highest = max(t["amp_peak"][0] for t in metrics["tasks"])
+    assert 100.0 <= highest < 130.0
+    assert client.get(f"/v1/sessions/{session_id}/export").status_code == 200
+    _reset()
+
+
+@pytest.mark.parametrize(
+    ("order", "ankle"), [(("WAK",), True), (("WAK", "STDUP"), False), (("UPS",), False)]
+)
+def test_without_a_calibration_figures_that_failed_the_test_are_withheld(monkeypatch, order, ankle):
+    client, _store, session_id, found = _uncalibrated_session(monkeypatch, order)
+    assert (found["session"]["signal_check"] == "not_checked") == (len(order) == 1)
+    client.post(f"/v1/sessions/{session_id}/approve")
+    for task in client.get(f"/v1/sessions/{session_id}/metrics").json()["tasks"]:
+        assert task["cci_knee"]["withheld"] and task["cci_knee"]["value"] is None
+        assert task["cci_ankle"]["withheld"] is not ankle
+        assert (task["cci_ankle"]["value"] is not None) is ankle
+        assert task["duty_cycle"] == [None] * 9
+        assert None not in task["amp_mean"]
+    assert client.get(f"/v1/sessions/{session_id}/export").status_code == 200
+    _reset()
+
+
+def test_a_later_calibration_does_not_change_a_session_labelled_without_one(monkeypatch):
+    client, store, session_id, found = _uncalibrated_session(monkeypatch, ("WAK", "STDUP"))
+    _give_active_calibration(store, found["session"]["participant_id"], calibrated_tasks=("WAK",))
+    bout = found["bouts"][0]["id"]
+    url = f"/v1/sessions/{session_id}/bouts/{bout}"
+    relabelled = client.patch(url, json={"op": "relabel", "task": "UPS"})
+    assert relabelled.status_code == 200
+    client.post(f"/v1/sessions/{session_id}/approve")
+    metrics = client.get(f"/v1/sessions/{session_id}/metrics").json()
+    assert metrics["reference"] == "recording"
+    _reset()
+
+
+def test_segment_refuses_when_the_calibration_could_not_be_used():
+    store, objects = FakeDocumentStore(), FakeObjectStore()
+    participant_id = _register_participant(store)
+    _give_active_calibration(store, participant_id, calibrated_tasks=())
+    name = _object("session", participant_id, "one")
+    objects.put(name, _session_csv())
+    client = _client_as(CLINICIAN_A, store, objects)
+    body = {"participant_id": participant_id, "object_name": name}
+    created = client.post("/v1/sessions", json=body).json()
 
     response = client.post(f"/v1/sessions/{created['id']}/segment")
 

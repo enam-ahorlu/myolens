@@ -43,7 +43,7 @@ from app.domain.bouts import (
     restore_bout,
     split_bout,
 )
-from app.domain.calibration import restrict_to_calibrated
+from app.domain.calibration import envelope_peak, restrict_to_calibrated
 from app.domain.calibration_capture import parse_calibration_csv
 from app.domain.calibration_record import CalibrationRecord, load_active
 from app.domain.envelope_trace import build_trace
@@ -51,6 +51,8 @@ from app.domain.import_format import ImportFormat
 from app.domain.metrics import CoContractionResult, TaskMetrics, compute_task_metrics, percent_cal
 from app.domain.montage import MONTAGE
 from app.domain.normalisation import ReferenceStatistics
+from app.domain.ood_guard import get_ood_stats
+from app.domain.own_peak import Reportable, own_peak, reportable, signal_check
 from app.domain.ownership import load_owned_participant, verify_upload_object
 from app.domain.personal_model import (
     RECORDINGS_NEEDED,
@@ -63,7 +65,7 @@ from app.domain.sessions import Session, SessionStatus, mark_approved, mark_segm
 from app.domain.signal import bandpass_filter, linear_envelope
 from app.domain.signal_quality import check_signal
 from app.domain.smoothing import smooth_labels
-from app.domain.windowing import MODEL_SAMPLES, SAMPLING_RATE_HZ, sliding_windows
+from app.domain.windowing import MODEL_SAMPLES, SAMPLING_RATE_HZ, window_peaks
 from app.errors import (
     ErrorCode,
     MyoLensError,
@@ -84,6 +86,7 @@ from app.routers.session_report import render_session_report_pdf
 from app.routers.signal_warnings import SignalWarningOut
 from app.serving.onnx_predictor import get_ensemble
 from app.serving.pipeline import predict_session, reference_statistics, scaled_features
+from app.serving.predictor import CLASSES
 
 router = APIRouter(tags=["sessions"])
 
@@ -154,6 +157,8 @@ class SessionOut(BaseModel):
     duration_seconds: float
     model_version: str | None
     calibration_version: int | None
+    #: Only without a calibration: "familiar", "unfamiliar" or "not_checked".
+    signal_check: str | None
     window_count: int | None
     performed_tasks: list[str] | None
     signal_warnings: list[SignalWarningOut]
@@ -174,6 +179,7 @@ class SessionOut(BaseModel):
             duration_seconds=session.duration_seconds,
             model_version=session.model_version,
             calibration_version=session.calibration_version,
+            signal_check=session.signal_check,
             window_count=session.window_count,
             performed_tasks=None
             if session.performed_tasks is None
@@ -247,7 +253,8 @@ class SegmentationOut(BaseModel):
 
 
 class EnvelopeOut(BaseModel):
-    """Muscle activity over the session, as a percentage of each channel's calibration peak."""
+    """Muscle activity over the session, as a percentage of each channel's calibration peak, or of
+    its own peak in the recording where there was no calibration."""
 
     session_id: str
     bin_ms: float
@@ -278,6 +285,8 @@ class CoContractionOut(BaseModel):
     value: float | None
     windows_used: int
     windows_total: int
+    #: A figure exists but cannot be trusted without a calibration, so it is not given (ADR-015).
+    withheld: bool = False
 
     @staticmethod
     def from_domain(result: CoContractionResult) -> CoContractionOut:
@@ -296,7 +305,8 @@ class TaskMetricsOut(BaseModel):
     #: would be divided by produced no usable signal (§3.3's amp_mean/amp_peak).
     amp_mean: list[float | None]
     amp_peak: list[float | None]
-    duty_cycle: list[float]
+    #: ``None`` where the figure cannot be trusted without a calibration (ADR-015).
+    duty_cycle: list[float | None]
     cci_knee: CoContractionOut
     cci_ankle: CoContractionOut
     model_confidence_mean: float
@@ -330,6 +340,8 @@ class SessionMetricsOut(BaseModel):
     session_id: str
     channels: list[str]  # the 9-channel montage, in order -- labels the amp_mean/amp_peak arrays
     flagged_count: int
+    #: What the strengths are a percentage of: the calibration's peak or the recording's own.
+    reference: Literal["calibration", "recording"] = "calibration"
     tasks: list[TaskMetricsOut]
 
 
@@ -386,11 +398,21 @@ def _load_bout(store: DocumentStore, session_id: str, bout_id: str) -> Bout:
 
 
 def _calibrated_tasks(calibration: CalibrationRecord | None) -> tuple[str, ...]:
+    """The movements that may be found. Every one without a calibration (ADR-015), but none when
+    there is one that could not be used: its signal is known to be unsuitable."""
     if calibration is None:
-        return ()
+        return CLASSES
     return tuple(
         task for task, summary in calibration.per_task.items() if summary.status == "calibrated"
     )
+
+
+def _choices(store: DocumentStore, session: Session) -> tuple[str, ...]:
+    """What a bout may be relabelled to. A session labelled without a calibration keeps every
+    movement, even if the participant is calibrated later."""
+    if session.status != SessionStatus.UPLOADED and session.calibration_version is None:
+        return CLASSES
+    return _calibrated_tasks(load_active(store, session.participant_id))
 
 
 def _read_signal(objects: ObjectStore, session: Session) -> np.ndarray:
@@ -457,12 +479,14 @@ def _personal_model(
 
 def _load_calibration_version(
     store: DocumentStore, participant_id: str, version: int | None
-) -> CalibrationRecord:
+) -> CalibrationRecord | None:
     """The *exact* calibration a session was segmented against (recorded on the session at
     segmentation time), not necessarily the participant's current active one -- a recalibration
     between segmentation and metrics computation must not silently change a locked session's
-    %CAL reference out from under it.
+    %CAL reference out from under it. ``None`` for a session labelled without one.
     """
+    if version is None:
+        return None
     docs = store.query(COLLECTIONS.CALIBRATIONS, participantId=participant_id, version=version)
     if not docs:
         raise NotFound("calibration", f"{participant_id}@v{version}")
@@ -597,7 +621,7 @@ def get_session(session_id: str, user: UserDep, store: StoreDep) -> Segmentation
         session=SessionOut.from_domain(session),
         bouts=[BoutOut.from_domain(b) for b in bouts],
         flagged_count=sum(1 for b in bouts if b.flagged),
-        calibrated_tasks=list(_calibrated_tasks(load_active(store, session.participant_id))),
+        calibrated_tasks=list(_choices(store, session)),
         undo=_undo_out(_latest_correction(store, session.id)),
     )
 
@@ -651,7 +675,7 @@ def segment_session(
 
     reference = (
         _reference_statistics(calibration, objects)
-        if settings.normalisation is Normalisation.BLEND
+        if calibration is not None and settings.normalisation is Normalisation.BLEND
         else None
     )
     ensemble = get_ensemble(str(Path(settings.artefact_dir).resolve()))
@@ -675,17 +699,28 @@ def segment_session(
         review_lead=settings.review_lead,
     )
 
+    amplitude = window_peaks(envelope)
+    if calibration is None:
+        peak = envelope_peak(amplitude)
+        stats = get_ood_stats(str(Path(settings.artefact_dir).resolve()))
+        check = signal_check(
+            result.features, {bout.task for bout in bouts}, stats, settings.ood_threshold
+        )
+    else:
+        peak, check = np.array(calibration.envelope_peak, dtype=np.float64), None
+
     updated = mark_segmented(
         session,
         model_version=prediction.model_version,
         model_hash=prediction.model_hash,
-        calibration_version=calibration.version,
+        calibration_version=None if calibration is None else calibration.version,
+        signal_check=check,
         window_count=int(restricted.shape[0]),
         performed_tasks=performed,
         normalisation=(Normalisation.SESSION if reference is None else Normalisation.BLEND).value,
         learned_from=() if personal is None else personal.session_ids,
     )
-    trace = build_trace(envelope, np.array(calibration.envelope_peak, dtype=np.float64))
+    trace = build_trace(envelope, peak)
 
     # A repeat run replaces the earlier proposal. Its bouts, corrections included, stay in the
     # audit entry's ``before``.
@@ -738,11 +773,13 @@ def get_session_envelope(
         calibration = _load_calibration_version(
             store, session.participant_id, session.calibration_version
         )
-        signal = _read_signal(objects, session)
-        trace = build_trace(
-            linear_envelope(bandpass_filter(signal)),
-            np.array(calibration.envelope_peak, dtype=np.float64),
+        envelope = linear_envelope(bandpass_filter(_read_signal(objects, session)))
+        peak = (
+            envelope_peak(window_peaks(envelope))
+            if calibration is None
+            else np.array(calibration.envelope_peak, dtype=np.float64)
         )
+        trace = build_trace(envelope, peak)
         store.set(COLLECTIONS.ENVELOPES, session.id, trace)
     return EnvelopeOut(session_id=session.id, **trace)
 
@@ -821,7 +858,7 @@ def correct_bout(
     if body.op == "relabel":
         if body.task is None:
             raise InvalidCorrection("relabel requires 'task'")
-        calibrated = _calibrated_tasks(load_active(store, session.participant_id))
+        calibrated = _choices(store, session)
         if body.task not in calibrated:
             raise InvalidCorrection(
                 f"'{body.task}' is not a task this participant is calibrated for",
@@ -978,6 +1015,22 @@ def approve_session(
     return SessionOut.from_domain(updated)
 
 
+def _withhold(task: TaskMetricsOut, allowed: Reportable) -> TaskMetricsOut:
+    """Leave out the figures that do not hold without a calibration (ADR-015)."""
+    withheld = {"value": None, "withheld": True}
+    return task.model_copy(
+        update={
+            "cci_knee": task.cci_knee
+            if allowed.cci_knee
+            else task.cci_knee.model_copy(update=withheld),
+            "cci_ankle": task.cci_ankle
+            if allowed.cci_ankle
+            else task.cci_ankle.model_copy(update=withheld),
+            "duty_cycle": task.duty_cycle if allowed.duty_cycle else [None] * len(MONTAGE),
+        }
+    )
+
+
 def _load_or_compute_metrics(
     session: Session, store: DocumentStore, objects: ObjectStore
 ) -> SessionMetricsOut:
@@ -1006,7 +1059,6 @@ def _load_or_compute_metrics(
     calibration = _load_calibration_version(
         store, session.participant_id, session.calibration_version
     )
-    calibration_peak = np.array(calibration.envelope_peak, dtype=np.float64)
 
     # Recomputed from the source recording rather than persisted at segmentation time: D4
     # guarantees the pipeline is byte-identical for identical input, so the per-window envelope
@@ -1015,13 +1067,9 @@ def _load_or_compute_metrics(
     signal = _read_signal(objects, session)
     filtered = bandpass_filter(signal)
     envelope = linear_envelope(filtered)
-    env_windows = sliding_windows(envelope)  # (n_windows, 480, 9)
-    # Per-window amplitude is the window's peak envelope, matching how the calibration capture's
-    # own %CAL reference was pooled (app.domain.calibration_capture.analyse_capture).
-    amplitude = env_windows.max(axis=1)  # (n_windows, 9)
-    amplitude_pct_cal = percent_cal(amplitude, calibration_peak)
+    amplitude = window_peaks(envelope)
 
-    if amplitude_pct_cal.shape[0] != session.window_count:
+    if amplitude.shape[0] != session.window_count:
         # Should be unreachable under D4's determinism guarantee -- the source object and the
         # pipeline are both fixed once a session is segmented. Surfacing this as an internal
         # error rather than silently truncating/padding is deliberate: a mismatch here means the
@@ -1034,7 +1082,7 @@ def _load_or_compute_metrics(
             details=[
                 {
                     "expected": session.window_count,
-                    "recomputed": int(amplitude_pct_cal.shape[0]),
+                    "recomputed": int(amplitude.shape[0]),
                 }
             ],
         )
@@ -1045,15 +1093,28 @@ def _load_or_compute_metrics(
             continue
         by_task.setdefault(bout.task, []).append(bout)
 
+    if calibration is not None:
+        peak = np.array(calibration.envelope_peak, dtype=np.float64)
+    elif by_task:
+        # Excluded parts do not count: an artefact there would set the level for everything else.
+        kept = [np.arange(b.start_window, b.end_window) for bs in by_task.values() for b in bs]
+        peak = own_peak(amplitude, np.concatenate(kept))
+    else:
+        peak = np.zeros(len(MONTAGE))  # nothing is left to report
+    amplitude_pct = percent_cal(amplitude, peak)
+
     tasks = [
-        TaskMetricsOut.from_domain(compute_task_metrics(task, task_bouts, amplitude_pct_cal))
+        TaskMetricsOut.from_domain(compute_task_metrics(task, task_bouts, amplitude_pct))
         for task, task_bouts in sorted(by_task.items())
     ]
+    if calibration is None:
+        tasks = [_withhold(task, reportable(by_task)) for task in tasks]
 
     result = SessionMetricsOut(
         session_id=session.id,
         channels=list(MONTAGE),
         flagged_count=flagged_count,
+        reference="recording" if calibration is None else "calibration",
         tasks=tasks,
     )
     store.set(COLLECTIONS.METRICS, session.id, result.model_dump())

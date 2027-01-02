@@ -4,11 +4,18 @@ import { Icon } from "./Icon";
 
 const STEPS = ["Calibrate", "Upload", "Review", "Results"] as const;
 
-export function RecordingSteps({ current }: { current: (typeof STEPS)[number] }) {
-  const at = STEPS.indexOf(current);
+export function RecordingSteps({
+  current,
+  calibrated = true,
+}: {
+  current: (typeof STEPS)[number];
+  calibrated?: boolean;
+}) {
+  const steps = calibrated ? STEPS : STEPS.slice(1);
+  const at = steps.indexOf(current);
   return (
     <ol className="journey" aria-label="Steps">
-      {STEPS.map((step, index) => (
+      {steps.map((step, index) => (
         <li
           key={step}
           className={index < at ? "journey__done" : undefined}

@@ -26,6 +26,7 @@ const segmentation = {
 } as unknown as SegmentationOut;
 
 const metrics = {
+  reference: "recording",
   channels: ["sEMG: rectus femoris", "sEMG: soleus"],
   tasks: [
     {
@@ -57,8 +58,9 @@ it("writes one row for each movement, with an empty cell where nothing was measu
     participant: "P-01",
     recording_code: "walk-1",
     movement: "WAK",
-    rectus_femoris_mean_pct_cal: "12.346",
-    soleus_mean_pct_cal: "",
+    strength_is_pct_of: "own_peak_in_recording",
+    rectus_femoris_mean_pct: "12.346",
+    soleus_mean_pct: "",
     co_contraction_knee: "40.5",
     co_contraction_ankle: "",
     windows: "8",

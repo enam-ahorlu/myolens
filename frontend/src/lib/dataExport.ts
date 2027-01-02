@@ -50,7 +50,7 @@ export function resultsCsv(recordings: ExportRecording[]): string {
     "bouts",
     "seconds",
     ...channels.flatMap((c) =>
-      ["mean_pct_cal", "peak_pct_cal", "active_pct"].map((m) => `${muscleName(c)}_${m}`),
+      ["mean_pct", "peak_pct", "active_pct"].map((m) => `${muscleName(c)}_${m}`),
     ),
     "co_contraction_knee",
     "co_contraction_knee_windows",
@@ -59,6 +59,7 @@ export function resultsCsv(recordings: ExportRecording[]): string {
     "windows",
     "model_confidence_pct",
     "corrected_pct",
+    "strength_is_pct_of",
     "calibration_version",
     "model_version",
   ];
@@ -84,6 +85,7 @@ export function resultsCsv(recordings: ExportRecording[]): string {
       task.cci_knee.windows_total,
       rounded(task.model_confidence_mean * 100, 2),
       rounded(task.correction_rate_pct, 2),
+      metrics.reference === "recording" ? "own_peak_in_recording" : "calibration_peak",
       segmentation.session.calibration_version,
       segmentation.session.model_version,
     ]);

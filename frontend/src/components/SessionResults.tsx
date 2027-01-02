@@ -8,18 +8,25 @@ import { Icon } from "./Icon";
 import { Loading } from "./Loading";
 import { TaskBadge } from "./TaskBadge";
 
-const MEASURES = {
-  amp_mean: "Mean strength (%CAL)",
-  amp_peak: "Peak strength (%CAL)",
-  duty_cycle: "Time active (%)",
-} as const;
-type Measure = keyof typeof MEASURES;
+type Measure = "amp_mean" | "amp_peak" | "duty_cycle";
+
+/** The measures a recording can offer, by name. Time active goes when it cannot be trusted. */
+function measuresOf({ reference, tasks }: SessionMetricsOut): [Measure, string][] {
+  const unit = reference === "recording" ? "% of own peak" : "%CAL";
+  const all: [Measure, string][] = [
+    ["amp_mean", `Mean strength (${unit})`],
+    ["amp_peak", `Peak strength (${unit})`],
+    ["duty_cycle", "Time active (%)"],
+  ];
+  return tasks.some((task) => task.cci_knee.withheld) ? all.slice(0, 2) : all;
+}
 
 function fmt(value: number | null, decimals = 1): string {
   return value == null ? "—" : value.toFixed(decimals);
 }
 
 function fmtCci(cci: SessionMetricsOut["tasks"][number]["cci_knee"]) {
+  if (cci.withheld) return <span className="muted">Not shown</span>;
   return (
     <>
       {fmt(cci.value)}
@@ -80,6 +87,10 @@ export function SessionResults({
   // The bars share one scale, so any two cells of the table can be compared.
   const top = Math.max(1, ...(metrics?.tasks ?? []).flatMap((t) => t[measure].map((v) => v ?? 0)));
 
+  const measures = metrics ? measuresOf(metrics) : [];
+  const ownPeak = metrics?.reference === "recording";
+  const withheld = metrics?.tasks.some((t) => t.cci_knee.withheld || t.cci_ankle.withheld);
+
   return (
     <section className="card">
       <h2 className="card__title">Results</h2>
@@ -129,20 +140,29 @@ export function SessionResults({
                 </tbody>
               </table>
 
+              {withheld && (
+                <p className="muted">
+                  Some figures are not shown. Without a calibration, co-contraction and time active
+                  can only be trusted when the recording holds all four movements.
+                  {metrics.tasks.some((t) => !t.cci_ankle.withheld) &&
+                    " Co-contraction at the ankle also holds in a recording of level walking alone."}
+                </p>
+              )}
+
               <h3 className="card__section">Each muscle, across movements</h3>
               <div className="segmented" role="group" aria-label="Measure">
-                {(Object.keys(MEASURES) as Measure[]).map((key) => (
+                {measures.map(([key, name]) => (
                   <button
                     key={key}
                     type="button"
                     aria-pressed={key === measure}
                     onClick={() => setMeasure(key)}
                   >
-                    {MEASURES[key]}
+                    {name}
                   </button>
                 ))}
               </div>
-              <table aria-label={`${MEASURES[measure]} by muscle and movement`}>
+              <table aria-label={`${measures.find(([key]) => key === measure)?.[1]} by muscle and movement`}>
                 <thead>
                   <tr>
                     <th>Muscle</th>
@@ -171,7 +191,7 @@ export function SessionResults({
               </table>
               <details className="explain">
                 <summary>What these numbers mean</summary>
-                <Glossary only={["percentCal", "duty", "cci", "correction", "confidence", "window"]} />
+                <Glossary only={[ownPeak ? "percentOwn" : "percentCal", "duty", "cci", "correction", "confidence", "window"]} />
               </details>
             </>
           )}

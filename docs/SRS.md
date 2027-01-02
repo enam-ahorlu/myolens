@@ -23,7 +23,7 @@ own thesis.
 
 ### 1.2 Scope of the product
 
-MyoLens **does**: register pseudonymous participants; accept a labelled calibration capture and
+MyoLens **does**: register pseudonymous participants; accept an optional labelled calibration capture and
 an unlabelled multi-task session recording; validate both against a fixed nine-channel montage;
 propose a segmentation using a two-model ensemble; surface the least-certain bouts first for
 human review; accept corrections; and, after explicit human approval, compute and export
@@ -136,7 +136,7 @@ This statement ships in the product, on every screen and in every export.
 > unilateral lower-limb montage only.
 >
 > Amplitude metrics are normalised to the participant's own within-session calibration reference
-> (`%CAL`) and are **not** maximum-voluntary-contraction normalised. Amplitude values are not
+> (`%CAL`), or to their own peak in the recording where there is none, and are **not** maximum-voluntary-contraction normalised. Amplitude values are not
 > comparable across sessions.
 
 ### 2.3 Stakeholders
@@ -261,6 +261,10 @@ is dominated entirely by the relative size of two noise floors, so a resting lim
 report as strongly co-contracting. Zero co-contraction is a clinical finding; no data is not.
 This edge case is a named unit test.
 
+In a session without a calibration, each muscle's own peak in the approved bouts takes the place of
+its calibration peak. `CCI_knee` and `duty_cycle` are then given only when the recording holds all
+four movements, and `CCI_ankle` also when it holds level walking alone (ADR-015).
+
 The co-activation indices lead the report and raw amplitude is secondary. This is a deliberate
 ordering: a CCI is a *ratio* of two simultaneous amplitudes, so the missing MVC anchor cancels,
 whereas raw amplitude carries that absence directly.
@@ -277,7 +281,7 @@ The centrepiece of this specification. Every row's justification is a measuremen
 | ID | Requirement | Type | Priority | Basis | Evidence |
 |---|---|---|---|---|---|
 | **FR-01** | Normalisation statistics shall be computed from the assessment session itself, over the whole recording | Functional | **Must** | Transductive per-subject z-scoring is the single dominant accuracy lever | SVM 70.8 → 77.7% macro-F1, +6.9 pp, p < 0.0001, d = 1.48; replicated on a second corpus at +10.3 pp |
-| **FR-02** | Inference shall be refused for a participant without a completed calibration capture | Functional | **Must** | Calibration supplies both the %CAL reference and the OOD check | Thesis §5.12 limitation 1; §6.4 |
+| **FR-02** | Inference shall be refused for a participant whose calibration could not be used. Without any calibration, a session shall report only the figures shown to hold without one (ADR-015) | Functional | **Must** | Calibration supplies both the %CAL reference and the OOD check | Thesis §5.12 limitation 1; §6.4. Changed in January 2027 after a test on 40 people |
 | **FR-03** | Calibration shall require ≥20 labelled windows per calibrated task, distributed across ≥3 non-contiguous blocks | Functional | **Must** | Measured supervised-calibration budget | ResNet-SE+CD 81.8 → 85.4% at K = 20; crossover ~50 contiguous vs ~20 spread |
 | **FR-04** | Calibration shall be tracked **per task**; uncalibrated tasks are excluded from the output space rather than predicted and filtered | Functional | **Must** | Many rehabilitation participants cannot safely descend stairs | Clinical constraint; ~29 pp per-subject difficulty spread (§5.4) |
 | **FR-05** | The system shall refuse segmentation for participants beyond the OOD threshold | Functional | **Must** | Healthy-only cohort; clinical generalisation stated as unknown and critical | §5.12, §5.12.1, §6.4 |
@@ -349,7 +353,7 @@ marginal cost is near zero.
 | D2 | Accept CSV and gzipped CSV; hard cap 10 minutes | Must | Longer → a clear rejection, not a crash. Byte ceilings are checked *before* the object is downloaded and again before it is decompressed, so "not a crash" holds for an oversized or highly-compressed object as well as a long one. A `Time` column that shows a rate other than 1920 Hz (±1%), or outside 1500 to 4000 Hz in a described export (ADR-013), or a break in the recording, and any missing or non-numeric sample, → 422, `RECORDING_REJECTED`, saying which |
 | D3 | **Montage validation** server-side once the object lands | Must | Mismatch → 409, every violation named |
 | D4 | Pipeline: window → Freq-72 → whole-session z-score → ONNX ensemble | Must | The same input twice → byte-identical output |
-| D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted. Every movement counts as performed unless the operator unticks it |
+| D5 | Output space restricted to calibrated tasks that the operator says were performed | Must | An uncalibrated task is never predicted for a calibrated participant; without a calibration every task is possible (ADR-015). Every movement counts as performed unless the operator unticks it |
 | D6 | Temporal smoothing: average over nine windows, a 5-window majority vote, then bouts under 0.75 s joined to the longer neighbour | Must | A two-second flight of stairs between walking keeps its label; a burst of three wrong windows does not. Replaced a dwell of 0.8 to 1.2 s in ADR-007 |
 | D7 | Bout construction from smoothed labels | Must | Adjacent same-label windows merge; start, end and mean confidence recorded |
 | D8 | Review flags: the bout's movement leads the next most likely one by less than 0.28 in averaged probability (ADR-008) | Must | Flagged bouts surface first |
@@ -411,7 +415,7 @@ are discrete operations on window indices.
 | ID | Requirement | Pri | Acceptance |
 |---|---|---|---|
 | F1 | Compute the §3.3 metric set on the approved segmentation only | Must | Matches a hand-computed fixture to 1e-6 |
-| F2 | Per-task cards, per-channel amplitude bars, both CCIs, bout counts | Must | Every amplitude labelled `%CAL` |
+| F2 | Per-task cards, per-channel amplitude bars, both CCIs, bout counts | Must | Every amplitude labelled `%CAL`, or `% of own peak` without a calibration |
 | F3 | **Non-dismissible intended-use banner** | Must | Present on every screen and in the export |
 | F4 | Show correction rate and mean confidence per task | Must | Displayed, not behind a toggle |
 

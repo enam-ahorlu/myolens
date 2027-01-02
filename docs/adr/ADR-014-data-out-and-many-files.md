@@ -1,6 +1,6 @@
 # ADR-014: Results as data, and many files at once
 
-**Status** Accepted when merged · **Date** 2 January 2027
+**Status** Accepted · **Date** 2 January 2027
 
 ## Context
 
@@ -29,5 +29,6 @@ Files went in one at a time. Both were left out of the first release to save tim
 **Bad.** The page must stay open during a batch, and the hourly limit of 30 labelled recordings still
 applies. The code's alphabet cannot stop a name such as `JaneDoe`; only the person can.
 
-**Limits.** Strength is a percentage of each participant's calibration. The pages say so beside the
+**Limits.** Strength is a percentage of each participant's calibration, or of their own peak without one
+(ADR-015). The pages say so beside the
 download, and each row carries the calibration version.

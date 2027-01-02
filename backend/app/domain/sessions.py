@@ -39,7 +39,11 @@ class Session:
     #: Recorded once segmentation runs (D4's provenance requirement, and G1's export field).
     model_version: str | None = None
     model_hash: str | None = None
+    #: ``None`` on a segmented session means each muscle is measured against its own peak in the
+    #: recording, because the participant had no calibration (ADR-015).
     calibration_version: int | None = None
+    #: Only without a calibration: "familiar", "unfamiliar" or "not_checked" (``own_peak``).
+    signal_check: str | None = None
     window_count: int | None = None
     #: The movements the output was limited to, and the statistics used to standardise.
     performed_tasks: tuple[str, ...] | None = None
@@ -69,6 +73,7 @@ class Session:
             "modelVersion": self.model_version,
             "modelHash": self.model_hash,
             "calibrationVersion": self.calibration_version,
+            "signalCheck": self.signal_check,
             "windowCount": self.window_count,
             "performedTasks": None if self.performed_tasks is None else list(self.performed_tasks),
             "normalisation": self.normalisation,
@@ -95,6 +100,7 @@ class Session:
             model_version=doc.get("modelVersion"),
             model_hash=doc.get("modelHash"),
             calibration_version=doc.get("calibrationVersion"),
+            signal_check=doc.get("signalCheck"),
             window_count=doc.get("windowCount"),
             performed_tasks=tuple(doc["performedTasks"]) if doc.get("performedTasks") else None,
             normalisation=doc.get("normalisation"),
@@ -139,7 +145,8 @@ def mark_segmented(
     *,
     model_version: str,
     model_hash: str,
-    calibration_version: int,
+    calibration_version: int | None,
+    signal_check: str | None,
     window_count: int,
     performed_tasks: tuple[str, ...],
     normalisation: str,
@@ -151,6 +158,7 @@ def mark_segmented(
         model_version=model_version,
         model_hash=model_hash,
         calibration_version=calibration_version,
+        signal_check=signal_check,
         window_count=window_count,
         performed_tasks=performed_tasks,
         normalisation=normalisation,

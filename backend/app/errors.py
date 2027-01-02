@@ -127,7 +127,7 @@ class NotCalibrated(MyoLensError):
             status_code=412,
             code=ErrorCode.NOT_CALIBRATED,
             message=(
-                "This participant has no completed calibration. Calibration supplies both the "
+                "This participant's calibration could not be used. Calibration supplies both the "
                 "%CAL amplitude reference and the out-of-distribution check, so segmentation "
                 "cannot proceed without it."
             ),
